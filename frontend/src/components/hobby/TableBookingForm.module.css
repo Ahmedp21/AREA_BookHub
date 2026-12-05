@@ -158,6 +158,37 @@
   color: var(--area-text-secondary);
 }
 
+.changePlaceBtn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.changePlaceBtn:hover {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+}
+
+.promptBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px dashed var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-medium);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
 .dateStrip {
   display: flex;
   gap: 8px;

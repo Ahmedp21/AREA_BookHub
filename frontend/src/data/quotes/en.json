@@ -1,0 +1,614 @@
+[
+  {
+    "id": "en-001",
+    "text": "Reading maketh a full man; conference a ready man; and writing an exact man.",
+    "author": "Francis Bacon",
+    "work": "Essays: Of Studies",
+    "lang": "en",
+    "source": "Public domain (1625)",
+    "verified": true
+  },
+  {
+    "id": "en-002",
+    "text": "Some books are to be tasted, others to be swallowed, and some few to be chewed and digested.",
+    "author": "Francis Bacon",
+    "work": "Essays: Of Studies",
+    "lang": "en",
+    "source": "Public domain (1625)",
+    "verified": true
+  },
+  {
+    "id": "en-003",
+    "text": "Knowledge itself is power.",
+    "author": "Francis Bacon",
+    "work": "Meditationes Sacrae",
+    "lang": "en",
+    "source": "Public domain (1597)",
+    "verified": true
+  },
+  {
+    "id": "en-004",
+    "text": "A good book is the precious life-blood of a master spirit, embalmed and treasured up on purpose to a life beyond life.",
+    "author": "John Milton",
+    "work": "Areopagitica",
+    "lang": "en",
+    "source": "Public domain (1644)",
+    "verified": true
+  },
+  {
+    "id": "en-005",
+    "text": "Where there is much desire to learn, there of necessity will be much arguing, much writing, many opinions.",
+    "author": "John Milton",
+    "work": "Areopagitica",
+    "lang": "en",
+    "source": "Public domain (1644)",
+    "verified": true
+  },
+  {
+    "id": "en-006",
+    "text": "There is creative reading as well as creative writing.",
+    "author": "Ralph Waldo Emerson",
+    "work": "The American Scholar",
+    "lang": "en",
+    "source": "Public domain (1837)",
+    "verified": true
+  },
+  {
+    "id": "en-007",
+    "text": "In the highest civilization, the book is still the highest delight.",
+    "author": "Ralph Waldo Emerson",
+    "work": "Letters and Social Aims",
+    "lang": "en",
+    "source": "Public domain (1875)",
+    "verified": true
+  },
+  {
+    "id": "en-008",
+    "text": "Consider what you have in the smallest chosen library.",
+    "author": "Ralph Waldo Emerson",
+    "work": "Society and Solitude: Books",
+    "lang": "en",
+    "source": "Public domain (1870)",
+    "verified": true
+  },
+  {
+    "id": "en-009",
+    "text": "Never read any book that is not a year old.",
+    "author": "Ralph Waldo Emerson",
+    "work": "Society and Solitude: Books",
+    "lang": "en",
+    "source": "Public domain (1870)",
+    "verified": true
+  },
+  {
+    "id": "en-010",
+    "text": "I cannot remember the books I've read any more than the meals I have eaten; even so, they have made me.",
+    "author": "Ralph Waldo Emerson",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-011",
+    "text": "Books are the treasured wealth of the world and the fit inheritance of generations and nations.",
+    "author": "Henry David Thoreau",
+    "work": "Walden",
+    "lang": "en",
+    "source": "Public domain (1854)",
+    "verified": true
+  },
+  {
+    "id": "en-012",
+    "text": "Read the best books first, or you may not have a chance to read them at all.",
+    "author": "Henry David Thoreau",
+    "work": "A Week on the Concord and Merrimack Rivers",
+    "lang": "en",
+    "source": "Public domain (1849)",
+    "verified": true
+  },
+  {
+    "id": "en-013",
+    "text": "How many a man has dated a new era in his life from the reading of a book.",
+    "author": "Henry David Thoreau",
+    "work": "Walden",
+    "lang": "en",
+    "source": "Public domain (1854)",
+    "verified": true
+  },
+  {
+    "id": "en-014",
+    "text": "Books must be read as deliberately and reservedly as they were written.",
+    "author": "Henry David Thoreau",
+    "work": "Walden",
+    "lang": "en",
+    "source": "Public domain (1854)",
+    "verified": true
+  },
+  {
+    "id": "en-015",
+    "text": "The person, be it gentleman or lady, who has not pleasure in a good novel, must be intolerably stupid.",
+    "author": "Jane Austen",
+    "work": "Northanger Abbey",
+    "lang": "en",
+    "source": "Public domain (1817)",
+    "verified": true
+  },
+  {
+    "id": "en-016",
+    "text": "I declare after all there is no enjoyment like reading! How much sooner one tires of any thing than of a book!",
+    "author": "Jane Austen",
+    "work": "Pride and Prejudice",
+    "lang": "en",
+    "source": "Public domain (1813)",
+    "verified": true
+  },
+  {
+    "id": "en-017",
+    "text": "There are books of which the backs and covers are by far the best parts.",
+    "author": "Charles Dickens",
+    "work": "Oliver Twist",
+    "lang": "en",
+    "source": "Public domain (1838)",
+    "verified": true
+  },
+  {
+    "id": "en-018",
+    "text": "It is a classic: a book which people praise and don't read.",
+    "author": "Mark Twain",
+    "work": "Following the Equator",
+    "lang": "en",
+    "source": "Public domain (1897)",
+    "verified": true
+  },
+  {
+    "id": "en-019",
+    "text": "The man who does not read has no advantage over the man who cannot read.",
+    "author": "Mark Twain",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-020",
+    "text": "There is no such thing as a moral or an immoral book. Books are well written, or badly written. That is all.",
+    "author": "Oscar Wilde",
+    "work": "The Picture of Dorian Gray",
+    "lang": "en",
+    "source": "Public domain (1890)",
+    "verified": true
+  },
+  {
+    "id": "en-021",
+    "text": "Literature always anticipates life. It does not copy it, but moulds it to its purpose.",
+    "author": "Oscar Wilde",
+    "work": "The Decay of Lying",
+    "lang": "en",
+    "source": "Public domain (1889)",
+    "verified": true
+  },
+  {
+    "id": "en-022",
+    "text": "If one cannot enjoy reading a book over and over again, there is no use in reading it at all.",
+    "author": "Oscar Wilde",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-023",
+    "text": "The books that the world calls immoral are books that show the world its own shame.",
+    "author": "Oscar Wilde",
+    "work": "The Picture of Dorian Gray",
+    "lang": "en",
+    "source": "Public domain (1890)",
+    "verified": true
+  },
+  {
+    "id": "en-024",
+    "text": "A man ought to read just as inclination leads him; for what he reads as a task will do him little good.",
+    "author": "Samuel Johnson",
+    "work": "The Life of Samuel Johnson",
+    "lang": "en",
+    "source": "Public domain (1791)",
+    "verified": true
+  },
+  {
+    "id": "en-025",
+    "text": "What is written without effort is in general read without pleasure.",
+    "author": "Samuel Johnson",
+    "work": "The Idler",
+    "lang": "en",
+    "source": "Public domain (1759)",
+    "verified": true
+  },
+  {
+    "id": "en-026",
+    "text": "Knowledge is of two kinds. We know a subject ourselves, or we know where we can find information upon it.",
+    "author": "Samuel Johnson",
+    "work": "The Life of Samuel Johnson",
+    "lang": "en",
+    "source": "Public domain (1775)",
+    "verified": true
+  },
+  {
+    "id": "en-027",
+    "text": "Knowledge always desires increase: it is like fire, which must first be kindled by some external agent.",
+    "author": "Samuel Johnson",
+    "work": "The Adventurer",
+    "lang": "en",
+    "source": "Public domain (1754)",
+    "verified": true
+  },
+  {
+    "id": "en-028",
+    "text": "The true University of these days is a Collection of Books.",
+    "author": "Thomas Carlyle",
+    "work": "On Heroes, Hero-Worship, and the Heroic in History",
+    "lang": "en",
+    "source": "Public domain (1841)",
+    "verified": true
+  },
+  {
+    "id": "en-029",
+    "text": "All that Mankind has done, thought, gained or been: it is lying as in magic preservation in the pages of Books.",
+    "author": "Thomas Carlyle",
+    "work": "On Heroes, Hero-Worship, and the Heroic in History",
+    "lang": "en",
+    "source": "Public domain (1841)",
+    "verified": true
+  },
+  {
+    "id": "en-030",
+    "text": "Wondrous indeed is the virtue of a true Book.",
+    "author": "Thomas Carlyle",
+    "work": "Sartor Resartus",
+    "lang": "en",
+    "source": "Public domain (1836)",
+    "verified": true
+  },
+  {
+    "id": "en-031",
+    "text": "It is a narrow mind which cannot look at a subject from various points of view.",
+    "author": "George Eliot",
+    "work": "Middlemarch",
+    "lang": "en",
+    "source": "Public domain (1871)",
+    "verified": true
+  },
+  {
+    "id": "en-032",
+    "text": "Our deeds still travel with us from afar, and what we have been makes us what we are.",
+    "author": "George Eliot",
+    "work": "Middlemarch",
+    "lang": "en",
+    "source": "Public domain (1871)",
+    "verified": true
+  },
+  {
+    "id": "en-033",
+    "text": "Knowing I loved my books, he furnished me from mine own library with volumes that I prize above my dukedom.",
+    "author": "William Shakespeare",
+    "work": "The Tempest",
+    "lang": "en",
+    "source": "Public domain (1611)",
+    "verified": true
+  },
+  {
+    "id": "en-034",
+    "text": "Study is like the heaven's glorious sun, that will not be deep-searched with saucy looks.",
+    "author": "William Shakespeare",
+    "work": "Love's Labour's Lost",
+    "lang": "en",
+    "source": "Public domain (1598)",
+    "verified": true
+  },
+  {
+    "id": "en-035",
+    "text": "He hath never fed of the dainties that are bred in a book; he hath not eat paper, as it were; he hath not drunk ink.",
+    "author": "William Shakespeare",
+    "work": "Love's Labour's Lost",
+    "lang": "en",
+    "source": "Public domain (1598)",
+    "verified": true
+  },
+  {
+    "id": "en-036",
+    "text": "The poet's eye, in fine frenzy rolling, doth glance from heaven to earth, from earth to heaven.",
+    "author": "William Shakespeare",
+    "work": "A Midsummer Night's Dream",
+    "lang": "en",
+    "source": "Public domain (1595)",
+    "verified": true
+  },
+  {
+    "id": "en-037",
+    "text": "A room without books is like a body without a soul.",
+    "author": "Marcus Tullius Cicero",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-038",
+    "text": "These studies sustain youth and delight old age; they enhance prosperity and offer a refuge in adversity.",
+    "author": "Marcus Tullius Cicero",
+    "work": "Pro Archia Poeta",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-039",
+    "text": "The reading of all good books is like a conversation with the finest minds of past centuries.",
+    "author": "René Descartes",
+    "work": "Discourse on the Method",
+    "lang": "en",
+    "source": "Public domain translation (1637)",
+    "verified": true
+  },
+  {
+    "id": "en-040",
+    "text": "Be careful to read only the best authors, and if you ever want a change, go back to those you read before.",
+    "author": "Seneca the Younger",
+    "work": "Moral Letters to Lucilius",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-041",
+    "text": "As long as you live, keep learning how to live.",
+    "author": "Seneca the Younger",
+    "work": "Moral Letters to Lucilius",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-042",
+    "text": "Nowhere can man find a quieter or more untroubled retreat than in his own soul.",
+    "author": "Marcus Aurelius",
+    "work": "Meditations",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-043",
+    "text": "If any man is able to convince me and show me that I do not think or act right, I will gladly change; for I seek the truth.",
+    "author": "Marcus Aurelius",
+    "work": "Meditations",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-044",
+    "text": "There is no book so bad that it does not have something good in it.",
+    "author": "Miguel de Cervantes",
+    "work": "Don Quixote",
+    "lang": "en",
+    "source": "Public domain translation (1615)",
+    "verified": true
+  },
+  {
+    "id": "en-045",
+    "text": "He who reads much and walks much, sees much and knows much.",
+    "author": "Miguel de Cervantes",
+    "work": "Don Quixote",
+    "lang": "en",
+    "source": "Public domain translation (1615)",
+    "verified": true
+  },
+  {
+    "id": "en-046",
+    "text": "Books are the best provision I have found for this human journey.",
+    "author": "Michel de Montaigne",
+    "work": "Essays: Of Three Commerces",
+    "lang": "en",
+    "source": "Public domain translation (1588)",
+    "verified": true
+  },
+  {
+    "id": "en-047",
+    "text": "I seek in reading only to please myself by an honest diversion.",
+    "author": "Michel de Montaigne",
+    "work": "Essays: Of Books",
+    "lang": "en",
+    "source": "Public domain translation (1580)",
+    "verified": true
+  },
+  {
+    "id": "en-048",
+    "text": "Let us read, and let us dance; these two amusements will never do any harm to the world.",
+    "author": "Voltaire",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-049",
+    "text": "The instruction we find in books is like fire. We fetch it from our neighbours, kindle it at home, and communicate it to others.",
+    "author": "Voltaire",
+    "work": "Philosophical Dictionary",
+    "lang": "en",
+    "source": "Public domain translation (1764)",
+    "verified": true
+  },
+  {
+    "id": "en-050",
+    "text": "An investment in knowledge pays the best interest.",
+    "author": "Benjamin Franklin",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-051",
+    "text": "I cannot live without books.",
+    "author": "Thomas Jefferson",
+    "work": "Letter to John Adams",
+    "lang": "en",
+    "source": "Public domain (1815)",
+    "verified": true
+  },
+  {
+    "id": "en-052",
+    "text": "All books are divisible into two classes: the books of the hour, and the books of all time.",
+    "author": "John Ruskin",
+    "work": "Sesame and Lilies",
+    "lang": "en",
+    "source": "Public domain (1865)",
+    "verified": true
+  },
+  {
+    "id": "en-053",
+    "text": "No book is worth anything which is not worth much; nor is it serviceable, until it has been read, and re-read.",
+    "author": "John Ruskin",
+    "work": "Sesame and Lilies",
+    "lang": "en",
+    "source": "Public domain (1865)",
+    "verified": true
+  },
+  {
+    "id": "en-054",
+    "text": "There is no Frigate like a Book to take us Lands away.",
+    "author": "Emily Dickinson",
+    "work": "Poems",
+    "lang": "en",
+    "source": "Public domain (1890)",
+    "verified": true
+  },
+  {
+    "id": "en-055",
+    "text": "He ate and drank the precious Words—His Spirit grew robust.",
+    "author": "Emily Dickinson",
+    "work": "Poems",
+    "lang": "en",
+    "source": "Public domain (1890)",
+    "verified": true
+  },
+  {
+    "id": "en-056",
+    "text": "Camarado, this is no book, Who touches this touches a man.",
+    "author": "Walt Whitman",
+    "work": "Leaves of Grass",
+    "lang": "en",
+    "source": "Public domain (1855)",
+    "verified": true
+  },
+  {
+    "id": "en-057",
+    "text": "Much have I travell'd in the realms of gold, And many goodly states and kingdoms seen.",
+    "author": "John Keats",
+    "work": "On First Looking into Chapman's Homer",
+    "lang": "en",
+    "source": "Public domain (1816)",
+    "verified": true
+  },
+  {
+    "id": "en-058",
+    "text": "Dreams, books, are each a world; and books, we know, are a substantial world, both pure and good.",
+    "author": "William Wordsworth",
+    "work": "Personal Talk",
+    "lang": "en",
+    "source": "Public domain (1807)",
+    "verified": true
+  },
+  {
+    "id": "en-059",
+    "text": "I dream away my life in others' speculations. I love to lose myself in other men's minds.",
+    "author": "Charles Lamb",
+    "work": "Essays of Elia",
+    "lang": "en",
+    "source": "Public domain (1822)",
+    "verified": true
+  },
+  {
+    "id": "en-060",
+    "text": "A little learning is a dang'rous thing; drink deep, or taste not the Pierian spring.",
+    "author": "Alexander Pope",
+    "work": "An Essay on Criticism",
+    "lang": "en",
+    "source": "Public domain (1711)",
+    "verified": true
+  },
+  {
+    "id": "en-061",
+    "text": "All men by nature desire to know.",
+    "author": "Aristotle",
+    "work": "Metaphysics",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-062",
+    "text": "Wonder is the feeling of a philosopher, and philosophy begins in wonder.",
+    "author": "Plato",
+    "work": "Theaetetus",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-063",
+    "text": "Learning without thought is labor lost; thought without learning is perilous.",
+    "author": "Confucius",
+    "work": "Analects",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-064",
+    "text": "The mind is not a vessel to be filled, but a fire to be kindled.",
+    "author": "Plutarch",
+    "work": "Moralia",
+    "lang": "en",
+    "source": "Public domain translation",
+    "verified": true
+  },
+  {
+    "id": "en-065",
+    "text": "Reading is to the mind what exercise is to the body.",
+    "author": "Richard Steele",
+    "work": "The Tatler",
+    "lang": "en",
+    "source": "Public domain (1710)",
+    "verified": true
+  },
+  {
+    "id": "en-066",
+    "text": "Wear the old coat and buy the new book.",
+    "author": "Austin Phelps",
+    "work": "The Theory of Preaching",
+    "lang": "en",
+    "source": "Public domain (1881)",
+    "verified": true
+  },
+  {
+    "id": "en-067",
+    "text": "No man can be called friendless who has God and the companionship of good books.",
+    "author": "Elizabeth Barrett Browning",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "en-068",
+    "text": "To learn to read is to light a fire; every syllable that is spelled out is a spark.",
+    "author": "Victor Hugo",
+    "work": "Attributed",
+    "lang": "en",
+    "source": "Traditional attribution",
+    "verified": false
+  }
+]

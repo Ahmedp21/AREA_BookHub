@@ -1,34 +1,61 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, ShoppingBag, X } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
 import { useRouter } from '../context/RouterContext';
 import styles from './CartFeedbackDrawer.module.css';
 
+const AUTO_DISMISS_MS = 4500;
+
 /**
- * Accessible immediate feedback drawer / bottom sheet triggered whenever any
- * "Add to cart" button or icon is clicked (Part B #1).
+ * Accessible immediate feedback drawer / toast triggered whenever any
+ * "Add to cart" button or icon is clicked.
  */
 export default function CartFeedbackDrawer() {
   const { cartFeedback, dismissCartFeedback } = useArea();
-  const { navigate } = useRouter();
-  const viewCartRef = useRef(null);
+  const { pathname, search, navigate } = useRouter();
+  const [paused, setPaused] = useState(false);
+  const routeWhenShownRef = useRef(null);
+
+  // Record route when feedback appears, reset hover pause, and dismiss on route change
+  useEffect(() => {
+    setPaused(false);
+    if (!cartFeedback) {
+      routeWhenShownRef.current = null;
+      return;
+    }
+    routeWhenShownRef.current = `${pathname}${search}`;
+  }, [cartFeedback?.id]);
 
   useEffect(() => {
+    if (!cartFeedback || !routeWhenShownRef.current) return;
+    if (`${pathname}${search}` !== routeWhenShownRef.current) {
+      dismissCartFeedback();
+    }
+  }, [pathname, search, cartFeedback, dismissCartFeedback]);
+
+  // Auto-dismiss after delay unless hovered/focused, plus Escape key handler
+  useEffect(() => {
     if (!cartFeedback) return undefined;
-    const focusTimer = setTimeout(() => {
-      viewCartRef.current?.focus();
-    }, 30);
+
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         dismissCartFeedback();
       }
     };
     window.addEventListener('keydown', onKeyDown);
+
+    let timerId;
+    if (!paused) {
+      timerId = setTimeout(() => {
+        dismissCartFeedback();
+      }, AUTO_DISMISS_MS);
+    }
+
     return () => {
-      clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown);
+      if (timerId) clearTimeout(timerId);
     };
-  }, [cartFeedback, dismissCartFeedback]);
+  }, [cartFeedback, paused, dismissCartFeedback]);
 
   if (!cartFeedback) return null;
 
@@ -38,6 +65,10 @@ export default function CartFeedbackDrawer() {
       role="region"
       aria-label="Added to cart confirmation"
       aria-live="polite"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <div className={styles.sheet}>
         <div className={styles.topRow}>
@@ -65,7 +96,6 @@ export default function CartFeedbackDrawer() {
 
         <div className={styles.actions}>
           <button
-            ref={viewCartRef}
             type="button"
             onClick={() => {
               dismissCartFeedback();

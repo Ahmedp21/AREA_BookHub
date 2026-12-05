@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   overflow: hidden;
-  background: var(--area-brown-dark);
+  background: var(--area-scene-void);
 }
 
 .heroImage {
@@ -25,19 +25,14 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg,
-      oklch(17% 0.038 44 / 0.62) 0%,
-      oklch(19% 0.036 44 / 0.36) 48%,
-      oklch(19% 0.036 44 / 0.04) 100%);
+  background: var(--area-hero-scrim-ltr);
 }
 
 .heroScrimBottom {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(oklch(16% 0.035 44 / 0.32) 0%,
-      transparent 28% 74%,
-      oklch(16% 0.035 44 / 0.45) 100%);
+  background: var(--area-hero-scrim-vert);
 }
 
 .heroContent {
@@ -47,21 +42,33 @@
   max-width: 1180px;
   min-height: 90vh;
   margin: 0 auto;
-  padding: 112px 16px 44px;
+  padding: 112px 16px 210px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
 }
 
 @media (min-width: 640px) {
   .heroContent {
-    padding: 120px 24px 48px;
+    padding: 120px 24px 72px;
   }
 }
 
 .heroCopy {
   margin: auto 0;
-  max-width: 580px;
+  max-width: 560px;
+}
+
+@media (min-width: 640px) {
+  .heroCopy {
+    padding-right: 190px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .heroCopy {
+    padding-right: 0;
+  }
 }
 
 .eyebrow {
@@ -72,11 +79,11 @@
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(252, 249, 244, 0.92);
+  color: var(--area-hero-ink-soft);
 }
 
 .eyebrowIcon {
-  color: var(--area-amber-light);
+  color: var(--area-book-foil);
 }
 
 .heroTitle {
@@ -86,7 +93,12 @@
   font-weight: 600;
   line-height: 0.95;
   letter-spacing: -0.02em;
-  color: var(--area-text-inverse);
+  color: var(--area-hero-ink);
+}
+
+.heroTitleWelcome {
+  font-size: clamp(2.85rem, 6.8vw, 5.15rem);
+  line-height: 1.02;
 }
 
 .heroSubtitle {
@@ -94,7 +106,7 @@
   font-family: var(--font-display);
   font-size: clamp(1.5rem, 3vw, 2rem);
   font-weight: 500;
-  color: rgba(252, 249, 244, 0.95);
+  color: var(--area-hero-ink);
 }
 
 .heroDesc {
@@ -102,7 +114,8 @@
   max-width: 460px;
   font-size: 1.05rem;
   line-height: 1.65;
-  color: rgba(252, 249, 244, 0.88);
+  text-wrap: balance;
+  color: var(--area-hero-ink-soft);
 }
 
 .heroActions {
@@ -116,12 +129,12 @@
   min-height: 48px;
   padding: 12px 28px;
   border-radius: 999px;
-  background: var(--area-amber-light);
-  color: var(--area-brown-dark);
+  background: var(--area-book-foil);
+  color: var(--area-paper-ink);
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--area-shadow-amber);
   transition: transform 0.2s ease, filter 0.2s ease;
 }
 
@@ -130,15 +143,9 @@
   filter: brightness(1.06);
 }
 
-.heroFooterNote {
-  margin-top: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: rgba(252, 249, 244, 0.9);
+.heroCta:focus-visible {
+  outline: none;
+  box-shadow: var(--area-focus-ring);
 }
 
 /* Services */
@@ -309,72 +316,5 @@
   margin-top: 12px;
   font-size: 1rem;
   line-height: 1.7;
-  color: var(--area-text-medium);
-}
-
-.pillarsGrid {
-  margin-top: 32px;
-  display: grid;
-  gap: 24px;
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 768px) {
-  .pillarsGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.pillarCard {
-  display: block;
-  padding: 22px;
-  border-radius: 18px;
-  border: 1px solid var(--area-border);
-  background: var(--area-bg-white);
-  text-decoration: none;
-  color: inherit;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.pillarCard:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(59, 36, 24, 0.06);
-}
-
-.pillarVisual {
-  height: 100px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 16px;
-}
-
-.pillarAmber {
-  background: linear-gradient(135deg, #F6D1A2 0%, #E9A14B 100%);
-  color: var(--area-brown-dark);
-}
-
-.pillarBrown {
-  background: linear-gradient(135deg, #D9B99A 0%, #795640 100%);
-  color: var(--area-text-inverse);
-}
-
-.pillarSage {
-  background: linear-gradient(135deg, #DCE7CE 0%, #87A96B 100%);
-  color: var(--area-brown-dark);
-}
-
-.pillarTitle {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--area-text-primary);
-}
-
-.pillarDesc {
-  margin-top: 6px;
-  font-size: 0.875rem;
-  line-height: 1.55;
   color: var(--area-text-medium);
 }

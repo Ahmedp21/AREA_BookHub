@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -5,14 +6,15 @@ import {
   BookOpen,
   LampDesk,
   Leaf,
-  MapPin,
   Paintbrush,
-  Palette,
   ShoppingBag,
   Sparkles,
   Tag,
 } from 'lucide-react';
 import libraryHeroImg from '../assets/library-hero.jpg';
+import AboutSnapshot from '../components/home/AboutSnapshot';
+import QuoteBook from '../components/home/QuoteBook';
+import { useAuth } from '../context/AuthContext';
 import { Link } from '../context/RouterContext';
 import styles from './HomePage.module.css';
 
@@ -67,35 +69,15 @@ const SERVICES = [
   },
 ];
 
-const ABOUT_PILLARS = [
-  {
-    title: 'Books',
-    description: 'Digital reads, new arrivals, and second-hand shelves curated for curious minds.',
-    icon: BookOpen,
-    to: '/books',
-    accent: 'amber',
-  },
-  {
-    title: 'Quiet Spaces',
-    description: 'Sunlit library tables, window nooks, and reading desks reserved by the hour.',
-    icon: LampDesk,
-    to: '/reading-spaces',
-    accent: 'brown',
-  },
-  {
-    title: 'Hobby Tools',
-    description: 'Neighborhood craft rooms stocked with embroidery hoops, brushes, and yarn.',
-    icon: Palette,
-    to: '/hobby-hub',
-    accent: 'sage',
-  },
-];
-
 export default function HomePage() {
+  const { isAuthenticated, user } = useAuth();
+  const heroRef = useRef(null);
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'Reader';
+
   return (
     <div className={styles.page}>
       {/* Hero Section */}
-      <section className={styles.hero}>
+      <section className={styles.hero} ref={heroRef}>
         <img
           src={libraryHeroImg}
           alt="Warm wooden library interior with tall bookshelves, green armchairs, long reading table, and sunlit arched windows"
@@ -108,12 +90,28 @@ export default function HomePage() {
 
         <div className={styles.heroContent}>
           <div className={styles.heroCopy}>
-            <p className={styles.eyebrow}>
-              <Leaf size={14} className={styles.eyebrowIcon} />
-              <span>A HOME FOR CURIOUS MINDS</span>
-            </p>
-            <h1 className={styles.heroTitle}>AREA</h1>
-            <p className={styles.heroSubtitle}>Read · Learn · Grow</p>
+            {isAuthenticated ? (
+              <>
+                <p className={styles.eyebrow}>
+                  <Leaf size={14} className={styles.eyebrowIcon} />
+                  <span>WELCOME TO</span>
+                </p>
+                <h1 className={styles.heroTitle}>AREA</h1>
+                <p className={styles.heroSubtitle}>Welcome, {firstName}</p>
+              </>
+            ) : (
+              <>
+                <p className={styles.eyebrow}>
+                  <Leaf size={14} className={styles.eyebrowIcon} />
+                  <span>A HOME FOR CURIOUS MINDS</span>
+                </p>
+                <h1 className={`${styles.heroTitle} ${styles.heroTitleWelcome}`}>
+                  Welcome to AREA
+                </h1>
+                <p className={styles.heroSubtitle}>Read · Learn · Grow</p>
+              </>
+            )}
+
             <p className={styles.heroDesc}>
               Between the pages and beyond the shelves. A cozy space for books,
               ideas, and the things that make you, you.
@@ -125,12 +123,9 @@ export default function HomePage() {
               </a>
             </div>
           </div>
-
-          <p className={styles.heroFooterNote}>
-            <MapPin size={14} className={styles.eyebrowIcon} />
-            <span>Good stories start in good spaces.</span>
-          </p>
         </div>
+
+        <QuoteBook heroRef={heroRef} />
       </section>
 
       {/* Services Section */}
@@ -187,27 +182,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className={styles.pillarsGrid}>
-            {ABOUT_PILLARS.map((pillar) => {
-              const Icon = pillar.icon;
-              return (
-                <Link key={pillar.title} to={pillar.to} className={styles.pillarCard}>
-                  <div
-                    className={`${styles.pillarVisual} ${pillar.accent === 'sage'
-                      ? styles.pillarSage
-                      : pillar.accent === 'brown'
-                        ? styles.pillarBrown
-                        : styles.pillarAmber
-                      }`}
-                  >
-                    <Icon size={28} />
-                  </div>
-                  <h3 className={styles.pillarTitle}>{pillar.title}</h3>
-                  <p className={styles.pillarDesc}>{pillar.description}</p>
-                </Link>
-              );
-            })}
-          </div>
+          <AboutSnapshot />
         </div>
       </section>
     </div>

@@ -13,8 +13,8 @@ export default function TablesSuppliesPage() {
         <header className={styles.header}>
           <h1 className={styles.title}>Reserve a Hobby Room &amp; Equipment</h1>
           <p className={styles.subtitle}>
-            Choose a studio Room across AREA Hobby Hubs, pick your date and
-            hours, specify places needed, and reserve Available Equipment by the hour.
+            Choose an available Hobby Hub place first, pick an available studio Room there,
+            then select your date, hours, places needed, and shared equipment.
           </p>
         </header>
 

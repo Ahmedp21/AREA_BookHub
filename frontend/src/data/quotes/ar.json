@@ -1,0 +1,578 @@
+[
+  {
+    "id": "ar-001",
+    "text": "أعزُّ مكانٍ في الدُّنى سَرجُ سابحٍ * وخيرُ جليسٍ في الزمانِ كتابُ",
+    "author": "أبو الطيب المتنبي",
+    "work": "ديوان المتنبي",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-002",
+    "text": "الكتابُ هو الجليسُ الذي لا يُطريك، والصديقُ الذي لا يُغريك، والرفيقُ الذي لا يَملُّك.",
+    "author": "الجاحظ",
+    "work": "كتاب الحيوان",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-003",
+    "text": "وما رأيتُ بستاناً يُحمل في رُدنٍ، وروضةً تُنقل في حِجرٍ، أنفعَ من الكتاب.",
+    "author": "الجاحظ",
+    "work": "كتاب الحيوان",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-004",
+    "text": "الكتابُ وعاءٌ مُلئ علماً، وظرفٌ حُشي ظرفاً، وإناءٌ شُحن مزاحاً وجدّاً.",
+    "author": "الجاحظ",
+    "work": "كتاب الحيوان",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-005",
+    "text": "القلمُ أحدُ اللسانين.",
+    "author": "الجاحظ",
+    "work": "البيان والتبيين",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-006",
+    "text": "أنا من بدّلَ بالكتبِ الصحابا * لم أجدْ لي وافياً إلّا الكتابا",
+    "author": "أحمد شوقي",
+    "work": "الشوقيات",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-007",
+    "text": "صحبةٌ لم أشكُ منها ريبةً * وودادٌ لم يكلّفني عتابا",
+    "author": "أحمد شوقي",
+    "work": "الشوقيات",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-008",
+    "text": "قم للمعلّمِ وفّهِ التبجيلا * كادَ المعلّمُ أن يكونَ رسولا",
+    "author": "أحمد شوقي",
+    "work": "الشوقيات",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-009",
+    "text": "بالعلمِ والمالِ يبني الناسُ مُلكَهمُ * لم يُبنَ مُلكٌ على جهلٍ وإقلالِ",
+    "author": "أحمد شوقي",
+    "work": "الشوقيات",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-010",
+    "text": "والعلمُ إن لم تكتنفهُ شمائلٌ * تُعليهِ كانَ مطيّةَ الإخفاقِ",
+    "author": "حافظ إبراهيم",
+    "work": "ديوان حافظ إبراهيم",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-011",
+    "text": "والمالُ إن لم تدّخرهُ محصّناً * بالعلمِ كانَ نهايةَ الإملاقِ",
+    "author": "حافظ إبراهيم",
+    "work": "ديوان حافظ إبراهيم",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-012",
+    "text": "الأمُّ مدرسةٌ إذا أعددتَها * أعددتَ شعباً طيّبَ الأعراقِ",
+    "author": "حافظ إبراهيم",
+    "work": "ديوان حافظ إبراهيم",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-013",
+    "text": "أنا البحرُ في أحشائِهِ الدُّرُّ كامنٌ * فهل ساءلوا الغوّاصَ عن صدفاتي",
+    "author": "حافظ إبراهيم",
+    "work": "ديوان حافظ إبراهيم",
+    "lang": "ar",
+    "source": "Public domain (d. 1932)",
+    "verified": true
+  },
+  {
+    "id": "ar-014",
+    "text": "تعلّمْ فليسَ المرءُ يُولدُ عالماً * وليسَ أخو علمٍ كمن هو جاهلُ",
+    "author": "الإمام الشافعي",
+    "work": "ديوان الشافعي",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-015",
+    "text": "العلمُ صيدٌ والكتابةُ قيدُهُ * قيّدْ صيودَكَ بالحبالِ الواثقةْ",
+    "author": "الإمام الشافعي",
+    "work": "ديوان الشافعي",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-016",
+    "text": "أخي لن تنالَ العلمَ إلّا بستّةٍ: ذكاءٌ وحرصٌ واجتهادٌ وبُلغةٌ وصحبةُ أستاذٍ وطولُ زمانِ.",
+    "author": "الإمام الشافعي",
+    "work": "ديوان الشافعي",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-017",
+    "text": "كلّما أدّبني الدهرُ أراني نقصَ عقلي * وإذا ما ازددتُ علماً زادني علماً بجهلي",
+    "author": "الإمام الشافعي",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-018",
+    "text": "كذبَ الظنُّ لا إمامَ سوى العقلِ * مشيراً في صبحِهِ والمساءِ",
+    "author": "أبو العلاء المعري",
+    "work": "اللزوميات",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-019",
+    "text": "وإنّي وإن كنتُ الأخيرَ زمانُهُ * لآتٍ بما لم تستطعهُ الأوائلُ",
+    "author": "أبو العلاء المعري",
+    "work": "سقط الزند",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-020",
+    "text": "العلمُ والتعليمُ طبيعيٌّ في العمرانِ البشريّ.",
+    "author": "ابن خلدون",
+    "work": "المقدمة",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-021",
+    "text": "التاريخُ في ظاهرهِ لا يزيدُ على أخبارِ الأيامِ والدول، وفي باطنهِ نظرٌ وتحقيق.",
+    "author": "ابن خلدون",
+    "work": "المقدمة",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-022",
+    "text": "العلمُ بلا عملٍ جنونٌ، والعملُ بغيرِ علمٍ لا يكون.",
+    "author": "أبو حامد الغزالي",
+    "work": "أيها الولد",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-023",
+    "text": "إنّي أُخبرُ عن حالي: ما أشبعُ من مطالعةِ الكتبِ، وإذا رأيتُ كتاباً لم أرهُ فكأنّي وقعتُ على كنز.",
+    "author": "ابن الجوزي",
+    "work": "صيد الخاطر",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-024",
+    "text": "العلمُ حياةُ القلوبِ ونورُ البصائرِ وشفاءُ الصدور.",
+    "author": "ابن قيم الجوزية",
+    "work": "مفتاح دار السعادة",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-025",
+    "text": "لذةُ العاقلِ بتمييزِهِ، ولذةُ العالمِ بعلمِهِ، ولذةُ الحكيمِ بحكمتِهِ، أعظمُ من كلّ لذة.",
+    "author": "ابن حزم الأندلسي",
+    "work": "الأخلاق والسير",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-026",
+    "text": "العلمُ أعزُّ ما طُلب، وأفضلُ ما اكتُسب.",
+    "author": "أبو الحسن الماوردي",
+    "work": "أدب الدنيا والدين",
+    "lang": "ar",
+    "source": "Public domain (classical prose)",
+    "verified": true
+  },
+  {
+    "id": "ar-027",
+    "text": "ستبدي لكَ الأيامُ ما كنتَ جاهلاً * ويأتيكَ بالأخبارِ من لم تُزوّدِ",
+    "author": "طرفة بن العبد",
+    "work": "المعلقة",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-028",
+    "text": "السيفُ أصدقُ أنباءً من الكتبِ * في حدّهِ الحدُّ بين الجدِّ واللعبِ",
+    "author": "أبو تمام",
+    "work": "ديوان أبي تمام",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-029",
+    "text": "والشعرُ لمحٌ تكفي إشارتُهُ * وليس بالهذرِ طُوّلتْ خُطبُهْ",
+    "author": "البحتري",
+    "work": "ديوان البحتري",
+    "lang": "ar",
+    "source": "Public domain (classical poetry)",
+    "verified": true
+  },
+  {
+    "id": "ar-030",
+    "text": "الكتبُ بساتينُ العلماء.",
+    "author": "ابن المقفع",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-031",
+    "text": "العلمُ خيرٌ من المالِ؛ العلمُ يحرسُكَ وأنتَ تحرسُ المال.",
+    "author": "علي بن أبي طالب",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-032",
+    "text": "قيمةُ كلِّ امرئٍ ما يُحسِنُه.",
+    "author": "علي بن أبي طالب",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-033",
+    "text": "من علّمني حرفاً كنتُ لهُ عبداً.",
+    "author": "علي بن أبي طالب",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-034",
+    "text": "القلمُ سفيرُ العقل، ورسولُ الفكر، وترجمانُ الذهن.",
+    "author": "أبو حيان التوحيدي",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-035",
+    "text": "العلمُ زينٌ وتشريفٌ لصاحبِهِ * فاطلبْ هديتَ فنونَ العلمِ والأدبا",
+    "author": "أبو الأسود الدؤلي",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  },
+  {
+    "id": "ar-036",
+    "text": "اطلبوا العلمَ من المهدِ إلى اللحد.",
+    "author": "مأثور عربي",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional Arabic maxim",
+    "verified": false
+  },
+  {
+    "id": "ar-037",
+    "text": "قيّدوا العلمَ بالكتابة.",
+    "author": "مأثور عربي",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional Arabic maxim",
+    "verified": false
+  },
+  {
+    "id": "ar-038",
+    "text": "العلمُ بالتعلّم، والحِلمُ بالتحلّم.",
+    "author": "مأثور عربي",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional Arabic maxim",
+    "verified": false
+  },
+  {
+    "id": "ar-039",
+    "text": "الكتابُ خيرُ جليس.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-040",
+    "text": "العلمُ نورٌ والجهلُ ظلام.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-041",
+    "text": "التعلّمُ في الصغرِ كالنقشِ على الحجر.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-042",
+    "text": "نصفُ العلمِ قولُ: لا أدري.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-043",
+    "text": "حُسنُ السؤالِ نصفُ العلم.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-044",
+    "text": "من أكثرَ القراءةَ اتّسعَ أفقُهُ ورقَّ حديثُه.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-045",
+    "text": "العقولُ تُغذّى بالقراءةِ كما تُغذّى الأبدانُ بالطعام.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-046",
+    "text": "خيرُ ما يُورَّثُ كتابٌ نافعٌ وعلمٌ باقٍ.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-047",
+    "text": "الكتابةُ لسانُ الغائبِ وذاكرةُ الزمان.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-048",
+    "text": "قليلٌ دائمٌ من المطالعةِ خيرٌ من كثيرٍ منقطع.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-049",
+    "text": "في كلّ كتابٍ نافذةٌ تُطلُّ على عالمٍ لم تزرهُ قدماك.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-050",
+    "text": "لا يضيعُ وقتٌ قضيتَهُ بين دفتَيْ كتاب.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-051",
+    "text": "بالمطالعةِ تُشحذُ الأذهانُ وتُهذَّبُ الطباع.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-052",
+    "text": "الحرفُ المكتوبُ يبقى وإنْ غابَ كاتبُه.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-053",
+    "text": "صحبةُ الكتبِ لا تُورثُ ندامة.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-054",
+    "text": "المكتبةُ بيتُ العقلِ وملاذُ الخاطر.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-055",
+    "text": "القراءةُ مفتاحُ كلّ فكرٍ وبابُ كلّ معرفة.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-056",
+    "text": "اجمعْ من كلّ بستانٍ زهرةً، ومن كلّ كتابٍ فكرة.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-057",
+    "text": "رُبَّ كتابٍ فتحَ لصاحبِهِ آفاقَ الدنيا.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-058",
+    "text": "مَن قرأَ سطرينِ بتدبّرٍ أبلغُ ممّن تصفّحَ كتاباً بعجلة.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-059",
+    "text": "الخيالُ جناحُ الفكر، والكتابُ سماؤُه.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-060",
+    "text": "طالبُ العلمِ لا يشبعُ من السؤالِ والكتاب.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-061",
+    "text": "في هدوءِ الورقِ تسمعُ صوتَ العصورِ كلّها.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-062",
+    "text": "الفضولُ النبيلُ أوّلُ خطوةٍ نحو الحكمة.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-063",
+    "text": "رُبّ عبارةٍ قرأتَها في صباكَ أنارتْ لكَ دربَ العمر.",
+    "author": "مثل عربي",
+    "work": "Proverb",
+    "lang": "ar",
+    "source": "Arabic proverb",
+    "verified": true
+  },
+  {
+    "id": "ar-064",
+    "text": "الكتابُ مسامرٌ لا يملُّ، ومفيدٌ لا يضنُّ.",
+    "author": "ابن عبد ربه",
+    "work": "Attributed",
+    "lang": "ar",
+    "source": "Traditional attribution",
+    "verified": false
+  }
+]

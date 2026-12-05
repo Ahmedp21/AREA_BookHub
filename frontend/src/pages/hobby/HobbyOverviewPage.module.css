@@ -150,6 +150,49 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hubCardSelected {
+  border-color: var(--area-amber);
+  box-shadow: var(--area-focus-ring), var(--area-shadow-card-hover);
+}
+
+.bannerBtn {
+  border: none;
+  cursor: pointer;
+}
+
+.clearPlaceBtn {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clearPlaceBtn:hover {
+  border-color: var(--area-amber);
+  background: var(--area-bg-beige);
+}
+
+.placePromptBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 26px 20px;
+  border-radius: 20px;
+  border: 1px dashed var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-medium);
+  font-size: 0.92rem;
+  text-align: center;
 }
 
 .hubCardBody {

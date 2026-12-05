@@ -30,7 +30,7 @@ const MODE_TABS = [
 
 export default function BooksPage() {
   const { searchParams, navigate } = useRouter();
-  const { addToCart } = useArea();
+  const { addToCart, dismissCartFeedback } = useArea();
   const { user, orders, rentals, todayIso } = useAuth();
 
   const tabParam = searchParams.get('tab');
@@ -79,6 +79,8 @@ export default function BooksPage() {
 
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
+    setBorrowTarget(null);
+    dismissCartFeedback();
     if (nextMode !== 'borrow') {
       setSourcesBook(null);
     }
@@ -134,6 +136,8 @@ export default function BooksPage() {
   };
 
   const openBorrowModal = (source, book) => {
+    dismissCartFeedback();
+    setSourcesBook(null);
     setBorrowTarget({ source, book });
     setBorrowWeeks(2);
   };
@@ -385,6 +389,7 @@ export default function BooksPage() {
                       <button
                         type="button"
                         onClick={() => {
+                          dismissCartFeedback();
                           setSourcesBook(book);
                           setSourcesSort('price');
                         }}
@@ -407,7 +412,10 @@ export default function BooksPage() {
         <div
           className={styles.sourcesBackdrop}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setSourcesBook(null);
+            if (e.target === e.currentTarget) {
+              dismissCartFeedback();
+              setSourcesBook(null);
+            }
           }}
         >
           <aside
@@ -428,7 +436,10 @@ export default function BooksPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSourcesBook(null)}
+                onClick={() => {
+                  dismissCartFeedback();
+                  setSourcesBook(null);
+                }}
                 aria-label="Close sources sidebar"
                 className={styles.modalCloseBtn}
               >

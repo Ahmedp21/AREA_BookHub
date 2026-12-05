@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Building2,
   CalendarDays,
   CalendarPlus,
   CheckCircle2,
   Clock,
+  LayoutGrid,
+  MapPin,
   Minus,
   Plus,
   ShoppingBag,
@@ -45,29 +48,69 @@ export default function TableBookingForm() {
   const { pathname, search, searchParams, navigate } = useRouter();
 
   const initialCat = searchParams.get('category') || 'All';
+  const hubParam = searchParams.get('hub') || '';
+  const listingParam = searchParams.get('listing') || '';
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
 
-  const visibleListings = useMemo(() => {
-    if (selectedCategory === 'All') return listedBookings;
-    return listedBookings.filter((lb) =>
-      (lb.Hobby_Category_IDs || []).includes(selectedCategory)
+  const visibleHubs = useMemo(() => {
+    if (selectedCategory === 'All') return HOBBY_HUBS;
+    return HOBBY_HUBS.filter((h) =>
+      (h.Hobby_Category_IDs || []).includes(selectedCategory)
     );
-  }, [listedBookings, selectedCategory]);
+  }, [selectedCategory]);
 
-  const [selectedListingId, setSelectedListingId] = useState(
-    () => searchParams.get('listing') || listedBookings[0]?.Listing_ID || 'LB-301'
-  );
+  const [selectedHubId, setSelectedHubId] = useState(() => {
+    if (listingParam) {
+      const match = listedBookings.find((l) => l.Listing_ID === listingParam);
+      if (match) return match.Hub_ID;
+    }
+    if (hubParam && HOBBY_HUBS.some((h) => h.Hub_ID === hubParam)) {
+      return hubParam;
+    }
+    return null;
+  });
+
+  const [selectedListingId, setSelectedListingId] = useState(() => {
+    if (listingParam && listedBookings.some((l) => l.Listing_ID === listingParam)) {
+      return listingParam;
+    }
+    return null;
+  });
 
   useEffect(() => {
-    if (visibleListings.length > 0 && !visibleListings.some((l) => l.Listing_ID === selectedListingId)) {
-      setSelectedListingId(visibleListings[0].Listing_ID);
+    if (selectedHubId && !visibleHubs.some((h) => h.Hub_ID === selectedHubId)) {
+      setSelectedHubId(null);
+      setSelectedListingId(null);
+    }
+  }, [visibleHubs, selectedHubId]);
+
+  const visibleListings = useMemo(() => {
+    if (!selectedHubId) return [];
+    return listedBookings.filter((lb) => {
+      if (lb.Hub_ID !== selectedHubId) return false;
+      if (selectedCategory === 'All') return true;
+      return (lb.Hobby_Category_IDs || []).includes(selectedCategory);
+    });
+  }, [listedBookings, selectedHubId, selectedCategory]);
+
+  useEffect(() => {
+    if (
+      selectedListingId &&
+      !visibleListings.some((l) => l.Listing_ID === selectedListingId)
+    ) {
+      setSelectedListingId(null);
     }
   }, [visibleListings, selectedListingId]);
 
-  const listing =
-    listedBookings.find((lb) => lb.Listing_ID === selectedListingId) || listedBookings[0];
-  const hub = HOBBY_HUBS.find((h) => h.Hub_ID === listing?.Hub_ID) || HOBBY_HUBS[0];
-  const room = HOBBY_ROOMS.find((r) => r.Room_ID === listing?.Room_ID) || HOBBY_ROOMS[0];
+  const hub = selectedHubId
+    ? HOBBY_HUBS.find((h) => h.Hub_ID === selectedHubId) || null
+    : null;
+  const listing = selectedListingId
+    ? visibleListings.find((lb) => lb.Listing_ID === selectedListingId) || null
+    : null;
+  const room = listing
+    ? HOBBY_ROOMS.find((r) => r.Room_ID === listing.Room_ID) || null
+    : null;
 
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = getNowDate();
@@ -103,7 +146,10 @@ export default function TableBookingForm() {
   }, []);
 
   useEffect(() => {
-    if (!listing) return undefined;
+    if (!listing || !hub) {
+      setAvailLoading(false);
+      return undefined;
+    }
     let active = true;
     setAvailLoading(true);
     hobbyService
@@ -127,19 +173,18 @@ export default function TableBookingForm() {
     return () => {
       active = false;
     };
-  }, [listing, dateStr, startHour, duration, hub.startHour]);
+  }, [listing, hub, dateStr, startHour, duration]);
 
-  const allHours = useMemo(
-    () =>
-      Array.from(
-        { length: Math.max(1, hub.endHour - hub.startHour) },
-        (_, i) => hub.startHour + i
-      ),
-    [hub.startHour, hub.endHour]
-  );
+  const allHours = useMemo(() => {
+    if (!hub) return [];
+    return Array.from(
+      { length: Math.max(1, hub.endHour - hub.startHour) },
+      (_, i) => hub.startHour + i
+    );
+  }, [hub]);
 
   const isRangeFree = (start, hrs) => {
-    if (start + hrs > hub.endHour) return false;
+    if (!hub || start + hrs > hub.endHour) return false;
     for (let h = start; h < start + hrs; h += 1) {
       if (snapshot.fullHours.includes(h)) return false;
     }
@@ -199,6 +244,14 @@ export default function TableBookingForm() {
   });
 
   const validate = () => {
+    if (!hub) {
+      setError('Please choose an available Hobby Hub place first.');
+      return false;
+    }
+    if (!listing || !room) {
+      setError('Please choose an available studio room.');
+      return false;
+    }
     if (isClosedDay) {
       setError(`${hub.Hub_Name} is closed on this day. Please choose another date.`);
       return false;
@@ -362,14 +415,31 @@ export default function TableBookingForm() {
   return (
     <div className={styles.layout}>
       <div className={styles.mainCol}>
-        {/* Category filter + Step 1: Listed_Booking & Room */}
+        {/* Step 1: Choose Available Place (Hobby Hub) */}
         <section className={styles.panel}>
-          <h2 className={styles.stepHeading}>
-            <Sparkles size={17} aria-hidden="true" />
-            <span>1. Choose Studio Room &amp; Listed Booking</span>
-          </h2>
+          <div className={styles.panelHeaderRow}>
+            <h2 className={styles.stepHeading}>
+              <Building2 size={17} aria-hidden="true" />
+              <span>1. Choose Available Place (Hobby Hub)</span>
+            </h2>
+            {hub && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedHubId(null);
+                  setSelectedListingId(null);
+                  setStartHour(null);
+                  setEquipmentQtyMap({});
+                  setError('');
+                }}
+                className={styles.changePlaceBtn}
+              >
+                Change Place
+              </button>
+            )}
+          </div>
 
-          <div className={styles.filterPills} role="group" aria-label="Filter by Hobby Category">
+          <div className={styles.filterPills} role="group" aria-label="Filter places by Hobby Category">
             <button
               type="button"
               onClick={() => setSelectedCategory('All')}
@@ -390,15 +460,21 @@ export default function TableBookingForm() {
           </div>
 
           <div className={styles.tableTypesGrid}>
-            {visibleListings.map((lb) => {
-              const active = lb.Listing_ID === listing?.Listing_ID;
+            {visibleHubs.map((h) => {
+              const active = h.Hub_ID === selectedHubId;
+              const hubRooms = listedBookings.filter((lb) => lb.Hub_ID === h.Hub_ID);
+              const lowestPrice =
+                hubRooms.length > 0
+                  ? Math.min(...hubRooms.map((r) => Number(r.Price_per_hour)))
+                  : 12;
               return (
                 <button
-                  key={lb.Listing_ID}
+                  key={h.Hub_ID}
                   type="button"
                   aria-pressed={active}
                   onClick={() => {
-                    setSelectedListingId(lb.Listing_ID);
+                    setSelectedHubId(h.Hub_ID);
+                    setSelectedListingId(null);
                     setStartHour(null);
                     setEquipmentQtyMap({});
                     setError('');
@@ -406,18 +482,19 @@ export default function TableBookingForm() {
                   className={`${styles.typeCard} ${active ? styles.typeCardActive : ''}`}
                 >
                   <div className={styles.typeTop}>
-                    <strong className={styles.typeName}>{lb.Type}</strong>
-                    <span className={styles.typePrice}>${lb.Price_per_hour}/hr</span>
+                    <strong className={styles.typeName}>{h.Hub_Name}</strong>
+                    <span className={styles.typePrice}>From ${lowestPrice}/hr</span>
                   </div>
                   <p className={styles.typeStudio}>
-                    {lb.Hub_Name} · {lb.Room_Name}
+                    <MapPin size={12} aria-hidden="true" style={{ display: 'inline', marginRight: 4 }} />
+                    {h.Location}
                   </p>
-                  <p className={styles.typeDesc}>{lb.Description}</p>
+                  <p className={styles.typeDesc}>{h.Summary}</p>
                   <div className={styles.typePills}>
                     <span className={styles.typePill}>
-                      Available Places: {lb.Available_Places}
+                      {hubRooms.length} Available Room{hubRooms.length === 1 ? '' : 's'}
                     </span>
-                    <span className={styles.typePill}>ID: {lb.Listing_ID}</span>
+                    <span className={styles.typePill}>{h.Opening_Hours}</span>
                   </div>
                 </button>
               );
@@ -425,13 +502,79 @@ export default function TableBookingForm() {
           </div>
         </section>
 
-        {/* Step 2: Date & Availability */}
+        {/* Step 2: Choose Available Room at the Selected Place */}
         <section className={styles.panel}>
-          <div className={styles.panelHeaderRow}>
-            <h2 className={styles.stepHeading}>
-              <CalendarDays size={17} aria-hidden="true" />
-              <span>2. Date, Start &amp; End Time</span>
-            </h2>
+          <h2 className={styles.stepHeading}>
+            <LayoutGrid size={17} aria-hidden="true" />
+            <span>
+              {hub
+                ? `2. Choose Available Room — ${hub.Hub_Name}`
+                : '2. Choose Available Room'}
+            </span>
+          </h2>
+
+          {!hub ? (
+            <div className={styles.promptBox}>
+              <Sparkles size={16} aria-hidden="true" />
+              <p>Select an available place above first to view its available studio rooms.</p>
+            </div>
+          ) : visibleListings.length === 0 ? (
+            <div className={styles.promptBox}>
+              <p>No rooms at {hub.Hub_Name} match the selected category filter.</p>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('All')}
+                className={styles.changePlaceBtn}
+              >
+                Show All Categories
+              </button>
+            </div>
+          ) : (
+            <div className={styles.tableTypesGrid}>
+              {visibleListings.map((lb) => {
+                const active = lb.Listing_ID === listing?.Listing_ID;
+                return (
+                  <button
+                    key={lb.Listing_ID}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSelectedListingId(lb.Listing_ID);
+                      setStartHour(null);
+                      setEquipmentQtyMap({});
+                      setError('');
+                    }}
+                    className={`${styles.typeCard} ${active ? styles.typeCardActive : ''}`}
+                  >
+                    <div className={styles.typeTop}>
+                      <strong className={styles.typeName}>{lb.Type}</strong>
+                      <span className={styles.typePrice}>${lb.Price_per_hour}/hr</span>
+                    </div>
+                    <p className={styles.typeStudio}>{lb.Room_Name}</p>
+                    <p className={styles.typeDesc}>{lb.Description}</p>
+                    <div className={styles.typePills}>
+                      <span className={styles.typePill}>
+                        Available Places: {lb.Available_Places}
+                      </span>
+                      <span className={styles.typePill}>ID: {lb.Listing_ID}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Step 3 & Step 4 only appear after selecting a Place and Room */}
+        {hub && listing && (
+          <>
+            {/* Step 3: Date & Availability */}
+            <section className={styles.panel}>
+              <div className={styles.panelHeaderRow}>
+                <h2 className={styles.stepHeading}>
+                  <CalendarDays size={17} aria-hidden="true" />
+                  <span>3. Date, Start &amp; End Time</span>
+                </h2>
             <input
               type="date"
               min={todayStr}
@@ -566,66 +709,68 @@ export default function TableBookingForm() {
           </div>
         </section>
 
-        {/* Step 3: Available_Equipment with Booked_Quantity */}
-        <section className={styles.panel}>
-          <h2 className={styles.stepHeading}>
-            <Wrench size={17} aria-hidden="true" />
-            <span>3. Available Equipment (Booked Quantity)</span>
-          </h2>
+            {/* Step 4: Available_Equipment with Booked_Quantity */}
+            <section className={styles.panel}>
+              <h2 className={styles.stepHeading}>
+                <Wrench size={17} aria-hidden="true" />
+                <span>4. Available Equipment (Booked Quantity)</span>
+              </h2>
 
-          {snapshot.equipment.length === 0 ? (
-            <p className={styles.stepperSub}>No equipment rentals listed at this hub.</p>
-          ) : (
-            <div className={styles.addonsGrid}>
-              {snapshot.equipment.map((eq) => {
-                const qty = Math.min(
-                  eq.Remaining_Quantity,
-                  equipmentQtyMap[eq.Available_Equipment_ID] || 0
-                );
-                return (
-                  <div
-                    key={eq.Available_Equipment_ID}
-                    className={`${styles.addonCard} ${
-                      qty > 0 ? styles.addonCardChecked : ''
-                    }`}
-                  >
-                    <div className={styles.addonInfo}>
-                      <strong>{eq.Name}</strong>
-                      <span>
-                        ${eq.Price_per_hour}/hr · {eq.Remaining_Quantity} of {eq.Quantity} available
-                      </span>
-                    </div>
-                    <div className={styles.stepperControls}>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${eq.Name}`}
-                        disabled={qty <= 0}
-                        onClick={() =>
-                          setEquipmentQty(eq.Available_Equipment_ID, -1, eq.Remaining_Quantity)
-                        }
-                        className={styles.stepBtn}
+              {snapshot.equipment.length === 0 ? (
+                <p className={styles.stepperSub}>No equipment rentals listed at this hub.</p>
+              ) : (
+                <div className={styles.addonsGrid}>
+                  {snapshot.equipment.map((eq) => {
+                    const qty = Math.min(
+                      eq.Remaining_Quantity,
+                      equipmentQtyMap[eq.Available_Equipment_ID] || 0
+                    );
+                    return (
+                      <div
+                        key={eq.Available_Equipment_ID}
+                        className={`${styles.addonCard} ${
+                          qty > 0 ? styles.addonCardChecked : ''
+                        }`}
                       >
-                        <Minus size={14} />
-                      </button>
-                      <span className={styles.stepVal}>{qty}</span>
-                      <button
-                        type="button"
-                        aria-label={`Add ${eq.Name}`}
-                        disabled={qty >= eq.Remaining_Quantity}
-                        onClick={() =>
-                          setEquipmentQty(eq.Available_Equipment_ID, 1, eq.Remaining_Quantity)
-                        }
-                        className={styles.stepBtn}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                        <div className={styles.addonInfo}>
+                          <strong>{eq.Name}</strong>
+                          <span>
+                            ${eq.Price_per_hour}/hr · {eq.Remaining_Quantity} of {eq.Quantity} available
+                          </span>
+                        </div>
+                        <div className={styles.stepperControls}>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${eq.Name}`}
+                            disabled={qty <= 0}
+                            onClick={() =>
+                              setEquipmentQty(eq.Available_Equipment_ID, -1, eq.Remaining_Quantity)
+                            }
+                            className={styles.stepBtn}
+                          >
+                            <Minus size={14} />
+                          </button>
+                          <span className={styles.stepVal}>{qty}</span>
+                          <button
+                            type="button"
+                            aria-label={`Add ${eq.Name}`}
+                            disabled={qty >= eq.Remaining_Quantity}
+                            onClick={() =>
+                              setEquipmentQty(eq.Available_Equipment_ID, 1, eq.Remaining_Quantity)
+                            }
+                            className={styles.stepBtn}
+                          >
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
 
       {/* Summary sidebar */}
@@ -634,82 +779,96 @@ export default function TableBookingForm() {
           <h2 className={styles.summaryTitle}>Hobby Room Booking Summary</h2>
           <div className={styles.summaryList}>
             <div className={styles.summaryRow}>
-              <span>Listed Booking</span>
-              <strong>{listing?.Type}</strong>
+              <span>Place (Hobby Hub)</span>
+              <strong>{hub ? hub.Hub_Name : 'Select a place first'}</strong>
             </div>
             <div className={styles.summaryRow}>
-              <span>Hub &amp; Room</span>
-              <strong>
-                {hub?.Hub_Name} · {room?.Name}
-              </strong>
+              <span>Available Room</span>
+              <strong>{listing ? `${room?.Name} (${listing.Type})` : 'Select a room'}</strong>
             </div>
-            <div className={styles.summaryRow}>
-              <span>Date</span>
-              <strong>{readableDate}</strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Time</span>
-              <strong>
-                {startHour === null
-                  ? 'Select start slot'
-                  : `${formatHour(startHour)} – ${formatHour(startHour + duration)} (${duration}h)`}
-              </strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Booked Places</span>
-              <strong>{bookedPlaces} place(s)</strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>
-                Room ({duration}h × ${roomHourlyPrice}/hr)
-              </span>
-              <span>${roomSubtotal.toFixed(2)}</span>
-            </div>
-            {selectedEquipmentItems.map((eq) => (
-              <div key={eq.Available_Equipment_ID} className={styles.summaryRow}>
-                <span>
-                  {eq.Name} (×{eq.Booked_Quantity} × {duration}h)
-                </span>
-                <span>
-                  ${(eq.Price_per_hour * eq.Booked_Quantity * duration).toFixed(2)}
-                </span>
+            {hub && listing && (
+              <>
+                <div className={styles.summaryRow}>
+                  <span>Date</span>
+                  <strong>{readableDate}</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Time</span>
+                  <strong>
+                    {startHour === null
+                      ? 'Select start slot'
+                      : `${formatHour(startHour)} – ${formatHour(startHour + duration)} (${duration}h)`}
+                  </strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Booked Places</span>
+                  <strong>{bookedPlaces} place(s)</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>
+                    Room ({duration}h × ${roomHourlyPrice}/hr)
+                  </span>
+                  <span>${roomSubtotal.toFixed(2)}</span>
+                </div>
+                {selectedEquipmentItems.map((eq) => (
+                  <div key={eq.Available_Equipment_ID} className={styles.summaryRow}>
+                    <span>
+                      {eq.Name} (×{eq.Booked_Quantity} × {duration}h)
+                    </span>
+                    <span>
+                      ${(eq.Price_per_hour * eq.Booked_Quantity * duration).toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          {hub && listing ? (
+            <>
+              <div className={styles.summaryTotalBar}>
+                <span>Total Price</span>
+                <strong>${totalPrice.toFixed(2)}</strong>
               </div>
-            ))}
-          </div>
 
-          <div className={styles.summaryTotalBar}>
-            <span>Total Price</span>
-            <strong>${totalPrice.toFixed(2)}</strong>
-          </div>
+              {error && (
+                <p className={styles.errorAlert} role="alert">
+                  {error}
+                </p>
+              )}
 
-          {error && (
-            <p className={styles.errorAlert} role="alert">
-              {error}
-            </p>
+              <div className={styles.summaryActions}>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleConfirm}
+                  className={styles.primaryBtn}
+                >
+                  {submitting
+                    ? 'Confirming…'
+                    : isAuthenticated
+                      ? 'Confirm Hobby Booking'
+                      : 'Sign in to Confirm'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className={styles.secondaryBtn}
+                >
+                  <ShoppingBag size={15} aria-hidden="true" />
+                  <span>Add to Cart</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className={styles.promptBox}>
+              <p>
+                {hub
+                  ? `Now choose an available room at ${hub.Hub_Name} to pick your date, hours, and equipment.`
+                  : 'Choose an available Hobby Hub place in Step 1, then pick an available room in Step 2.'}
+              </p>
+            </div>
           )}
-
-          <div className={styles.summaryActions}>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleConfirm}
-              className={styles.primaryBtn}
-            >
-              {submitting
-                ? 'Confirming…'
-                : isAuthenticated
-                  ? 'Confirm Hobby Booking'
-                  : 'Sign in to Confirm'}
-            </button>
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className={styles.secondaryBtn}
-            >
-              <ShoppingBag size={15} aria-hidden="true" />
-              <span>Add to Cart</span>
-            </button>
-          </div>
         </div>
       </aside>
     </div>
