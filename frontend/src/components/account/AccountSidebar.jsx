@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
+  MessageSquareWarning,
   Settings,
   Tag,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ export const ACCOUNT_NAV_ITEMS = [
   { to: '/account/rooms', label: 'My Room Bookings', icon: LayoutGrid },
   { to: '/account/orders', label: 'Orders & Lendings', icon: BookOpen },
   { to: '/account/sales', label: 'My Listings', icon: Tag },
+  { to: '/account/complaints', label: 'Complaints', icon: MessageSquareWarning },
   { to: '/account/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -32,6 +34,7 @@ export default function AccountSidebar({
   tableCount = 0,
   overdueCount = 0,
   listingCount = 0,
+  complaintCount = 0,
   onSignOut,
 }) {
   const { pathname } = useRouter();
@@ -77,7 +80,9 @@ export default function AccountSidebar({
                   ? overdueCount
                   : item.to === '/account/sales' && listingCount > 0
                     ? listingCount
-                    : 0;
+                    : item.to === '/account/complaints' && complaintCount > 0
+                      ? complaintCount
+                      : 0;
 
           return (
             <Link

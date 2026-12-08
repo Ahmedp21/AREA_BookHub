@@ -298,6 +298,9 @@ export const systemAdminService = {
       ),
     };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(
       actorEmail,
       actorName,
@@ -322,6 +325,9 @@ export const systemAdminService = {
       }),
     };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(actorEmail, actorName, `${nextStatus} venue`, targetName);
     return readOversight();
   },
@@ -367,6 +373,9 @@ export const systemAdminService = {
       categories: [...(current.categories || []), cat],
     };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(actorEmail, actorName, `Added ${kind}`, cat.name);
     return this.getCategories(actorEmail);
   },
@@ -399,6 +408,9 @@ export const systemAdminService = {
       ),
     };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(
       actorEmail,
       actorName,
@@ -424,8 +436,94 @@ export const systemAdminService = {
       categories: current.categories.filter((c) => c.id !== catId),
     };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(actorEmail, actorName, `Deleted ${target.kind}`, target.name);
     return this.getCategories(actorEmail);
+  },
+
+  getUserComplaints(reporterEmail) {
+    const email = String(reporterEmail || '').trim().toLowerCase();
+    if (!email) return [];
+    const current = readOversight();
+    return (current.complaints || []).filter(
+      (c) => String(c.reporter || '').trim().toLowerCase() === email
+    );
+  },
+
+  submitUserComplaint({
+    reporterEmail,
+    reporterName,
+    target,
+    type,
+    priority = 'Medium',
+    description,
+  }) {
+    const email = String(reporterEmail || '').trim().toLowerCase();
+    if (!email) {
+      throw new Error('Please sign in to submit a complaint.');
+    }
+    const cleanTarget = String(target || '').trim();
+    const cleanDesc = String(description || '').trim();
+    const cleanType = String(type || 'Other').trim() || 'Other';
+    const cleanPriority = ['Low', 'Medium', 'High'].includes(priority)
+      ? priority
+      : 'Medium';
+
+    if (!cleanTarget) {
+      throw new Error('Please enter or choose the booking, order, or subject.');
+    }
+    if (cleanDesc.length < 10) {
+      throw new Error('Please provide at least 10 characters describing the issue.');
+    }
+
+    const current = readOversight();
+    const nowLabel = `Today, ${new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    const id = `cmp-${Date.now().toString(36)}`;
+    const newComplaint = {
+      id,
+      target: cleanTarget,
+      type: cleanType,
+      priority: cleanPriority,
+      reporter: email,
+      status: 'Open',
+      createdAt: nowLabel,
+      description: cleanDesc,
+      auditTrail: [`Ticket opened by reader ${email}`],
+    };
+
+    const newNotification = {
+      id: `notif-${Date.now().toString(36)}`,
+      role: 'system_admin',
+      title: `${cleanPriority}-Priority ${cleanType} Complaint`,
+      detail: `${cleanTarget} — reported by ${reporterName || email}`,
+      time: 'Just now',
+      read: false,
+    };
+
+    const newActivity = {
+      id: `act-${Date.now().toString(36)}`,
+      actor: reporterName || email,
+      action: `Submitted complaint (${cleanType})`,
+      target: cleanTarget,
+      timestamp: nowLabel,
+    };
+
+    const next = {
+      ...current,
+      complaints: [newComplaint, ...(current.complaints || [])],
+      notifications: [newNotification, ...(current.notifications || [])].slice(0, 50),
+      activityLogs: [newActivity, ...(current.activityLogs || [])].slice(0, 100),
+    };
+    saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
+    return newComplaint;
   },
 
   updateComplaint(actorEmail, actorName, id, status, note) {
@@ -445,6 +543,9 @@ export const systemAdminService = {
       ),
     };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(
       actorEmail,
       actorName,
@@ -506,6 +607,9 @@ export const systemAdminService = {
     };
     const next = { ...current, policies: sanitized };
     saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+    }
     this.logActivity(actorEmail, actorName, 'Updated platform policies', 'Policies & Config');
     return readOversight();
   },

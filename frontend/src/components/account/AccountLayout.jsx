@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { useRouter } from '../../context/RouterContext';
+import { systemAdminService } from '../../services/systemAdminService';
 import AccountSidebar from './AccountSidebar';
 import styles from './AccountLayout.module.css';
 
@@ -25,6 +27,27 @@ export default function AccountLayout({
   const { tableBookings } = useHobby();
   const { notify } = useArea();
   const { navigate } = useRouter();
+  const [complaintCount, setComplaintCount] = useState(0);
+
+  useEffect(() => {
+    const sync = () => {
+      if (!user?.email) {
+        setComplaintCount(0);
+        return;
+      }
+      const active = systemAdminService
+        .getUserComplaints(user.email)
+        .filter((c) => c.status === 'Open' || c.status === 'In review');
+      setComplaintCount(active.length);
+    };
+    sync();
+    window.addEventListener('area:complaints-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('area:complaints-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [user?.email]);
 
   const activeBookingCount = bookings.length;
   const tableCount = tableBookings.length;
@@ -56,6 +79,7 @@ export default function AccountLayout({
           tableCount={tableCount}
           overdueCount={overdueCount}
           listingCount={listingCount}
+          complaintCount={complaintCount}
           onSignOut={handleSignOut}
         />
         <div className={styles.content}>{children}</div>

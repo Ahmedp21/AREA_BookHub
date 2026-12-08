@@ -1,0 +1,240 @@
+.section {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 64px 16px 76px;
+}
+
+@media (min-width: 640px) {
+  .section {
+    padding: 72px 24px 88px;
+  }
+}
+
+.headerRow {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@media (min-width: 900px) {
+  .headerRow {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.headerCopy {
+  max-width: 580px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--area-amber-dark);
+}
+
+.title {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
+.subtitle {
+  margin-top: 6px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--area-text-medium);
+}
+
+.filterTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.tabBtn:hover {
+  border-color: var(--area-amber);
+  color: var(--area-text-primary);
+}
+
+.tabBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--area-focus-ring);
+}
+
+.tabBtnActive {
+  background: var(--area-amber);
+  border-color: var(--area-amber-hover);
+  color: var(--primary-text);
+}
+
+.tabBtnActive:hover {
+  color: var(--primary-text);
+}
+
+.cardsGrid {
+  margin-top: 28px;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 680px) {
+  .cardsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .cardsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px;
+  border-radius: var(--area-radius-inner);
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--area-amber);
+  box-shadow: var(--area-shadow-card-hover);
+}
+
+.cardTop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.toneAmber {
+  background: var(--area-status-pending-bg);
+  color: var(--area-amber-dark);
+}
+
+.toneBrown {
+  background: var(--area-bg-beige);
+  color: var(--area-text-primary);
+}
+
+.toneSage {
+  background: var(--area-sage-pale);
+  color: var(--area-sage-dark);
+}
+
+.kindBadge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--area-text-muted);
+}
+
+.cardTitle {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--area-text-primary);
+}
+
+.cardMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--area-text-secondary);
+}
+
+.cardDesc {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--area-text-medium);
+}
+
+.cardFooter {
+  padding-top: 12px;
+  border-top: 1px solid var(--area-border-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cardDetail {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--area-text-muted);
+}
+
+.cardCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--area-amber-dark);
+  text-decoration: none;
+}
+
+.cardCta:hover {
+  text-decoration: underline;
+}
+
+.cardCta:focus-visible {
+  outline: none;
+  box-shadow: var(--area-focus-ring);
+  border-radius: 6px;
+}

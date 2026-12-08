@@ -23,6 +23,7 @@ import {
   AccountSettingsPage,
   ProtectedAccountRoute,
 } from './pages/AccountPages';
+import AccountComplaintsPage from './pages/AccountComplaintsPage';
 import AccountSalesPage from './pages/AccountSalesPage';
 import BooksPage from './pages/BooksPage';
 import HomePage from './pages/HomePage';
@@ -169,6 +170,12 @@ function AppRoutes() {
     content = (
       <ProtectedAccountRoute>
         <AccountSalesPage />
+      </ProtectedAccountRoute>
+    );
+  } else if (pathname === '/account/complaints') {
+    content = (
+      <ProtectedAccountRoute>
+        <AccountComplaintsPage />
       </ProtectedAccountRoute>
     );
   } else if (pathname === '/account/settings') {

@@ -14,6 +14,7 @@ import {
 import libraryHeroImg from '../assets/library-hero.jpg';
 import AboutSnapshot from '../components/home/AboutSnapshot';
 import QuoteBook from '../components/home/QuoteBook';
+import RecommendationsSection from '../components/home/RecommendationsSection';
 import { useAuth } from '../context/AuthContext';
 import { Link } from '../context/RouterContext';
 import styles from './HomePage.module.css';
@@ -185,6 +186,9 @@ export default function HomePage() {
           <AboutSnapshot />
         </div>
       </section>
+
+      {/* Recommendations Section */}
+      <RecommendationsSection />
     </div>
   );
 }

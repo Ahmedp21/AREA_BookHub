@@ -6,6 +6,7 @@ import {
   CreditCard,
   Info,
   LayoutGrid,
+  MessageSquareWarning,
   Plus,
   Sparkles,
   Tag,
@@ -32,6 +33,7 @@ import {
   getDashboardPathForRole,
   normalizeRole,
 } from '../config/roles';
+import { systemAdminService } from '../services/systemAdminService';
 import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
 
@@ -292,6 +294,13 @@ export function AccountOverviewPage() {
     [expiryNotices]
   );
 
+  const openComplaintsCount = useMemo(() => {
+    if (!user?.email) return 0;
+    return systemAdminService
+      .getUserComplaints(user.email)
+      .filter((c) => c.status === 'Open' || c.status === 'In review').length;
+  }, [user?.email]);
+
   if (!authReady) {
     return (
       <div className={styles.authPage}>
@@ -445,6 +454,18 @@ export function AccountOverviewPage() {
               </strong>
               <span className={styles.hobbyStatHint}>
                 {sellerSummary?.totalCopiesListed || 0} total copies offered
+              </span>
+            </Link>
+
+            <Link to="/account/complaints" className={styles.hobbyStatCard}>
+              <span className={styles.hobbyStatLabel}>
+                <MessageSquareWarning size={14} aria-hidden="true" /> Support &amp; Complaints
+              </span>
+              <strong className={styles.hobbyStatValue}>
+                {openComplaintsCount} open ticket{openComplaintsCount === 1 ? '' : 's'}
+              </strong>
+              <span className={styles.hobbyStatHint}>
+                Report an issue or check System Admin updates
               </span>
             </Link>
           </div>
@@ -726,6 +747,13 @@ export function AccountOrdersPage() {
     () => expiryNotices.filter((n) => !n.dismissed),
     [expiryNotices]
   );
+
+  const openComplaintsCount = useMemo(() => {
+    if (!user?.email) return 0;
+    return systemAdminService
+      .getUserComplaints(user.email)
+      .filter((c) => c.status === 'Open' || c.status === 'In review').length;
+  }, [user?.email]);
 
   return (
     <AccountLayout
