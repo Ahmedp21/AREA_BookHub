@@ -52,12 +52,18 @@
 }
 
 .sidebarLogo {
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 9999px;
-  object-fit: cover;
-  border: 2px solid var(--area-border-accent);
+  height: 34px;
+  width: auto;
+  max-width: 128px;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
+}
+
+.sidebarCollapsed .sidebarLogo {
+  width: 34px;
+  height: auto;
+  max-width: 34px;
 }
 
 .sidebarTitle {
@@ -299,11 +305,11 @@
 }
 
 .headerLogo {
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 9999px;
-  object-fit: cover;
-  border: 2px solid var(--area-border-accent);
+  height: 30px;
+  width: auto;
+  max-width: 108px;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
 }
 
@@ -328,10 +334,17 @@
 }
 
 .headerWordmark {
+  display: none;
   font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--text);
+}
+
+@media (min-width: 768px) {
+  .headerWordmark {
+    display: inline;
+  }
 }
 
 .roleBadge {

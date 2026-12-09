@@ -81,6 +81,9 @@ export function AuthProvider({ children }) {
         if (existing) {
           setUser(existing);
           await loadDashboard(existing.email);
+        } else {
+          area.clearCart();
+          area.dismissCartFeedback();
         }
       } finally {
         if (active) setAuthReady(true);
@@ -89,7 +92,7 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [loadDashboard]);
+  }, [loadDashboard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Listen to mocked clock updates & window focus to refresh due-date notices & reader checks
   useEffect(() => {
@@ -158,6 +161,8 @@ export function AuthProvider({ children }) {
     // Commit any deferred-commit undoable actions immediately before signing out
     await area.flushPendingUndoActions();
     await accountService.signOut();
+    area.clearCart();
+    area.dismissCartFeedback();
     setUser(null);
     setAccountBookings([]);
     setOrders([]);

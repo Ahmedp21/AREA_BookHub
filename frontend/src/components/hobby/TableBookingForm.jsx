@@ -299,6 +299,10 @@ export default function TableBookingForm() {
 
   const handleAddToCart = () => {
     if (!validate()) return;
+    if (!isAuthenticated) {
+      notify('Sign in first', 'info');
+      return;
+    }
     addToCart({
       id: `hb-cart-${listing.Listing_ID}-${dateStr}-${startHour}-${Date.now()}`,
       kind: 'hobby-table',

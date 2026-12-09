@@ -39,8 +39,18 @@ export default function AccountSidebar({
 }) {
   const { pathname } = useRouter();
 
-  const isActive = (item) =>
-    item.exact ? pathname === item.to : pathname.startsWith(item.to);
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+
+  const isActive = (item) => {
+    if (item.exact) return normalizedPath === item.to;
+    if (item.to === '/account/sales') {
+      return normalizedPath.startsWith('/account/sales') || normalizedPath.startsWith('/account/listings');
+    }
+    if (item.to === '/account/orders') {
+      return normalizedPath.startsWith('/account/orders') || normalizedPath === '/account/order';
+    }
+    return normalizedPath.startsWith(item.to);
+  };
 
   return (
     <aside className={styles.aside} aria-label="Account sections">

@@ -6,14 +6,16 @@ import {
   ChevronDown,
   LayoutGrid,
   LogOut,
+  Menu,
   Moon,
   Palette,
   ShoppingBag,
   Sun,
   Tag,
   User,
+  X,
 } from 'lucide-react';
-import areaLogo from '../assets/area-logo.jpg';
+import areaLogo from '../assets/area-logo.png';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
@@ -40,7 +42,9 @@ export default function Navbar() {
   } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const headerRef = useRef(null);
   const menuRef = useRef(null);
   const bellRef = useRef(null);
 
@@ -52,19 +56,37 @@ export default function Navbar() {
   const isHome = pathname === '/';
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    onScroll();
+    let rafId = 0;
+    const updateScroll = () => {
+      rafId = 0;
+      setScrolled(window.scrollY > 40);
+    };
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateScroll);
+      }
+    };
+    updateScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, []);
 
   useEffect(() => {
     setMenuOpen(false);
+    setMobileNavOpen(false);
     setBellOpen(false);
   }, [pathname]);
 
   useEffect(() => {
     const handleOutside = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) {
+        setMobileNavOpen(false);
+      }
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
       }
@@ -75,6 +97,7 @@ export default function Navbar() {
     const handleKey = (e) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
+        setMobileNavOpen(false);
         setBellOpen(false);
       }
     };
@@ -88,14 +111,13 @@ export default function Navbar() {
 
   const handleSignOut = async () => {
     setMenuOpen(false);
+    setMobileNavOpen(false);
     await signOut();
     notify('Signed out of AREA');
     if (pathname.startsWith('/account')) {
       navigate('/account');
     }
   };
-
-  const transparent = isHome && !scrolled;
 
   const isActive = (to) => {
     if (to === '/') return pathname === '/';
@@ -105,31 +127,31 @@ export default function Navbar() {
     return pathname.startsWith(to);
   };
 
+  const transparent = isHome && !scrolled;
+
   return (
     <header
-      className={`${styles.header} ${
-        transparent ? styles.headerTransparent : styles.headerSolid
+      ref={headerRef}
+      className={`${styles.header} ${isHome ? styles.headerHome : ''} ${
+        transparent
+          ? styles.headerTransparent
+          : `${styles.headerSolid} ${scrolled ? styles.headerScrolled : ''}`
       }`}
     >
       <div className={styles.inner}>
         <Link to="/" className={styles.brand}>
           <img
             src={areaLogo}
-            alt="AREA logo"
-            width={52}
-            height={52}
-            className={styles.logo}
+            alt="AREA — Online Library & Hobby Hub"
+            className={`${styles.logoImg} ${transparent ? styles.logoImgLight : ''}`}
           />
-          <div className={styles.brandText}>
-            <span className={styles.brandName}>AREA</span>
-            <span
-              className={`${styles.brandTagline} ${
-                transparent ? styles.brandTaglineLight : ''
-              }`}
-            >
-              Online Library &amp; Hobby Hub
-            </span>
-          </div>
+          <span
+            className={`${styles.brandTagline} ${
+              transparent ? styles.brandTaglineLight : ''
+            }`}
+          >
+            Online Library &amp; Hobby Hub
+          </span>
         </Link>
 
         <nav className={styles.desktopNav} aria-label="Main navigation">
@@ -190,7 +212,9 @@ export default function Navbar() {
                 onClick={() => setBellOpen((prev) => !prev)}
                 aria-expanded={bellOpen}
                 aria-label={`Due date notifications (${activeNotices.length})`}
-                className={`${styles.iconBtn} ${transparent ? styles.iconBtnLight : ''}`}
+                className={`${styles.iconBtn} ${
+                  transparent ? styles.iconBtnLight : ''
+                }`}
               >
                 <Bell size={18} />
                 {activeNotices.length > 0 && (
@@ -374,7 +398,9 @@ export default function Navbar() {
             <div className={styles.authBtnRow}>
               <Link
                 to="/auth?mode=signin"
-                className={`${styles.signInBtn} ${transparent ? styles.signInBtnLight : ''}`}
+                className={`${styles.signInBtn} ${
+                  transparent ? styles.signInBtnLight : ''
+                }`}
               >
                 Sign In
               </Link>
@@ -383,8 +409,64 @@ export default function Navbar() {
               </Link>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+            aria-expanded={mobileNavOpen}
+            aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className={`${styles.menuToggle} ${
+              transparent ? styles.iconBtnLight : ''
+            }`}
+          >
+            {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </div>
+
+      {mobileNavOpen && (
+        <div className={styles.mobileDrawer}>
+          <nav className={styles.mobileNav} aria-label="Mobile navigation">
+            {NAV_LINKS.map((item) => {
+              const active = isActive(item.to);
+              const NavIcon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileNavOpen(false)}
+                  className={`${styles.mobileLink} ${
+                    active ? styles.mobileLinkActive : ''
+                  }`}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {NavIcon && <NavIcon size={16} aria-hidden="true" />}
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+            {!isAuthenticated && (
+              <div className={styles.mobileAuthRow}>
+                <Link
+                  to="/auth?mode=signin"
+                  onClick={() => setMobileNavOpen(false)}
+                  className={styles.mobileSignIn}
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/auth?mode=signup"
+                  onClick={() => setMobileNavOpen(false)}
+                  className={styles.mobileSignUp}
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
+          </nav>
+        </div>
+      )}
     </header>
   );
 }

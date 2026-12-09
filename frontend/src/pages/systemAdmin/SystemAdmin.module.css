@@ -59,7 +59,7 @@
 }
 
 .sectionTitle {
-  font-family: var(--adm-font-serif);
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -130,7 +130,7 @@
 }
 
 .cardTitle {
-  font-family: var(--adm-font-serif);
+  font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 600;
   color: var(--adm-fg);
@@ -847,7 +847,7 @@
 
 .ordersStatValue {
   margin-top: 0.45rem;
-  font-family: var(--adm-font-serif);
+  font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -918,7 +918,7 @@
   border-radius: 9999px;
   background: var(--adm-primary);
   color: var(--adm-primary-fg);
-  font-family: var(--adm-font-serif);
+  font-family: var(--font-display);
   font-size: 1.2rem;
   font-weight: 700;
   display: flex;

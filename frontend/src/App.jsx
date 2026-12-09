@@ -48,7 +48,7 @@ function AdminRouteFallback() {
 
 function HobbyRouteFallback() {
   return (
-    <div style={{ maxWidth: 1180, margin: '0 auto', padding: '112px 24px 48px' }}>
+    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '40px clamp(16px, 4vw, 40px) 48px' }}>
       <HobbySkeletonGrid count={6} />
     </div>
   );
@@ -56,8 +56,9 @@ function HobbyRouteFallback() {
 
 function AppRoutes() {
   const { pathname, searchParams, navigate } = useRouter();
+  const routePath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
 
-  if (pathname === '/auth') {
+  if (routePath === '/auth') {
     const modeParam = searchParams.get('mode');
     const initialMode = modeParam === 'signup' ? 'signup' : 'signin';
     return (
@@ -103,82 +104,82 @@ function AppRoutes() {
   }
 
   let content;
-  if (pathname === '/books') {
+  if (routePath === '/books') {
     content = <BooksPage />;
-  } else if (pathname === '/reading-spaces') {
+  } else if (routePath === '/reading-spaces') {
     content = <ReadingSpacesPage />;
-  } else if (pathname === '/hobby-hub' || pathname === '/hobby-hub/') {
+  } else if (routePath === '/hobby-hub') {
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
         <HobbyOverviewPage />
       </Suspense>
     );
-  } else if (pathname === '/hobby-hub/tables' || pathname === '/hobby-hub/rooms') {
+  } else if (routePath === '/hobby-hub/tables' || routePath === '/hobby-hub/rooms') {
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
         <TablesSuppliesPage />
       </Suspense>
     );
-  } else if (pathname.startsWith('/read/')) {
-    const listingId = decodeURIComponent(pathname.replace('/read/', '').split('/')[0] || '');
+  } else if (routePath.startsWith('/read/')) {
+    const listingId = decodeURIComponent(routePath.replace('/read/', '').split('/')[0] || '');
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
         <ReaderPage listingId={listingId} />
       </Suspense>
     );
-  } else if (pathname === '/sell' || pathname === '/sell-a-book') {
+  } else if (routePath === '/sell' || routePath === '/sell-a-book') {
     content = <SellLandingPage />;
-  } else if (pathname === '/sell/new') {
+  } else if (routePath === '/sell/new') {
     content = (
       <ProtectedAccountRoute>
         <SellWizardPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/cart') {
+  } else if (routePath === '/cart') {
     content = <CartPage />;
-  } else if (pathname === '/account') {
+  } else if (routePath === '/account') {
     content = <AccountOverviewPage />;
-  } else if (pathname === '/account/sign-in') {
+  } else if (routePath === '/account/sign-in') {
     content = <AccountAuthPage initialMode="signin" />;
-  } else if (pathname === '/account/sign-up') {
+  } else if (routePath === '/account/sign-up') {
     content = <AccountAuthPage initialMode="signup" />;
-  } else if (pathname === '/account/card') {
+  } else if (routePath === '/account/card') {
     content = (
       <ProtectedAccountRoute>
         <AccountCardPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/bookings') {
+  } else if (routePath === '/account/bookings') {
     content = (
       <ProtectedAccountRoute>
         <AccountBookingsPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/tables' || pathname === '/account/rooms') {
+  } else if (routePath === '/account/tables' || routePath === '/account/rooms') {
     content = (
       <ProtectedAccountRoute>
         <AccountTablesPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/orders') {
+  } else if (routePath === '/account/orders' || routePath === '/account/order') {
     content = (
       <ProtectedAccountRoute>
         <AccountOrdersPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/sales') {
+  } else if (routePath === '/account/sales' || routePath === '/account/listings') {
     content = (
       <ProtectedAccountRoute>
         <AccountSalesPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/complaints') {
+  } else if (routePath === '/account/complaints') {
     content = (
       <ProtectedAccountRoute>
         <AccountComplaintsPage />
       </ProtectedAccountRoute>
     );
-  } else if (pathname === '/account/settings') {
+  } else if (routePath === '/account/settings') {
     content = (
       <ProtectedAccountRoute>
         <AccountSettingsPage />

@@ -100,9 +100,10 @@ export default function AccountComplaintsPage() {
       });
     });
     (sellerListings || []).forEach((sl) => {
+      const title = sl.Title || sl.title || sl.Listing_ID;
       items.push({
-        value: `Listing: "${sl.title}"`,
-        label: `My Listing · ${sl.title}`,
+        value: `Listing: "${title}"`,
+        label: `My Listing · ${title}`,
       });
     });
     return items;

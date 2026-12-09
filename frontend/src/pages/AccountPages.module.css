@@ -1,13 +1,7 @@
 .authPage {
-  max-width: 1180px;
+  max-width: var(--container-max, 1200px);
   margin: 0 auto;
-  padding: 108px 16px 48px;
-}
-
-@media (min-width: 640px) {
-  .authPage {
-    padding: 120px 24px 56px;
-  }
+  padding: clamp(24px, 4vw, 48px) var(--container-px, clamp(16px, 4vw, 40px)) 56px;
 }
 
 .topGrid {

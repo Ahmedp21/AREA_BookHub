@@ -246,7 +246,8 @@
 
 .slipBarcode {
   margin-top: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.12em;
   font-weight: 700;
 }

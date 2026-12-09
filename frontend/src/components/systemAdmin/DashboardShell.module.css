@@ -23,14 +23,14 @@
   --adm-sidebar: oklch(96% 0.02 78);
   --adm-sidebar-accent: oklch(93% 0.026 75);
   --adm-sidebar-border: oklch(89.5% 0.022 72);
-  --adm-font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
-  --adm-font-serif: 'Fraunces', Georgia, serif;
+  --adm-font-sans: var(--font-sans);
+  --adm-font-serif: var(--font-display);
 
   display: flex;
   min-height: 100vh;
   background-color: var(--adm-bg);
   color: var(--adm-fg);
-  font-family: var(--adm-font-sans);
+  font-family: var(--font-sans);
 }
 
 :global(:root[data-theme='dark']) .admRoot {
@@ -97,17 +97,23 @@
 }
 
 .brandLogo {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 9999px;
-  object-fit: cover;
-  border: 1px solid var(--adm-border);
+  height: 34px;
+  width: auto;
+  max-width: 128px;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
+}
+
+.sidebarCollapsed .brandLogo {
+  width: 34px;
+  height: auto;
+  max-width: 34px;
 }
 
 .brandName {
   display: block;
-  font-family: var(--adm-font-serif);
+  font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.025em;

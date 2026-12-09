@@ -748,13 +748,6 @@ export function AccountOrdersPage() {
     [expiryNotices]
   );
 
-  const openComplaintsCount = useMemo(() => {
-    if (!user?.email) return 0;
-    return systemAdminService
-      .getUserComplaints(user.email)
-      .filter((c) => c.status === 'Open' || c.status === 'In review').length;
-  }, [user?.email]);
-
   return (
     <AccountLayout
       title="Book Orders & Lendings"

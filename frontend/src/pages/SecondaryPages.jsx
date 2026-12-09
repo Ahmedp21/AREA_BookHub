@@ -161,12 +161,28 @@ export function CartPage() {
             </Link>
           </div>
         </div>
+      ) : !isAuthenticated ? (
+        <div className={styles.emptyCard}>
+          <ShoppingBag size={28} className={styles.emptyIcon} />
+          <h2 className={styles.cardTitle}>Sign in first</h2>
+          <p className={styles.desc}>
+            Please sign in to your AREA account to add books or bookings to your cart and complete checkout.
+          </p>
+          <div className={styles.confirmBtns}>
+            <Link to="/auth?mode=signin&redirect=%2Fcart" className={styles.primaryBtn}>
+              Sign in first
+            </Link>
+            <Link to="/auth?mode=signup&redirect=%2Fcart" className={styles.secondaryBtn}>
+              Create account
+            </Link>
+          </div>
+        </div>
       ) : cart.length === 0 ? (
         <div className={styles.emptyCard}>
           <ShoppingBag size={28} className={styles.emptyIcon} />
           <h2 className={styles.cardTitle}>Your cart is empty</h2>
           <p className={styles.desc}>
-            Explore Books, Reading Spaces, or Hobby Hub tables to add items.
+            Explore Books, Reading Spaces, or Hobby Hub rooms to add items.
           </p>
           <div className={styles.confirmBtns}>
             <Link to="/books" className={styles.primaryBtn}>

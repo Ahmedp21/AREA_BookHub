@@ -1,4 +1,4 @@
-import areaLogo from '../assets/area-logo.jpg';
+import areaLogo from '../assets/area-logo.png';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
@@ -24,14 +24,12 @@ export default function Footer() {
           <Link to="/" className={styles.brandRow}>
             <img
               src={areaLogo}
-              alt="AREA logo"
-              width={54}
-              height={54}
+              alt="AREA — Online Library & Hobby Hub"
               loading="lazy"
-              className={styles.logo}
+              className={styles.logoImg}
             />
             <div>
-              <p className={styles.brandTitle}>AREA — Online Library &amp; Hobby Hub</p>
+              <p className={styles.brandTitle}>Online Library &amp; Hobby Hub</p>
               <p className={styles.brandDesc}>
                 A neighborhood home for books, quiet tables, and creative hands.
               </p>
@@ -79,7 +77,7 @@ export default function Footer() {
       </div>
 
       <div className={styles.bottomBar}>
-        <p>© {new Date().getFullYear()} AREA BookHub · Read · Learn · Grow</p>
+        <p>© {new Date().getFullYear()} AREA · Activities · Reading · Entertainment · Aspire</p>
       </div>
     </footer>
   );

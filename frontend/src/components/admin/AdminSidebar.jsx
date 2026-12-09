@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
-import areaLogo from '../../assets/area-logo.jpg';
+import areaLogo from '../../assets/area-logo.png';
 import styles from './AdminTheme.module.css';
 
 /**
@@ -75,13 +75,10 @@ export default function AdminSidebar({
             <img
               src={areaLogo}
               alt="AREA logo"
-              width={38}
-              height={38}
               className={styles.sidebarLogo}
             />
             {!collapsed && (
               <div style={{ minWidth: 0 }}>
-                <span className={styles.sidebarTitle}>AREA</span>
                 <span className={styles.sidebarSub}>Admin Suite</span>
               </div>
             )}
@@ -123,12 +120,9 @@ export default function AdminSidebar({
                 <img
                   src={areaLogo}
                   alt="AREA logo"
-                  width={38}
-                  height={38}
                   className={styles.sidebarLogo}
                 />
                 <div>
-                  <span className={styles.sidebarTitle}>AREA</span>
                   <span className={styles.sidebarSub}>{roleTitle}</span>
                 </div>
               </div>

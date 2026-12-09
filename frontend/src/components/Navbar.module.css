@@ -1,40 +1,48 @@
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 72px;
+  transition: background-color 0.28s ease, border-color 0.28s ease, color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.headerHome {
   position: fixed;
   inset-inline: 0;
   top: 0;
-  z-index: 40;
-  transition: background-color 0.28s ease, border-color 0.28s ease, color 0.28s ease, box-shadow 0.28s ease;
 }
 
 .headerTransparent {
   background: transparent;
-  color: var(--area-text-inverse);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--area-hero-ink);
   border-bottom: 1px solid transparent;
+  box-shadow: none;
 }
 
 .headerSolid {
-  background: color-mix(in srgb, var(--area-bg-soft) 94%, transparent);
+  background: var(--area-header-scrolled-bg);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: var(--area-text-primary);
-  border-bottom: 1px solid var(--area-border);
-  box-shadow: 0 2px 14px rgba(59, 36, 24, 0.08);
+  border-bottom: 1px solid transparent;
+}
+
+.headerScrolled {
+  border-bottom-color: var(--area-border);
+  box-shadow: var(--area-shadow-card);
 }
 
 .inner {
-  max-width: 1180px;
+  max-width: var(--container-max, 1200px);
   margin: 0 auto;
-  height: 76px;
-  padding: 0 16px;
+  height: 72px;
+  padding-inline: var(--container-px, clamp(16px, 4vw, 40px));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-@media (min-width: 640px) {
-  .inner {
-    padding: 0 24px;
-  }
 }
 
 .brand {
@@ -44,47 +52,68 @@
   text-decoration: none;
   color: inherit;
   flex-shrink: 0;
+  min-height: 44px;
 }
 
-.logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 999px;
-  object-fit: cover;
-  border: 2px solid rgba(213, 133, 31, 0.55);
-  box-shadow: 0 3px 10px rgba(59, 36, 24, 0.16);
+.logoImg {
+  height: 36px;
+  width: auto;
+  max-width: 132px;
+  object-fit: contain;
+  display: block;
   flex-shrink: 0;
+  transition: filter 0.24s ease;
 }
 
-.brandText {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
+.logoImgLight {
+  filter: drop-shadow(0 2px 8px var(--area-scene-void));
 }
 
-.brandName {
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .logoImg,
+  .brandTagline,
+  .navLink {
+    transition: none !important;
+  }
+}
+
+@media (min-width: 640px) {
+  .logoImg {
+    height: 44px;
+    max-width: 162px;
+  }
 }
 
 .brandTagline {
-  font-size: 0.6875rem;
+  display: none;
+  font-size: 0.72rem;
+  font-weight: 500;
   color: var(--area-text-medium);
+  border-left: 1px solid var(--area-border);
+  padding-left: 10px;
+  white-space: nowrap;
+  transition: color 0.24s ease, border-color 0.24s ease;
 }
 
 .brandTaglineLight {
-  color: rgba(252, 249, 244, 0.82);
+  color: var(--area-hero-ink-soft);
+  border-left-color: var(--area-header-glass-border);
+}
+
+@media (min-width: 1024px) {
+  .brandTagline {
+    display: inline-block;
+  }
 }
 
 .desktopNav {
   display: none;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .desktopNav {
     display: flex;
   }
@@ -94,45 +123,55 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   text-decoration: none;
   font-size: 0.875rem;
   font-weight: 500;
-  padding: 7px 14px;
+  padding: 7px 12px;
   border-radius: 999px;
+  border: 1px solid transparent;
   color: var(--area-text-secondary);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .navLink:hover {
-  background: var(--area-bg-beige);
+  background: var(--area-bg);
   color: var(--area-text-primary);
 }
 
 .navLinkActive {
-  background: var(--area-bg-beige);
+  background: var(--area-bg);
+  border-color: var(--area-border);
   color: var(--area-text-primary);
   font-weight: 600;
 }
 
+:root[data-theme='dark'] .navLinkActive {
+  background: var(--area-bg-beige);
+  border-color: var(--area-border-dark);
+}
+
 .navLinkLight {
-  color: rgba(252, 249, 244, 0.9);
+  color: var(--area-hero-ink-soft);
 }
 
 .navLinkLight:hover {
-  background: rgba(252, 249, 244, 0.16);
-  color: var(--area-text-inverse);
+  background: var(--area-header-glass-pill);
+  color: var(--area-hero-ink);
 }
 
 .navLinkLightActive {
-  background: rgba(252, 249, 244, 0.22);
-  color: var(--area-text-inverse);
+  background: var(--area-header-glass-pill);
+  border-color: var(--area-header-glass-border);
+  color: var(--area-hero-ink);
   font-weight: 600;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .iconBtn {
@@ -140,13 +179,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
   color: var(--area-text-primary);
   text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -157,13 +198,15 @@
 }
 
 .iconBtnLight {
-  background: rgba(252, 249, 244, 0.14);
-  border-color: rgba(252, 249, 244, 0.34);
-  color: var(--area-text-inverse);
+  background: var(--area-header-glass-pill);
+  border-color: var(--area-header-glass-border);
+  color: var(--area-hero-ink);
 }
 
-.iconBtnLight:hover {
-  background: rgba(252, 249, 244, 0.24);
+.iconBtnLight:hover,
+.iconBtnLight.iconBtnActive {
+  background: var(--area-header-glass-pill-hover);
+  border-color: var(--area-hero-ink);
 }
 
 .badge {
@@ -232,16 +275,28 @@
   background: rgba(252, 249, 244, 0.24);
 }
 
+.authBtnRow {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 520px) {
+  .authBtnRow {
+    display: inline-flex;
+  }
+}
+
 .signUpBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 38px;
-  padding: 0 15px;
+  min-height: 44px;
+  padding: 0 18px;
   border-radius: 999px;
   background: var(--area-gradient-amber);
   color: #FCF9F4;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -249,23 +304,17 @@
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
-.authBtnRow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .signInBtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 38px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 15px;
   border-radius: 999px;
   border: 1px solid var(--area-border-dark);
   background: var(--area-bg-white);
   color: var(--area-text-primary);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -277,42 +326,31 @@
 }
 
 .signInBtnLight {
-  background: rgba(252, 249, 244, 0.14);
-  border-color: rgba(252, 249, 244, 0.34);
-  color: var(--area-text-inverse);
+  background: var(--area-header-glass-pill);
+  border-color: var(--area-header-glass-border);
+  color: var(--area-hero-ink);
 }
 
 .signInBtnLight:hover {
-  background: rgba(252, 249, 244, 0.24);
-}
-
-@media (min-width: 640px) {
-  .signUpBtn {
-    height: 40px;
-    padding: 0 18px;
-    font-size: 0.875rem;
-  }
-}
-
-.signUpBtn:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
+  background: var(--area-header-glass-pill-hover);
+  border-color: var(--area-hero-ink);
 }
 
 .menuToggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
   color: var(--area-text-primary);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .menuToggle {
     display: none;
   }
@@ -322,11 +360,11 @@
   background: var(--area-bg-white);
   border-top: 1px solid var(--area-border);
   border-bottom: 1px solid var(--area-border);
-  padding: 16px;
+  padding: 16px var(--container-px, clamp(16px, 4vw, 40px));
   box-shadow: 0 12px 24px rgba(59, 36, 24, 0.1);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .mobileDrawer {
     display: none;
   }
@@ -342,7 +380,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 14px;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: 12px;
   text-decoration: none;
   font-size: 0.9375rem;
@@ -352,28 +391,39 @@
 
 .mobileLink:hover,
 .mobileLinkActive {
-  background: var(--area-bg-beige);
+  background: var(--area-bg);
   font-weight: 600;
 }
 
-.mobileBadge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--area-amber-light);
-  color: var(--area-brown-dark);
-  font-size: 0.75rem;
-  font-weight: 700;
+.mobileAuthRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 8px;
 }
 
-.mobileSignUp {
-  margin-top: 6px;
+.mobileSignIn {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mobileSignUp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   border-radius: 999px;
   background: var(--area-gradient-amber);
-  color: var(--area-text-inverse);
+  color: #FCF9F4;
   font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
@@ -387,8 +437,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 12px 0 5px;
+  min-height: 44px;
+  padding: 0 12px 0 6px;
   border-radius: 999px;
   border: 1px solid var(--area-border-dark);
   background: var(--area-bg-white);
@@ -405,13 +455,13 @@
 }
 
 .userTriggerLight {
-  background: rgba(252, 249, 244, 0.16);
-  border-color: rgba(252, 249, 244, 0.36);
-  color: var(--area-text-inverse);
+  background: var(--area-header-glass-pill);
+  border-color: var(--area-header-glass-border);
+  color: var(--area-hero-ink);
 }
 
 .userTriggerLight:hover {
-  background: rgba(252, 249, 244, 0.28);
+  background: var(--area-header-glass-pill-hover);
 }
 
 .userInitials,

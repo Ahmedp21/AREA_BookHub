@@ -85,7 +85,9 @@
 
 .memberId {
   font-size: 0.72rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
   color: var(--area-text-muted);
 }
 

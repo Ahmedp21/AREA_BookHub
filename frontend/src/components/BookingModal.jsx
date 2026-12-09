@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
+import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
 import { formatHour } from '../data/catalog';
 import styles from './BookingModal.module.css';
@@ -37,6 +38,7 @@ function findFirstOpenDate(closedWeekdays) {
 export default function BookingModal({ location, onClose }) {
   const { addToCart, confirmReadingBooking, getBookedHoursForDate, notify } =
     useArea();
+  const { isAuthenticated } = useAuth();
   const { navigate } = useRouter();
 
   const [selectedDate, setSelectedDate] = useState(() =>
@@ -199,7 +201,11 @@ export default function BookingModal({ location, onClose }) {
 
   const handleAddToCart = () => {
     if (!validateBooking()) return;
-    addToCart({
+    if (!isAuthenticated) {
+      notify('Sign in first', 'info');
+      return;
+    }
+    const added = addToCart({
       id: `rs-${Date.now()}`,
       kind: 'reading-space',
       locationId: location.id,
@@ -214,7 +220,7 @@ export default function BookingModal({ location, onClose }) {
       hourlyPrice: selectedSpot.hourlyPrice,
       notes: notes.trim(),
     });
-    notify(`${location.name} added to cart`);
+    if (!added) return;
     onClose();
   };
 

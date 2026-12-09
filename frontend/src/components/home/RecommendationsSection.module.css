@@ -1,13 +1,7 @@
 .section {
-  max-width: 1180px;
+  max-width: var(--container-max, 1200px);
   margin: 0 auto;
-  padding: 64px 16px 76px;
-}
-
-@media (min-width: 640px) {
-  .section {
-    padding: 72px 24px 88px;
-  }
+  padding: var(--section-py, clamp(48px, 8vw, 96px)) var(--container-px, clamp(16px, 4vw, 40px));
 }
 
 .headerRow {

@@ -9,7 +9,7 @@ import {
   Sun,
   User,
 } from 'lucide-react';
-import areaLogo from '../../assets/area-logo.jpg';
+import areaLogo from '../../assets/area-logo.png';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -86,8 +86,6 @@ export default function AdminHeader({
           <img
             src={areaLogo}
             alt="AREA logo"
-            width={38}
-            height={38}
             className={styles.headerLogo}
           />
           <div className={styles.headerTitleStack}>

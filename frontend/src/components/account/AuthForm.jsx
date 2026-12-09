@@ -296,7 +296,7 @@ export default function AuthForm({
 
       <div className={styles.footer}>
         <p className={styles.switchText}>
-          {isSignUp ? 'Already have a reader card?' : 'New to AREA BookHub?'}{' '}
+          {isSignUp ? 'Already have a reader card?' : 'New to AREA?'}{' '}
           <button
             type="button"
             onClick={() => onSwitchMode?.(isSignUp ? 'signin' : 'signup')}

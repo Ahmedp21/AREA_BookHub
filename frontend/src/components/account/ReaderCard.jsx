@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, QrCode, ScanBarcode, ShieldCheck } from 'lucide-react';
-import areaLogo from '../../assets/area-logo.jpg';
+import areaLogo from '../../assets/area-logo.png';
 import { useArea } from '../../context/AreaContext';
 import StatusBadge from './StatusBadge';
 import styles from './ReaderCard.module.css';
@@ -73,8 +73,6 @@ export default function ReaderCard({ user, expanded = false }) {
           <img
             src={areaLogo}
             alt="AREA emblem"
-            width={38}
-            height={38}
             className={styles.emblem}
           />
           <div>

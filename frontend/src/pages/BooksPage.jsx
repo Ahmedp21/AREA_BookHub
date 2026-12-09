@@ -30,8 +30,8 @@ const MODE_TABS = [
 
 export default function BooksPage() {
   const { searchParams, navigate } = useRouter();
-  const { addToCart, dismissCartFeedback } = useArea();
-  const { user, orders, rentals, todayIso } = useAuth();
+  const { addToCart, dismissCartFeedback, notify } = useArea();
+  const { user, isAuthenticated, orders, rentals, todayIso } = useAuth();
 
   const tabParam = searchParams.get('tab');
   const queryParam = searchParams.get('search') || '';
@@ -117,6 +117,10 @@ export default function BooksPage() {
   }, [sourcesBook, sourcesSort]);
 
   const handleBuySource = (source, book) => {
+    if (!isAuthenticated) {
+      notify('Sign in first', 'info');
+      return;
+    }
     addToCart({
       id: `buy-${source.Listing_ID}`,
       kind: 'book-buy',
@@ -144,6 +148,10 @@ export default function BooksPage() {
 
   const handleConfirmBorrow = () => {
     if (!borrowTarget) return;
+    if (!isAuthenticated) {
+      notify('Sign in first', 'info');
+      return;
+    }
     const { source, book } = borrowTarget;
     const startIso = getTodayIso();
     const endIso = offsetIso(borrowWeeks * 7, startIso);
@@ -327,19 +335,6 @@ export default function BooksPage() {
                   </div>
 
                   <div className={styles.footerActions}>
-                    {/* Icon quick Add-to-cart button when buyable */}
-                    {firstAvailable?.availableForBuy && mode !== 'borrow' && (
-                      <button
-                        type="button"
-                        onClick={() => handleBuySource(firstAvailable, book)}
-                        aria-label={`Add ${book.Title} to cart`}
-                        title="Add to cart"
-                        className={styles.iconAddBtn}
-                      >
-                        <ShoppingBag size={16} aria-hidden="true" />
-                      </button>
-                    )}
-
                     {/* Primary action strictly scoped by current mode */}
                     {mode === 'read' ? (
                       digitalCheck.allowed ? (

@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -30,7 +29,7 @@ const SERVICES = [
   },
   {
     title: 'Buy Books',
-    description: 'Browse new releases and curated second-hand editions.',
+    description: 'Browse new releases and curated editions from libraries and private sellers.',
     to: '/books?tab=buy',
     icon: ShoppingBag,
     tone: 'amber',
@@ -53,8 +52,8 @@ const SERVICES = [
     cta: 'Explore spaces',
   },
   {
-    title: 'Reserve a Hobby Space',
-    description: 'Choose a creative space, date, time, and available tools.',
+    title: 'Reserve a Hobby Room',
+    description: 'Choose a creative hobby room, date, time, and available equipment.',
     to: '/hobby-hub',
     icon: Paintbrush,
     tone: 'sage',
@@ -62,7 +61,7 @@ const SERVICES = [
   },
   {
     title: 'Sell Your Books',
-    description: 'List books for sale with your price, description, and condition.',
+    description: 'List books for sale or weekly rent as a Private seller.',
     to: '/sell',
     icon: Tag,
     tone: 'amber',
@@ -72,13 +71,12 @@ const SERVICES = [
 
 export default function HomePage() {
   const { isAuthenticated, user } = useAuth();
-  const heroRef = useRef(null);
   const firstName = user?.name?.trim().split(/\s+/)[0] || 'Reader';
 
   return (
     <div className={styles.page}>
-      {/* Hero Section */}
-      <section className={styles.hero} ref={heroRef}>
+      {/* Full-Width Shaded Hero starting at y = 0 with overlay header & Quote Card */}
+      <section className={styles.hero} aria-label="AREA Hero">
         <img
           src={libraryHeroImg}
           alt="Warm wooden library interior with tall bookshelves, green armchairs, long reading table, and sunlit arched windows"
@@ -91,28 +89,15 @@ export default function HomePage() {
 
         <div className={styles.heroContent}>
           <div className={styles.heroCopy}>
-            {isAuthenticated ? (
-              <>
-                <p className={styles.eyebrow}>
-                  <Leaf size={14} className={styles.eyebrowIcon} />
-                  <span>WELCOME TO</span>
-                </p>
-                <h1 className={styles.heroTitle}>AREA</h1>
-                <p className={styles.heroSubtitle}>Welcome, {firstName}</p>
-              </>
-            ) : (
-              <>
-                <p className={styles.eyebrow}>
-                  <Leaf size={14} className={styles.eyebrowIcon} />
-                  <span>A HOME FOR CURIOUS MINDS</span>
-                </p>
-                <h1 className={`${styles.heroTitle} ${styles.heroTitleWelcome}`}>
-                  Welcome to AREA
-                </h1>
-                <p className={styles.heroSubtitle}>Read · Learn · Grow</p>
-              </>
+            <p className={styles.eyebrow}>
+              <Leaf size={14} className={styles.eyebrowIcon} aria-hidden="true" />
+              <span>A HOME FOR CURIOUS MINDS</span>
+            </p>
+            <h1 className={styles.heroTitle}>AREA</h1>
+            {isAuthenticated && (
+              <p className={styles.heroWelcome}>Welcome, {firstName}</p>
             )}
-
+            <p className={styles.heroSubtitle}>Read · Learn · Grow</p>
             <p className={styles.heroDesc}>
               Between the pages and beyond the shelves. A cozy space for books,
               ideas, and the things that make you, you.
@@ -120,24 +105,26 @@ export default function HomePage() {
             <div className={styles.heroActions}>
               <a href="#what-would-you-like-to-do" className={styles.heroCta}>
                 <span>Explore AREA</span>
-                <ArrowDown size={16} />
+                <ArrowDown size={16} aria-hidden="true" />
               </a>
             </div>
           </div>
-        </div>
 
-        <QuoteBook heroRef={heroRef} />
+          <div className={styles.quoteDock}>
+            <QuoteBook />
+          </div>
+        </div>
       </section>
 
       {/* Services Section */}
       <section id="what-would-you-like-to-do" className={styles.servicesSection}>
         <div className={styles.sectionHeader}>
           <h2 className={styles.sectionTitle}>
-            <Sparkles size={20} className={styles.titleIcon} />
+            <Sparkles size={20} className={styles.titleIcon} aria-hidden="true" />
             <span>What would you like to do?</span>
           </h2>
           <p className={styles.sectionSubtitle}>
-            Whether you are here to read, borrow, study, or create, choose where to begin.
+            Whether you are here for activities, reading, entertainment, or quiet focus, choose where to begin.
           </p>
         </div>
 
@@ -148,10 +135,11 @@ export default function HomePage() {
               <Link key={service.title} to={service.to} className={styles.serviceCard}>
                 <div>
                   <div
-                    className={`${styles.serviceIconWrap} ${service.tone === 'sage'
+                    className={`${styles.serviceIconWrap} ${
+                      service.tone === 'sage'
                         ? styles.serviceIconSage
                         : styles.serviceIconAmber
-                      }`}
+                    }`}
                   >
                     <Icon size={20} />
                   </div>
@@ -161,7 +149,7 @@ export default function HomePage() {
 
                 <span className={styles.serviceCta}>
                   <span>{service.cta}</span>
-                  <ArrowRight size={14} className={styles.serviceArrow} />
+                  <ArrowRight size={14} className={styles.serviceArrow} aria-hidden="true" />
                 </span>
               </Link>
             );
@@ -175,11 +163,11 @@ export default function HomePage() {
           <div className={styles.aboutIntro}>
             <h2 className={styles.aboutTitle}>About AREA</h2>
             <p className={styles.aboutDesc}>
-              AREA connects readers, local libraries, hobby enthusiasts, venue
-              providers, and independent book sellers in one warm neighborhood
-              platform. Whether you want to curl up with a digital title, reserve
-              a quiet study table, or spend an afternoon crafting with
-              ready-to-use tools, everything is organized in one place.
+              <strong>AREA</strong> stands for{' '}
+              <strong>Activities · Reading · Entertainment · Aspire</strong>. It brings
+              together local libraries, quiet study hubs, creative hobby rooms, and
+              neighborhood book listings in one warm platform—so you can read deeply,
+              join hands-on activities, enjoy unhurried entertainment, and aspire together.
             </p>
           </div>
 

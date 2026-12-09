@@ -11,7 +11,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import areaLogo from '../../assets/area-logo.jpg';
+import areaLogo from '../../assets/area-logo.png';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -289,13 +289,10 @@ export default function DashboardShell({
             <img
               src={areaLogo}
               alt="AREA Bookstore logo"
-              width={36}
-              height={36}
               className={styles.brandLogo}
             />
             {!collapsed && (
               <div style={{ minWidth: 0 }}>
-                <span className={styles.brandName}>AREA</span>
                 <span className={styles.brandSub}>BOOKSTORE</span>
               </div>
             )}
@@ -313,7 +310,9 @@ export default function DashboardShell({
         {!collapsed && (
           <div className={styles.roleBanner}>
             <p className={styles.roleBannerTitle}>{roleTitle}</p>
-            <p className={styles.roleBannerMotto}>Read · Learn · Grow</p>
+            <p className={styles.roleBannerMotto}>
+              Activities · Reading · Entertainment · Aspire
+            </p>
           </div>
         )}
 
@@ -328,7 +327,6 @@ export default function DashboardShell({
               <div className={styles.brandWrap}>
                 <img src={areaLogo} alt="AREA logo" className={styles.brandLogo} />
                 <div>
-                  <span className={styles.brandName}>AREA</span>
                   <span className={styles.brandSub}>{roleTitle}</span>
                 </div>
               </div>

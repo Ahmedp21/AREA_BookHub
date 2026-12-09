@@ -11,6 +11,15 @@ import { createUndoManager } from '../utils/undoQueue';
 
 const STORAGE_KEY = 'area_bookhub_state_v2';
 const THEME_KEY = 'area_theme_v1';
+const SESSION_KEY = 'area_auth_session_v1';
+
+function hasActiveSession() {
+  try {
+    return Boolean(localStorage.getItem(SESSION_KEY)?.trim());
+  } catch {
+    return false;
+  }
+}
 
 function loadTheme() {
   try {
@@ -34,7 +43,7 @@ function loadState() {
     if (!raw) return defaultState;
     const parsed = JSON.parse(raw);
     return {
-      cart: Array.isArray(parsed.cart) ? parsed.cart : [],
+      cart: hasActiveSession() && Array.isArray(parsed.cart) ? parsed.cart : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       listings: Array.isArray(parsed.listings) ? parsed.listings : [],
@@ -110,42 +119,50 @@ export function AreaProvider({ children }) {
     setCartFeedback(null);
   }, []);
 
-  const addToCart = useCallback((item) => {
-    const addedQty = Number(item.quantity || 1);
-    setState((prev) => {
-      let nextCart;
-      if (item.kind === 'book-buy') {
-        const existing = prev.cart.find((c) => c.id === item.id);
-        if (existing) {
-          nextCart = prev.cart.map((c) =>
-            c.id === item.id
-              ? { ...c, quantity: (c.quantity || 1) + addedQty }
-              : c
-          );
-        } else {
-          nextCart = [...prev.cart, { ...item, quantity: addedQty }];
-        }
-      } else {
-        nextCart = [...prev.cart, item];
+  const addToCart = useCallback(
+    (item) => {
+      if (!hasActiveSession()) {
+        notify('Sign in first', 'info');
+        return false;
       }
+      const addedQty = Number(item.quantity || 1);
+      setState((prev) => {
+        let nextCart;
+        if (item.kind === 'book-buy') {
+          const existing = prev.cart.find((c) => c.id === item.id);
+          if (existing) {
+            nextCart = prev.cart.map((c) =>
+              c.id === item.id
+                ? { ...c, quantity: (c.quantity || 1) + addedQty }
+                : c
+            );
+          } else {
+            nextCart = [...prev.cart, { ...item, quantity: addedQty }];
+          }
+        } else {
+          nextCart = [...prev.cart, item];
+        }
 
-      const nextCount = nextCart.reduce(
-        (sum, c) => sum + (c.kind === 'book-buy' ? c.quantity || 1 : 1),
-        0
-      );
+        const nextCount = nextCart.reduce(
+          (sum, c) => sum + (c.kind === 'book-buy' ? c.quantity || 1 : 1),
+          0
+        );
 
-      setCartFeedback({
-        id: `cf-${Date.now()}`,
-        title: item.title,
-        quantity: addedQty,
-        kind: item.kind,
-        providerName: item.Provider_Name || item.locationName || item.Hub_Name || '',
-        cartCount: nextCount,
+        setCartFeedback({
+          id: `cf-${Date.now()}`,
+          title: item.title,
+          quantity: addedQty,
+          kind: item.kind,
+          providerName: item.Provider_Name || item.locationName || item.Hub_Name || '',
+          cartCount: nextCount,
+        });
+
+        return { ...prev, cart: nextCart };
       });
-
-      return { ...prev, cart: nextCart };
-    });
-  }, []);
+      return true;
+    },
+    [notify]
+  );
 
   const removeFromCart = useCallback((id) => {
     setState((prev) => ({
