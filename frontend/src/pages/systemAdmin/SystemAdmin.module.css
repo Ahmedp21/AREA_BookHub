@@ -1017,3 +1017,72 @@
   font-size: 0.75rem;
   color: var(--adm-danger);
 }
+
+.usersFilterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.usersSearchWrap {
+  position: relative;
+  width: 300px;
+  min-width: 240px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+  .usersSearchWrap {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.usersSearchIcon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--adm-muted-fg);
+  pointer-events: none;
+}
+
+.usersSearchInput {
+  width: 100%;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--adm-input);
+  background: var(--adm-card);
+  color: var(--adm-fg);
+  font-family: inherit;
+  font-size: 0.75rem;
+  padding: 0 2rem 0 2.1rem;
+  outline: none;
+}
+
+.usersSearchInput:focus {
+  border-color: var(--adm-ring);
+}
+
+.usersSearchClear {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--adm-muted-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.usersSearchClear:hover {
+  background: var(--adm-secondary);
+  color: var(--adm-fg);
+}

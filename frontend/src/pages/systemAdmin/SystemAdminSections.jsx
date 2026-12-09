@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Pencil,
   Plus,
+  Search,
   Trash2,
   UserCheck,
   Users,
@@ -37,12 +38,272 @@ export function SectionHeading({ title, subtitle, action }) {
   );
 }
 
-export function BarChartCard({ title, data, dataKey, color }) {
+function buildSmoothSvgPath(points) {
+  if (!points.length) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+  return d;
+}
+
+export function AreaGrowthChartCard({ title, data, dataKey, color }) {
+  const [hovered, setHovered] = useState(null);
+  const maxVal = Math.max(1, ...data.map((d) => Number(d[dataKey] || 0)));
+
+  const svgW = 600;
+  const svgH = 160;
+  const padY = 10;
+  const usableH = svgH - padY;
+
+  const points = data.map((item, idx) => {
+    const val = Number(item[dataKey] || 0);
+    const x =
+      data.length === 1
+        ? svgW / 2
+        : ((idx + 0.5) / data.length) * svgW;
+    const y = padY + (1 - Math.min(1, Math.max(0, val / maxVal))) * usableH;
+    return {
+      x,
+      y,
+      xPct: ((idx + 0.5) / Math.max(1, data.length)) * 100,
+      yPct: (y / svgH) * 100,
+      name: item.name,
+      val,
+    };
+  });
+
+  const linePath = buildSmoothSvgPath(points);
+  const areaPath =
+    points.length > 0
+      ? `${linePath} L ${points[points.length - 1].x.toFixed(2)} ${svgH} L ${points[0].x.toFixed(2)} ${svgH} Z`
+      : '';
+  const hoveredPt = hovered !== null ? points[hovered] : null;
+
+  return (
+    <div className={styles.card}>
+      <style>{`
+        @keyframes areaGrowthReveal {
+          from { transform: scaleX(0); }
+          to { transform: scaleX(1); }
+        }
+        .area-growth-reveal-clip {
+          transform-origin: left center;
+          animation: areaGrowthReveal 1200ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .area-growth-reveal-clip {
+            animation: none;
+          }
+        }
+      `}</style>
+      <h3 className={styles.cardTitle}>{title}</h3>
+      <div className={styles.chartBox} style={{ position: 'relative', paddingTop: '1.25rem' }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: '1.25rem 0 1.75rem 2.2rem',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            pointerEvents: 'none',
+          }}
+        >
+          {[1, 0.5, 0].map((ratio) => (
+            <div
+              key={ratio}
+              style={{
+                borderBottom: '1px dashed var(--adm-border)',
+                position: 'relative',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  left: '-2.2rem',
+                  top: '-0.55rem',
+                  fontSize: '11px',
+                  color: 'var(--adm-muted-fg)',
+                }}
+              >
+                {Math.round(maxVal * ratio)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            inset: '1.25rem 0 1.75rem 2.4rem',
+          }}
+        >
+          <svg
+            viewBox={`0 0 ${svgW} ${svgH}`}
+            preserveAspectRatio="none"
+            style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="userGrowthAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+                <stop offset="100%" stopColor={color} stopOpacity="0" />
+              </linearGradient>
+              <clipPath id="userGrowthRevealClip">
+                <rect
+                  className="area-growth-reveal-clip"
+                  x="0"
+                  y="-12"
+                  width={svgW}
+                  height={svgH + 24}
+                />
+              </clipPath>
+            </defs>
+            <path
+              d={areaPath}
+              fill="url(#userGrowthAreaGradient)"
+              clipPath="url(#userGrowthRevealClip)"
+            />
+            <path
+              d={linePath}
+              fill="none"
+              stroke={color}
+              strokeWidth="2"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              clipPath="url(#userGrowthRevealClip)"
+            />
+          </svg>
+
+          {hoveredPt && (
+            <>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: `${hoveredPt.xPct}%`,
+                  width: '1px',
+                  backgroundColor: 'var(--adm-border)',
+                  pointerEvents: 'none',
+                  transition: 'left 150ms ease',
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${hoveredPt.xPct}%`,
+                  top: `${hoveredPt.yPct}%`,
+                  width: '10px',
+                  height: '10px',
+                  borderRadius: '9999px',
+                  backgroundColor: 'var(--adm-card)',
+                  border: `2.5px solid ${color}`,
+                  transform: 'translate(-50%, -50%)',
+                  pointerEvents: 'none',
+                  transition: 'left 150ms ease, top 150ms ease',
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${hoveredPt.xPct}%`,
+                  top: `${Math.max(8, hoveredPt.yPct - 14)}%`,
+                  transform: 'translate(-50%, -100%)',
+                  background: 'var(--adm-popover)',
+                  border: '1px solid var(--adm-border)',
+                  borderRadius: '0.75rem',
+                  padding: '0.3rem 0.55rem',
+                  fontSize: '11px',
+                  lineHeight: 1.35,
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                  whiteSpace: 'nowrap',
+                  pointerEvents: 'none',
+                  zIndex: 5,
+                  transition: 'left 150ms ease, top 150ms ease',
+                }}
+              >
+                <div style={{ fontWeight: 600, color: 'var(--adm-fg)' }}>{hoveredPt.name}</div>
+                <div style={{ color: 'var(--adm-muted-fg)' }}>Users: {hoveredPt.val}</div>
+              </div>
+            </>
+          )}
+
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'grid',
+              gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {points.map((pt, idx) => (
+              <div
+                key={pt.name}
+                onMouseEnter={() => setHovered(idx)}
+                onMouseLeave={() => setHovered(null)}
+                style={{ height: '100%' }}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: '2.4rem',
+            right: 0,
+            bottom: 0,
+            height: '1.5rem',
+            display: 'grid',
+            gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`,
+            alignItems: 'end',
+            justifyItems: 'center',
+          }}
+        >
+          {data.map((item) => (
+            <span key={item.name} style={{ fontSize: '11px', color: 'var(--adm-muted-fg)' }}>
+              {item.name}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BarChartCard({ title, data, dataKey, color, animateBars = false }) {
   const [hovered, setHovered] = useState(null);
   const maxVal = Math.max(1, ...data.map((d) => Number(d[dataKey] || 0)));
 
   return (
     <div className={styles.card}>
+      {animateBars && (
+        <style>{`
+          @keyframes areaUserGrowthBarRise {
+            from { transform: scaleY(0); }
+            to { transform: scaleY(1); }
+          }
+          .area-user-growth-bar {
+            transform-origin: bottom;
+            animation: areaUserGrowthBarRise 700ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .area-user-growth-bar {
+              animation: none;
+            }
+          }
+        `}</style>
+      )}
       <h3 className={styles.cardTitle}>{title}</h3>
       <div className={styles.chartBox} style={{ position: 'relative', paddingTop: '1.25rem' }}>
         <div
@@ -126,6 +387,7 @@ export function BarChartCard({ title, data, dataKey, color }) {
                   </div>
                 )}
                 <div
+                  className={animateBars ? 'area-user-growth-bar' : undefined}
                   style={{
                     width: '100%',
                     maxWidth: '3.2rem',
@@ -134,6 +396,7 @@ export function BarChartCard({ title, data, dataKey, color }) {
                     borderRadius: '6px 6px 0 0',
                     transition: 'opacity 0.15s ease',
                     opacity: hovered === idx ? 0.85 : 1,
+                    animationDelay: animateBars ? `${idx * 80}ms` : undefined,
                   }}
                 />
                 <span style={{ fontSize: '11px', color: 'var(--adm-muted-fg)' }}>
@@ -198,7 +461,7 @@ export function DashboardOverviewSection({ data, onNavigate }) {
       </div>
 
       <div className={styles.grid2}>
-        <BarChartCard
+        <AreaGrowthChartCard
           title="User Growth (6 Months)"
           data={userGrowth}
           dataKey="users"
@@ -209,6 +472,7 @@ export function DashboardOverviewSection({ data, onNavigate }) {
           data={salesRevenue}
           dataKey="revenue"
           color="var(--adm-amber)"
+          animateBars
         />
       </div>
 
@@ -316,7 +580,16 @@ export function UsersManagementSection({
 }) {
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [userQuery, setUserQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(userQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [userQuery]);
   const [selectedUser, setSelectedUser] = useState(null);
   const libraries = orgs.filter((o) => o.kind === 'Library');
   const hubs = orgs.filter((o) => o.kind === 'Hobby Hub');
@@ -334,6 +607,15 @@ export function UsersManagementSection({
     const status = u.readerCard?.status || 'Active';
     if (roleFilter !== 'all' && role !== roleFilter) return false;
     if (statusFilter !== 'all' && status !== statusFilter) return false;
+    if (debouncedQuery.trim()) {
+      const lq = debouncedQuery.trim().toLowerCase();
+      if (
+        !u.name.toLowerCase().includes(lq) &&
+        !u.email.toLowerCase().includes(lq)
+      ) {
+        return false;
+      }
+    }
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       return (
@@ -452,7 +734,32 @@ export function UsersManagementSection({
         </form>
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+      <div className={styles.usersFilterRow}>
+        <div className={styles.usersSearchWrap}>
+          <Search size={14} className={styles.usersSearchIcon} aria-hidden="true" />
+          <input
+            type="text"
+            value={userQuery}
+            onChange={(e) => setUserQuery(e.target.value)}
+            placeholder="Search by name or email"
+            aria-label="Search by name or email"
+            className={styles.usersSearchInput}
+          />
+          {userQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setUserQuery('');
+                setDebouncedQuery('');
+              }}
+              aria-label="Clear search"
+              className={styles.usersSearchClear}
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
+
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
@@ -487,7 +794,21 @@ export function UsersManagementSection({
             </tr>
           </thead>
           <tbody>
-            {filtered.map((u) => {
+            {filtered.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  style={{
+                    textAlign: 'center',
+                    padding: '1.5rem 1rem',
+                    color: 'var(--adm-muted-fg)',
+                  }}
+                >
+                  No users found
+                </td>
+              </tr>
+            ) : (
+              filtered.map((u) => {
               const role = u.role || u.userType;
               const status = u.readerCard?.status || 'Active';
               return (
@@ -548,7 +869,8 @@ export function UsersManagementSection({
                   </td>
                 </tr>
               );
-            })}
+            })
+            )}
           </tbody>
         </table>
       </div>
