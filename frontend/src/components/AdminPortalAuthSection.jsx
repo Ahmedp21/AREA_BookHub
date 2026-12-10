@@ -1,24 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
-  BadgeCheck,
   Building2,
   CheckCircle2,
-  Clock,
-  RefreshCw,
   Send,
   ShieldCheck,
 } from 'lucide-react';
-import {
-  canRoleAccessPath,
-  getDashboardPathForRole,
-  normalizeRole,
-  ROLES,
-} from '../config/roles';
+import { ROLES } from '../config/roles';
 import { useArea } from '../context/AreaContext';
-import { useAuth } from '../context/AuthContext';
-import { useRouter } from '../context/RouterContext';
 import { HOBBY_HUBS } from '../data/hobbyData';
 import { accountService } from '../services/accountService';
 import { LIBRARIES } from '../services/bookCatalogService';
@@ -29,29 +18,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AdminPortalAuthSection({
   variant = 'vellum',
-  initialAction = 'signin',
-  onSuccess,
+  onSwitchToSignIn,
 }) {
-  const { signIn } = useAuth();
   const { notify } = useArea();
-  const { searchParams, navigate } = useRouter();
-
-  const [action, setAction] = useState(
-    initialAction === 'signup' ? 'apply' : 'signin'
-  );
-
-  // Sign-In state
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [loginBusy, setLoginBusy] = useState(false);
-  const [verificationState, setVerificationState] = useState(null);
-
-  // Resubmit info state (when System Admin marks 'Needs info')
-  const [resubmitLocation, setResubmitLocation] = useState('');
-  const [resubmitHours, setResubmitHours] = useState('');
-  const [resubmitNotes, setResubmitNotes] = useState('');
-  const [resubmitBusy, setResubmitBusy] = useState(false);
 
   // Admin Registration / Verification Request state
   const [adminRole, setAdminRole] = useState(ROLES.LIBRARY_ADMIN);
@@ -72,10 +41,6 @@ export default function AdminPortalAuthSection({
   const [applyStatusErr, setApplyStatusErr] = useState('');
   const [applyReceipt, setApplyReceipt] = useState(null);
   const [applyBusy, setApplyBusy] = useState(false);
-
-  useEffect(() => {
-    setAction(initialAction === 'signup' ? 'apply' : 'signin');
-  }, [initialAction]);
 
   // Keep existing venue selector aligned when switching between Library Admin and Hub Admin
   useEffect(() => {
@@ -105,105 +70,6 @@ export default function AdminPortalAuthSection({
       }
     }
   }, [venueMode, existingVenueId, adminRole]);
-
-  const inspectVerificationStatus = (emailToCheck) => {
-    const clean = String(emailToCheck || '').trim();
-    if (!clean) {
-      setVerificationState(null);
-      return null;
-    }
-    const state = accountService.getAdminVerificationState(clean);
-    setVerificationState(state);
-    if (state?.pendingVenueApplication) {
-      setResubmitLocation(state.pendingVenueApplication.venueLocation || '');
-      setResubmitHours(state.pendingVenueApplication.openingHours || '');
-      setResubmitNotes(state.pendingVenueApplication.notes || '');
-    }
-    return state;
-  };
-
-  const handleAdminSignIn = async (e) => {
-    e.preventDefault();
-    setLoginError('');
-    const trimmed = loginEmail.trim();
-    if (!trimmed || !EMAIL_PATTERN.test(trimmed)) {
-      setLoginError('Please enter a valid administrator email.');
-      return;
-    }
-    if (!loginPassword || loginPassword.length < 6) {
-      setLoginError('Please enter your password (minimum 6 characters).');
-      return;
-    }
-
-    inspectVerificationStatus(trimmed);
-    setLoginBusy(true);
-    try {
-      const account = await signIn({ email: trimmed, password: loginPassword });
-      const role = normalizeRole(account);
-      if (role !== ROLES.LIBRARY_ADMIN && role !== ROLES.HUB_ADMIN && role !== ROLES.SYSTEM_ADMIN) {
-        setLoginError(
-          'This email belongs to a Reader account. Use the "Readers & Members" tab to sign in.'
-        );
-        return;
-      }
-
-      if (account.adminApprovalNotification && !account.adminApprovalNotification.read) {
-        notify(
-          `Verified! ${account.adminApprovalNotification.venueName} console is ready.`
-        );
-      } else {
-        notify(`Welcome back, ${account.name}`);
-      }
-
-      if (onSuccess) {
-        onSuccess(account);
-        return;
-      }
-
-      const defaultTarget = getDashboardPathForRole(role);
-      const rawRedirect = searchParams.get('redirect');
-      const safeRedirect =
-        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
-          ? rawRedirect
-          : '';
-      const target =
-        safeRedirect && canRoleAccessPath(role, safeRedirect)
-          ? safeRedirect
-          : defaultTarget;
-      navigate(target);
-    } catch (err) {
-      inspectVerificationStatus(trimmed);
-      setLoginError(err.message || 'Could not sign in.');
-    } finally {
-      setLoginBusy(false);
-    }
-  };
-
-  const handleResubmitInfo = async (e) => {
-    e.preventDefault();
-    if (!verificationState?.email) return;
-    setResubmitBusy(true);
-    try {
-      await accountService.resubmitPendingAdmin(verificationState.email, {
-        venueLocation: resubmitLocation,
-        openingHours: resubmitHours,
-        notes: resubmitNotes,
-      });
-      systemAdminService.resubmitAdminVerificationRequest({
-        applicantEmail: verificationState.email,
-        location: resubmitLocation,
-        openingHours: resubmitHours,
-        notes: resubmitNotes,
-      });
-      inspectVerificationStatus(verificationState.email);
-      setLoginError('');
-      notify('Updated info sent back to System Admin Verification Center.');
-    } catch (err) {
-      setLoginError(err.message || 'Could not resubmit application.');
-    } finally {
-      setResubmitBusy(false);
-    }
-  };
 
   const validateApply = () => {
     const next = {};
@@ -290,7 +156,6 @@ export default function AdminPortalAuthSection({
             ? 'Library Admin'
             : 'Hobby Hub Admin',
       });
-      setLoginEmail(account.email);
       notify('Verification request sent to System Admin!');
     } catch (err) {
       setApplyStatusErr(err.message || 'Could not submit verification request.');
@@ -316,174 +181,7 @@ export default function AdminPortalAuthSection({
         </p>
       </div>
 
-      <div className={styles.subTabs} role="tablist" aria-label="Library and Hub Admin actions">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={action === 'signin'}
-          onClick={() => {
-            setAction('signin');
-            setLoginError('');
-          }}
-          className={`${styles.subTabBtn} ${action === 'signin' ? styles.subTabActive : ''}`}
-        >
-          Admin Sign In
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={action === 'apply'}
-          onClick={() => {
-            setAction('apply');
-            setApplyStatusErr('');
-          }}
-          className={`${styles.subTabBtn} ${action === 'apply' ? styles.subTabActive : ''}`}
-        >
-          Apply / Found Venue
-        </button>
-      </div>
-
-      {action === 'signin' ? (
-        <form noValidate onSubmit={handleAdminSignIn} className={styles.form}>
-          <label className={styles.field}>
-            <span className={styles.label}>Administrator Email</span>
-            <input
-              type="email"
-              name="adminEmail"
-              autoComplete="email"
-              placeholder="admin@yourvenue.org"
-              value={loginEmail}
-              onChange={(e) => {
-                setLoginEmail(e.target.value);
-                setLoginError('');
-              }}
-              onBlur={() => inspectVerificationStatus(loginEmail)}
-              className={styles.input}
-              required
-            />
-          </label>
-
-          <label className={styles.field}>
-            <span className={styles.label}>Password</span>
-            <input
-              type="password"
-              name="adminPassword"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              value={loginPassword}
-              onChange={(e) => {
-                setLoginPassword(e.target.value);
-                setLoginError('');
-              }}
-              className={styles.input}
-              required
-            />
-          </label>
-
-          <div className={styles.helperRow}>
-            <button
-              type="button"
-              onClick={() => {
-                const st = inspectVerificationStatus(loginEmail);
-                if (!st && loginEmail.trim()) {
-                  setLoginError('No application found for that email yet.');
-                }
-              }}
-              className={styles.checkBtn}
-            >
-              <RefreshCw size={13} aria-hidden="true" />
-              <span>Check Verification Status</span>
-            </button>
-          </div>
-
-          {verificationState &&
-            (verificationState.role === ROLES.LIBRARY_ADMIN ||
-              verificationState.role === ROLES.HUB_ADMIN) && (
-              <div
-                className={`${styles.statusCard} ${
-                  verificationState.approvalStatus === 'Approved'
-                    ? styles.statusApproved
-                    : verificationState.approvalStatus === 'Rejected'
-                      ? styles.statusRejected
-                      : styles.statusPending
-                }`}
-                role="status"
-              >
-                <div className={styles.statusHead}>
-                  {verificationState.approvalStatus === 'Approved' ? (
-                    <BadgeCheck size={16} aria-hidden="true" />
-                  ) : verificationState.approvalStatus === 'Rejected' ? (
-                    <AlertCircle size={16} aria-hidden="true" />
-                  ) : (
-                    <Clock size={16} aria-hidden="true" />
-                  )}
-                  <strong>
-                    {verificationState.approvalStatus === 'Approved'
-                      ? `Approved — ${verificationState.venueName}`
-                      : `Verification ${verificationState.approvalStatus} — ${verificationState.venueName}`}
-                  </strong>
-                </div>
-                <p className={styles.statusCopy}>
-                  {verificationState.approvalStatus === 'Approved'
-                    ? verificationState.adminApprovalNotification?.detail ||
-                      'System Admin approved your verification. Enter your password above to open your admin console.'
-                    : verificationState.verificationDecisionNote ||
-                      'System Admin received your notification and will verify your venue shortly.'}
-                </p>
-
-                {verificationState.approvalStatus === 'Needs info' && (
-                  <div className={styles.resubmitBox}>
-                    <input
-                      type="text"
-                      value={resubmitLocation}
-                      onChange={(e) => setResubmitLocation(e.target.value)}
-                      placeholder="Updated venue address"
-                      className={styles.input}
-                    />
-                    <input
-                      type="text"
-                      value={resubmitHours}
-                      onChange={(e) => setResubmitHours(e.target.value)}
-                      placeholder="Opening hours"
-                      className={styles.input}
-                    />
-                    <textarea
-                      rows={2}
-                      value={resubmitNotes}
-                      onChange={(e) => setResubmitNotes(e.target.value)}
-                      placeholder="Additional info requested by System Admin..."
-                      className={styles.textarea}
-                    />
-                    <button
-                      type="button"
-                      disabled={resubmitBusy}
-                      onClick={handleResubmitInfo}
-                      className={styles.resubmitBtn}
-                    >
-                      {resubmitBusy ? 'Sending...' : 'Update & Resubmit'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-          {loginError && (
-            <p className={styles.errorText} role="alert">
-              {loginError}
-            </p>
-          )}
-
-          <button type="submit" disabled={loginBusy} className={styles.primaryBtn}>
-            <span>{loginBusy ? 'Signing in…' : 'Enter Admin Console'}</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-
-          <p className={styles.seedHint}>
-            Existing consoles: <code>library.admin@area.library</code> (<code>library123</code>) ·{' '}
-            <code>hub.admin@area.library</code> (<code>hub123</code>)
-          </p>
-        </form>
-      ) : applyReceipt ? (
+      {applyReceipt ? (
         <div className={styles.receiptCard} role="status">
           <div className={styles.statusHead}>
             <CheckCircle2 size={18} aria-hidden="true" />
@@ -499,17 +197,16 @@ export default function AdminPortalAuthSection({
             and you can sign in with <strong>{applyReceipt.email}</strong> to open your console.
           </p>
           <div className={styles.receiptActions}>
-            <button
-              type="button"
-              onClick={() => {
-                setAction('signin');
-                inspectVerificationStatus(applyReceipt.email);
-              }}
-              className={styles.primaryBtn}
-            >
-              <span>Go to Admin Sign In</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </button>
+            {onSwitchToSignIn && (
+              <button
+                type="button"
+                onClick={onSwitchToSignIn}
+                className={styles.primaryBtn}
+              >
+                <span>Go to Sign In</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setApplyReceipt(null)}
@@ -530,9 +227,8 @@ export default function AdminPortalAuthSection({
                 setVenueLocation('');
               }}
               aria-pressed={adminRole === ROLES.LIBRARY_ADMIN}
-              className={`${styles.rolePill} ${
-                adminRole === ROLES.LIBRARY_ADMIN ? styles.rolePillActive : ''
-              }`}
+              className={`${styles.rolePill} ${adminRole === ROLES.LIBRARY_ADMIN ? styles.rolePillActive : ''
+                }`}
             >
               Library Admin
             </button>
@@ -544,9 +240,8 @@ export default function AdminPortalAuthSection({
                 setVenueLocation('');
               }}
               aria-pressed={adminRole === ROLES.HUB_ADMIN}
-              className={`${styles.rolePill} ${
-                adminRole === ROLES.HUB_ADMIN ? styles.rolePillActive : ''
-              }`}
+              className={`${styles.rolePill} ${adminRole === ROLES.HUB_ADMIN ? styles.rolePillActive : ''
+                }`}
             >
               Hobby Hub Admin
             </button>
@@ -655,9 +350,8 @@ export default function AdminPortalAuthSection({
                 setVenueLocation('');
               }}
               aria-pressed={venueMode === 'new'}
-              className={`${styles.rolePill} ${
-                venueMode === 'new' ? styles.rolePillActive : ''
-              }`}
+              className={`${styles.rolePill} ${venueMode === 'new' ? styles.rolePillActive : ''
+                }`}
             >
               Found New {venueLabel}
             </button>
@@ -665,9 +359,8 @@ export default function AdminPortalAuthSection({
               type="button"
               onClick={() => setVenueMode('existing')}
               aria-pressed={venueMode === 'existing'}
-              className={`${styles.rolePill} ${
-                venueMode === 'existing' ? styles.rolePillActive : ''
-              }`}
+              className={`${styles.rolePill} ${venueMode === 'existing' ? styles.rolePillActive : ''
+                }`}
             >
               Manage Existing {venueLabel}
             </button>

@@ -38,16 +38,15 @@
   padding: 1.15rem 1.2rem 1.25rem;
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
   backdrop-filter: blur(14px) saturate(1.15);
-  background: linear-gradient(
-    160deg,
-    rgba(30, 19, 13, 0.80) 0%,
-    rgba(14, 9, 6, 0.88) 100%
-  );
+  background: linear-gradient(160deg,
+      rgba(30, 19, 13, 0.80) 0%,
+      rgba(14, 9, 6, 0.88) 100%);
   border: 1px solid rgba(213, 133, 31, 0.24);
   box-shadow:
     0 30px 80px -20px rgba(0, 0, 0, 0.82),
     inset 0 1px 0 rgba(246, 209, 162, 0.10);
   transition:
+    max-width 250ms ease,
     opacity 0.65s ease,
     transform 0.65s ease,
     visibility 0s,
@@ -63,7 +62,8 @@
   }
 
   .cardWide {
-    max-width: 27.5rem;
+    max-width: 440px;
+    max-height: calc(100vh - 48px);
   }
 }
 
@@ -200,16 +200,29 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
+  min-width: 0;
   min-height: 34px;
-  padding: 0.35rem 0.45rem;
+  padding: 0.35rem 0.5rem;
   border: none;
   border-radius: 0.48rem;
   background: transparent;
   color: var(--area-brown-pale);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.portalTab svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .portalTab {
+    font-size: 0.8125rem;
+    padding: 0.35rem 0.45rem;
+  }
 }
 
 .portalTabActive {
@@ -222,12 +235,10 @@
   position: relative;
   height: 1px;
   margin: 0.8rem 0 0.9rem;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(213, 133, 31, 0.55) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(213, 133, 31, 0.55) 50%,
+      transparent 100%);
 }
 
 .ornament::after {
@@ -247,6 +258,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .card,
   .cardHidden,
   .lampBadge,
