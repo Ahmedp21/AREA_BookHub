@@ -200,9 +200,8 @@ function SignedOutAccountView() {
                       {b.seats > 1 ? 's' : ''}
                     </p>
                     <span
-                      className={`${secondaryStyles.statusTag} ${
-                        b.status === 'Cancelled' ? secondaryStyles.statusCancelled : ''
-                      }`}
+                      className={`${secondaryStyles.statusTag} ${b.status === 'Cancelled' ? secondaryStyles.statusCancelled : ''
+                        }`}
                     >
                       {b.status}
                     </span>

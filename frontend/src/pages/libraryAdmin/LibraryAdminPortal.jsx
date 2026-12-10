@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BadgeCheck,
   BarChart3,
   BookOpen,
   Building2,
@@ -9,6 +10,7 @@ import {
   ListChecks,
   ShoppingBag,
   Tags,
+  X,
 } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
@@ -17,6 +19,7 @@ import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
+import { accountService } from '../../services/accountService';
 import { libraryAdminService } from '../../services/libraryAdminService';
 import {
   BookCatalogSection,
@@ -50,6 +53,7 @@ export default function LibraryAdminPortal() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [approvalDismissed, setApprovalDismissed] = useState(false);
 
   useEffect(() => {
     setSection(sectionFromPath(pathname));
@@ -135,6 +139,30 @@ export default function LibraryAdminPortal() {
   ];
 
   const activeNav = navItems.find((n) => n.id === section) || navItems[0];
+  const approvalNotif =
+    !isReadOnlyOversight &&
+    user?.adminApprovalNotification &&
+    !user.adminApprovalNotification.read &&
+    !approvalDismissed
+      ? {
+          id: user.adminApprovalNotification.id,
+          title: user.adminApprovalNotification.title,
+          detail: user.adminApprovalNotification.detail,
+          time: user.adminApprovalNotification.approvedAt || 'Just now',
+          read: false,
+        }
+      : null;
+
+  const mergedNotifications = approvalNotif
+    ? [approvalNotif, ...(data.notifications || [])]
+    : data.notifications || [];
+
+  const handleDismissApproval = () => {
+    setApprovalDismissed(true);
+    if (user?.email) {
+      accountService.markAdminApprovalNoticeRead(user.email);
+    }
+  };
 
   return (
     <AdminLayout
@@ -146,15 +174,62 @@ export default function LibraryAdminPortal() {
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
-      notifications={data.notifications}
+      notifications={mergedNotifications}
       onMarkAllRead={() => {
         const nextNotifs = libraryAdminService.markAllNotificationsRead();
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
+        handleDismissApproval();
         notify('Notifications marked read');
       }}
       onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('profile')}
     >
+      {approvalNotif && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            marginBottom: '1.15rem',
+            padding: '0.85rem 1rem',
+            borderRadius: '16px',
+            border: '1px solid var(--area-status-confirmed-border)',
+            background: 'var(--area-status-confirmed-bg)',
+            color: 'var(--area-status-confirmed-text)',
+            fontSize: '0.86rem',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+            <BadgeCheck size={17} aria-hidden="true" />
+            <span>{approvalNotif.detail}</span>
+          </span>
+          <button
+            type="button"
+            onClick={handleDismissApproval}
+            aria-label="Dismiss approval notification"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.32rem 0.75rem',
+              borderRadius: '999px',
+              border: '1px solid currentColor',
+              background: 'transparent',
+              color: 'inherit',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <X size={13} aria-hidden="true" />
+            <span>Dismiss</span>
+          </button>
+        </div>
+      )}
+
       {section === 'overview' && (
         <LibraryOverviewSection data={data} onNavigate={handleSelectSection} />
       )}

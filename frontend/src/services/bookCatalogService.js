@@ -490,17 +490,22 @@ export function sendExpiryEmailNotice({ email, title, kind, endDate }) {
   return payload;
 }
 
+const sessionDismissedNotices = {};
+
 function readDismissedNotices() {
   try {
     const raw = localStorage.getItem(NOTICE_STATE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const stored = parsed && typeof parsed === 'object' ? parsed : {};
+    return { ...stored, ...sessionDismissedNotices };
   } catch {
-    return {};
+    return { ...sessionDismissedNotices };
   }
 }
 
 export function dismissNoticeClientSide(noticeId) {
+  if (!noticeId) return;
+  sessionDismissedNotices[noticeId] = true;
   try {
     const state = readDismissedNotices();
     state[noticeId] = true;
@@ -508,13 +513,22 @@ export function dismissNoticeClientSide(noticeId) {
   } catch {
     // Ignore
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('area:notices-changed'));
+  }
 }
 
 export function resetDismissedNotices() {
+  Object.keys(sessionDismissedNotices).forEach((k) => {
+    delete sessionDismissedNotices[k];
+  });
   try {
     localStorage.removeItem(NOTICE_STATE_KEY);
   } catch {
     // Ignore
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('area:notices-changed'));
   }
 }
 

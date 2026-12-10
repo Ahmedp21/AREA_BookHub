@@ -39,6 +39,38 @@
   color: var(--area-text-medium);
 }
 
+.portalSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--area-bg-soft);
+  border: 1px solid var(--area-border);
+}
+
+.portalTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--area-text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.portalTabActive {
+  background: var(--area-amber);
+  color: var(--primary-text);
+}
+
 .demoBox {
   padding: 14px;
   border-radius: var(--area-radius-inner);

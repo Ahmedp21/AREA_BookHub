@@ -132,11 +132,10 @@ export default function Navbar() {
   return (
     <header
       ref={headerRef}
-      className={`${styles.header} ${isHome ? styles.headerHome : ''} ${
-        transparent
-          ? styles.headerTransparent
-          : `${styles.headerSolid} ${scrolled ? styles.headerScrolled : ''}`
-      }`}
+      className={`${styles.header} ${isHome ? styles.headerHome : ''} ${transparent
+        ? styles.headerTransparent
+        : `${styles.headerSolid} ${scrolled ? styles.headerScrolled : ''}`
+        }`}
     >
       <div className={styles.inner}>
         <Link to="/" className={styles.brand}>
@@ -146,9 +145,8 @@ export default function Navbar() {
             className={`${styles.logoImg} ${transparent ? styles.logoImgLight : ''}`}
           />
           <span
-            className={`${styles.brandTagline} ${
-              transparent ? styles.brandTaglineLight : ''
-            }`}
+            className={`${styles.brandTagline} ${transparent ? styles.brandTaglineLight : ''
+              }`}
           >
             Online Library &amp; Hobby Hub
           </span>
@@ -162,15 +160,13 @@ export default function Navbar() {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`${styles.navLink} ${
-                  transparent ? styles.navLinkLight : ''
-                } ${
-                  active
+                className={`${styles.navLink} ${transparent ? styles.navLinkLight : ''
+                  } ${active
                     ? transparent
                       ? styles.navLinkLightActive
                       : styles.navLinkActive
                     : ''
-                }`}
+                  }`}
               >
                 {NavIcon && <NavIcon size={15} aria-hidden="true" />}
                 <span>{item.label}</span>
@@ -187,9 +183,8 @@ export default function Navbar() {
               theme === 'dark' ? 'Switch to light mode' : 'Switch to night mode'
             }
             title={theme === 'dark' ? 'Light Mode' : 'Night Mode'}
-            className={`${styles.iconBtn} ${
-              transparent ? styles.iconBtnLight : ''
-            }`}
+            className={`${styles.iconBtn} ${transparent ? styles.iconBtnLight : ''
+              }`}
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -197,9 +192,8 @@ export default function Navbar() {
           <Link
             to="/cart"
             aria-label={`Shopping cart with ${cartCount} items`}
-            className={`${styles.iconBtn} ${
-              transparent ? styles.iconBtnLight : ''
-            } ${isActive('/cart') ? styles.iconBtnActive : ''}`}
+            className={`${styles.iconBtn} ${transparent ? styles.iconBtnLight : ''
+              } ${isActive('/cart') ? styles.iconBtnActive : ''}`}
           >
             <ShoppingBag size={18} />
             {cartCount > 0 && <span className={styles.badge}>{cartCount}</span>}
@@ -212,9 +206,8 @@ export default function Navbar() {
                 onClick={() => setBellOpen((prev) => !prev)}
                 aria-expanded={bellOpen}
                 aria-label={`Due date notifications (${activeNotices.length})`}
-                className={`${styles.iconBtn} ${
-                  transparent ? styles.iconBtnLight : ''
-                }`}
+                className={`${styles.iconBtn} ${transparent ? styles.iconBtnLight : ''
+                  }`}
               >
                 <Bell size={18} />
                 {activeNotices.length > 0 && (
@@ -267,13 +260,19 @@ export default function Navbar() {
                           </Link>
                           <button
                             type="button"
-                            onClick={() => dismissExpiryNotice(n.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              dismissExpiryNotice(n.id);
+                            }}
                             style={{
-                              border: 'none',
-                              background: 'transparent',
-                              color: 'var(--area-text-medium)',
+                              border: '1px solid var(--area-border-dark)',
+                              background: 'var(--area-bg-white)',
+                              color: 'var(--area-text-primary)',
                               cursor: 'pointer',
                               fontSize: '0.76rem',
+                              fontWeight: 600,
+                              padding: '4px 10px',
+                              borderRadius: 999,
                             }}
                           >
                             Dismiss
@@ -295,9 +294,8 @@ export default function Navbar() {
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 aria-label="Open user menu"
-                className={`${styles.userTrigger} ${
-                  transparent ? styles.userTriggerLight : ''
-                }`}
+                className={`${styles.userTrigger} ${transparent ? styles.userTriggerLight : ''
+                  }`}
               >
                 {user?.avatarUrl ? (
                   <img
@@ -307,9 +305,8 @@ export default function Navbar() {
                   />
                 ) : (
                   <span
-                    className={`${styles.userInitials} ${
-                      styles[`tone_${user?.avatarColor || 'sage'}`]
-                    }`}
+                    className={`${styles.userInitials} ${styles[`tone_${user?.avatarColor || 'sage'}`]
+                      }`}
                     aria-hidden="true"
                   >
                     {initials}
@@ -398,9 +395,8 @@ export default function Navbar() {
             <div className={styles.authBtnRow}>
               <Link
                 to="/auth?mode=signin"
-                className={`${styles.signInBtn} ${
-                  transparent ? styles.signInBtnLight : ''
-                }`}
+                className={`${styles.signInBtn} ${transparent ? styles.signInBtnLight : ''
+                  }`}
               >
                 Sign In
               </Link>
@@ -415,9 +411,8 @@ export default function Navbar() {
             onClick={() => setMobileNavOpen((prev) => !prev)}
             aria-expanded={mobileNavOpen}
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className={`${styles.menuToggle} ${
-              transparent ? styles.iconBtnLight : ''
-            }`}
+            className={`${styles.menuToggle} ${transparent ? styles.iconBtnLight : ''
+              }`}
           >
             {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -435,9 +430,8 @@ export default function Navbar() {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMobileNavOpen(false)}
-                  className={`${styles.mobileLink} ${
-                    active ? styles.mobileLinkActive : ''
-                  }`}
+                  className={`${styles.mobileLink} ${active ? styles.mobileLinkActive : ''
+                    }`}
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                     {NavIcon && <NavIcon size={16} aria-hidden="true" />}

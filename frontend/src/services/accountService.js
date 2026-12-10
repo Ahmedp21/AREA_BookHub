@@ -796,6 +796,24 @@ export const accountService = {
       } else if (record.password && record.password !== password && password !== 'demo') {
         throw new Error('Incorrect password. For the demo account, use "reader123".');
       }
+      const approval = record.account?.approvalStatus;
+      if (approval && approval !== 'Approved') {
+        const venue = record.account?.pendingVenueApplication?.venueName || record.account?.readerCard?.homeBranch || 'your venue';
+        const note = record.account?.verificationDecisionNote;
+        if (approval === 'Rejected') {
+          throw new Error(
+            `Administrator verification for ${venue} was rejected.${note ? ` Reason: ${note}` : ''}`
+          );
+        }
+        if (approval === 'Needs info') {
+          throw new Error(
+            `System Admin requested more info for ${venue}.${note ? ` Note: ${note}` : ''}`
+          );
+        }
+        throw new Error(
+          `Your administrator account for ${venue} is awaiting System Admin approval in the Verification Center.`
+        );
+      }
     } else {
       if (
         key === SYSTEM_ADMIN_EMAIL ||
@@ -829,6 +847,213 @@ export const accountService = {
     }
 
     saveSessionEmail(key);
+    return record.account;
+  },
+
+  getAdminVerificationState(email) {
+    const key = String(email || '').trim().toLowerCase();
+    if (!key) return null;
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) return null;
+    const role = normalizeRole(record.account);
+    return {
+      email: record.account.email,
+      name: record.account.name,
+      role,
+      approvalStatus:
+        record.account.approvalStatus ||
+        (record.account.readerCard?.status === 'Pending' ? 'Pending' : 'Approved'),
+      verificationDecisionNote: record.account.verificationDecisionNote || '',
+      venueName:
+        record.account.pendingVenueApplication?.venueName ||
+        record.account.readerCard?.homeBranch ||
+        '',
+      pendingVenueApplication: record.account.pendingVenueApplication || null,
+      adminApprovalNotification: record.account.adminApprovalNotification || null,
+    };
+  },
+
+  async registerPendingAdmin({
+    name,
+    email,
+    phone = '',
+    password,
+    role,
+    venueMode = 'new',
+    existingVenueId = '',
+    venueName,
+    venueLocation,
+    openingHours = '9:00 AM – 8:00 PM',
+    capacity = 16,
+    hubType = 'Hobby_Hub',
+    notes = '',
+  }) {
+    await delay(240);
+    const key = String(email || '').trim().toLowerCase();
+    const canonicalRole = normalizeRole(role);
+    if (canonicalRole !== ROLES.LIBRARY_ADMIN && canonicalRole !== ROLES.HUB_ADMIN) {
+      throw new Error('Please choose Library Admin or Hub Admin.');
+    }
+    if (
+      key === SYSTEM_ADMIN_EMAIL ||
+      key === LIBRARY_ADMIN_EMAIL ||
+      key === HUB_ADMIN_EMAIL
+    ) {
+      throw new Error('This administrator email is already provisioned.');
+    }
+
+    const db = loadDatabase();
+    if (db[key]) {
+      throw new Error(
+        'An account with this email already exists. Check your verification status or sign in.'
+      );
+    }
+
+    const { salt, hash } = hashPassword(password);
+    const record = buildFreshAccountRecord({
+      name,
+      email,
+      password: '',
+      userType: canonicalRole,
+    });
+    delete record.password;
+    record.passwordSalt = salt;
+    record.passwordHash = hash;
+
+    const cleanVenueName = String(venueName || '').trim();
+    const assignedId =
+      venueMode === 'existing' && existingVenueId
+        ? existingVenueId
+        : `${canonicalRole === ROLES.LIBRARY_ADMIN ? 'lib' : 'hub'}-${Date.now().toString(36)}`;
+
+    record.account.role = canonicalRole;
+    record.account.userType = canonicalRole;
+    record.account.phone = String(phone || '').trim();
+    record.account.approvalStatus = 'Pending';
+    record.account.verificationDecisionNote = '';
+    record.account.readerCard.status = 'Pending';
+    record.account.readerCard.tier =
+      canonicalRole === ROLES.LIBRARY_ADMIN
+        ? 'Library Administrator (Pending)'
+        : 'Hub Administrator (Pending)';
+    record.account.readerCard.homeBranch = cleanVenueName;
+
+    if (canonicalRole === ROLES.LIBRARY_ADMIN) {
+      record.account.assignedLibraryId = assignedId;
+    } else {
+      record.account.assignedHubIds = [assignedId];
+    }
+
+    record.account.pendingVenueApplication = {
+      venueId: assignedId,
+      venueMode,
+      existingVenueId: existingVenueId || '',
+      venueName: cleanVenueName,
+      venueLocation: String(venueLocation || '').trim(),
+      openingHours: String(openingHours || '').trim(),
+      capacity: Number(capacity) || 16,
+      hubType,
+      notes: String(notes || '').trim(),
+    };
+
+    db[key] = record;
+    saveDatabase(db);
+    return record.account;
+  },
+
+  async resubmitPendingAdmin(email, { notes, venueLocation, openingHours }) {
+    await delay(180);
+    const key = String(email || '').trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Administrator application not found.');
+
+    const nextApp = {
+      ...(record.account.pendingVenueApplication || {}),
+      ...(venueLocation !== undefined ? { venueLocation: venueLocation.trim() } : {}),
+      ...(openingHours !== undefined ? { openingHours: openingHours.trim() } : {}),
+      ...(notes !== undefined ? { notes: notes.trim() } : {}),
+    };
+
+    record.account = {
+      ...record.account,
+      approvalStatus: 'Pending',
+      verificationDecisionNote: '',
+      pendingVenueApplication: nextApp,
+    };
+    db[key] = record;
+    saveDatabase(db);
+    return record.account;
+  },
+
+  approveOrUpdatePendingAdmin(
+    actorEmail,
+    targetEmail,
+    { status, decisionNote = '', venueId = '', venueName = '', venueType = '' }
+  ) {
+    this.requireSystemAdmin(actorEmail);
+    const key = String(targetEmail || '').trim().toLowerCase();
+    if (!key) return null;
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) return null;
+
+    const canonicalRole = normalizeRole(record.account);
+    const resolvedVenueName =
+      venueName ||
+      record.account.pendingVenueApplication?.venueName ||
+      record.account.readerCard?.homeBranch ||
+      'AREA Venue';
+
+    const updates = {
+      ...record.account,
+      approvalStatus: status,
+      verificationDecisionNote: String(decisionNote || '').trim(),
+    };
+
+    if (status === 'Approved') {
+      updates.readerCard = {
+        ...record.account.readerCard,
+        status: 'Active',
+        tier:
+          canonicalRole === ROLES.LIBRARY_ADMIN || venueType === 'Library'
+            ? 'Library Administrator'
+            : 'Hub Administrator',
+        homeBranch: resolvedVenueName,
+      };
+      if (canonicalRole === ROLES.LIBRARY_ADMIN && venueId) {
+        updates.assignedLibraryId = venueId;
+      } else if (canonicalRole === ROLES.HUB_ADMIN && venueId) {
+        updates.assignedHubIds = [venueId];
+      }
+      updates.adminApprovalNotification = {
+        id: `adm-appr-${Date.now().toString(36)}`,
+        title: 'Verification Approved',
+        detail: `System Admin approved your ${canonicalRole === ROLES.LIBRARY_ADMIN ? 'Library' : 'Hub'} Administrator account for ${resolvedVenueName}.${decisionNote ? ` Note: ${decisionNote}` : ''}`,
+        venueName: resolvedVenueName,
+        approvedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        read: false,
+      };
+    }
+
+    db[key] = { ...record, account: updates };
+    saveDatabase(db);
+    return updates;
+  },
+
+  markAdminApprovalNoticeRead(email) {
+    const key = String(email || '').trim().toLowerCase();
+    if (!key) return null;
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record?.account?.adminApprovalNotification) return null;
+    record.account.adminApprovalNotification = {
+      ...record.account.adminApprovalNotification,
+      read: true,
+    };
+    db[key] = record;
+    saveDatabase(db);
     return record.account;
   },
 
@@ -866,6 +1091,213 @@ export const accountService = {
     db[key] = record;
     saveDatabase(db);
     saveSessionEmail(key);
+    return record.account;
+  },
+
+  getAdminVerificationState(email) {
+    const key = String(email || '').trim().toLowerCase();
+    if (!key) return null;
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) return null;
+    const role = normalizeRole(record.account);
+    return {
+      email: record.account.email,
+      name: record.account.name,
+      role,
+      approvalStatus:
+        record.account.approvalStatus ||
+        (record.account.readerCard?.status === 'Pending' ? 'Pending' : 'Approved'),
+      verificationDecisionNote: record.account.verificationDecisionNote || '',
+      venueName:
+        record.account.pendingVenueApplication?.venueName ||
+        record.account.readerCard?.homeBranch ||
+        '',
+      pendingVenueApplication: record.account.pendingVenueApplication || null,
+      adminApprovalNotification: record.account.adminApprovalNotification || null,
+    };
+  },
+
+  async registerPendingAdmin({
+    name,
+    email,
+    phone = '',
+    password,
+    role,
+    venueMode = 'new',
+    existingVenueId = '',
+    venueName,
+    venueLocation,
+    openingHours = '9:00 AM – 8:00 PM',
+    capacity = 16,
+    hubType = 'Hobby_Hub',
+    notes = '',
+  }) {
+    await delay(240);
+    const key = String(email || '').trim().toLowerCase();
+    const canonicalRole = normalizeRole(role);
+    if (canonicalRole !== ROLES.LIBRARY_ADMIN && canonicalRole !== ROLES.HUB_ADMIN) {
+      throw new Error('Please choose Library Admin or Hub Admin.');
+    }
+    if (
+      key === SYSTEM_ADMIN_EMAIL ||
+      key === LIBRARY_ADMIN_EMAIL ||
+      key === HUB_ADMIN_EMAIL
+    ) {
+      throw new Error('This administrator email is already provisioned.');
+    }
+
+    const db = loadDatabase();
+    if (db[key]) {
+      throw new Error(
+        'An account with this email already exists. Check your verification status or sign in.'
+      );
+    }
+
+    const { salt, hash } = hashPassword(password);
+    const record = buildFreshAccountRecord({
+      name,
+      email,
+      password: '',
+      userType: canonicalRole,
+    });
+    delete record.password;
+    record.passwordSalt = salt;
+    record.passwordHash = hash;
+
+    const cleanVenueName = String(venueName || '').trim();
+    const assignedId =
+      venueMode === 'existing' && existingVenueId
+        ? existingVenueId
+        : `${canonicalRole === ROLES.LIBRARY_ADMIN ? 'lib' : 'hub'}-${Date.now().toString(36)}`;
+
+    record.account.role = canonicalRole;
+    record.account.userType = canonicalRole;
+    record.account.phone = String(phone || '').trim();
+    record.account.approvalStatus = 'Pending';
+    record.account.verificationDecisionNote = '';
+    record.account.readerCard.status = 'Pending';
+    record.account.readerCard.tier =
+      canonicalRole === ROLES.LIBRARY_ADMIN
+        ? 'Library Administrator (Pending)'
+        : 'Hub Administrator (Pending)';
+    record.account.readerCard.homeBranch = cleanVenueName;
+
+    if (canonicalRole === ROLES.LIBRARY_ADMIN) {
+      record.account.assignedLibraryId = assignedId;
+    } else {
+      record.account.assignedHubIds = [assignedId];
+    }
+
+    record.account.pendingVenueApplication = {
+      venueId: assignedId,
+      venueMode,
+      existingVenueId: existingVenueId || '',
+      venueName: cleanVenueName,
+      venueLocation: String(venueLocation || '').trim(),
+      openingHours: String(openingHours || '').trim(),
+      capacity: Number(capacity) || 16,
+      hubType,
+      notes: String(notes || '').trim(),
+    };
+
+    db[key] = record;
+    saveDatabase(db);
+    return record.account;
+  },
+
+  async resubmitPendingAdmin(email, { notes, venueLocation, openingHours }) {
+    await delay(180);
+    const key = String(email || '').trim().toLowerCase();
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) throw new Error('Administrator application not found.');
+
+    const nextApp = {
+      ...(record.account.pendingVenueApplication || {}),
+      ...(venueLocation !== undefined ? { venueLocation: venueLocation.trim() } : {}),
+      ...(openingHours !== undefined ? { openingHours: openingHours.trim() } : {}),
+      ...(notes !== undefined ? { notes: notes.trim() } : {}),
+    };
+
+    record.account = {
+      ...record.account,
+      approvalStatus: 'Pending',
+      verificationDecisionNote: '',
+      pendingVenueApplication: nextApp,
+    };
+    db[key] = record;
+    saveDatabase(db);
+    return record.account;
+  },
+
+  approveOrUpdatePendingAdmin(
+    actorEmail,
+    targetEmail,
+    { status, decisionNote = '', venueId = '', venueName = '', venueType = '' }
+  ) {
+    this.requireSystemAdmin(actorEmail);
+    const key = String(targetEmail || '').trim().toLowerCase();
+    if (!key) return null;
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record) return null;
+
+    const canonicalRole = normalizeRole(record.account);
+    const resolvedVenueName =
+      venueName ||
+      record.account.pendingVenueApplication?.venueName ||
+      record.account.readerCard?.homeBranch ||
+      'AREA Venue';
+
+    const updates = {
+      ...record.account,
+      approvalStatus: status,
+      verificationDecisionNote: String(decisionNote || '').trim(),
+    };
+
+    if (status === 'Approved') {
+      updates.readerCard = {
+        ...record.account.readerCard,
+        status: 'Active',
+        tier:
+          canonicalRole === ROLES.LIBRARY_ADMIN || venueType === 'Library'
+            ? 'Library Administrator'
+            : 'Hub Administrator',
+        homeBranch: resolvedVenueName,
+      };
+      if (canonicalRole === ROLES.LIBRARY_ADMIN && venueId) {
+        updates.assignedLibraryId = venueId;
+      } else if (canonicalRole === ROLES.HUB_ADMIN && venueId) {
+        updates.assignedHubIds = [venueId];
+      }
+      updates.adminApprovalNotification = {
+        id: `adm-appr-${Date.now().toString(36)}`,
+        title: 'Verification Approved',
+        detail: `System Admin approved your ${canonicalRole === ROLES.LIBRARY_ADMIN ? 'Library' : 'Hub'} Administrator account for ${resolvedVenueName}.${decisionNote ? ` Note: ${decisionNote}` : ''}`,
+        venueName: resolvedVenueName,
+        approvedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        read: false,
+      };
+    }
+
+    db[key] = { ...record, account: updates };
+    saveDatabase(db);
+    return updates;
+  },
+
+  markAdminApprovalNoticeRead(email) {
+    const key = String(email || '').trim().toLowerCase();
+    if (!key) return null;
+    const db = loadDatabase();
+    const record = db[key];
+    if (!record?.account?.adminApprovalNotification) return null;
+    record.account.adminApprovalNotification = {
+      ...record.account.adminApprovalNotification,
+      read: true,
+    };
+    db[key] = record;
+    saveDatabase(db);
     return record.account;
   },
 

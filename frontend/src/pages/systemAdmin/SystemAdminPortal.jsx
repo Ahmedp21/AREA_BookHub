@@ -102,6 +102,15 @@ export default function SystemAdminPortal() {
 
   useEffect(() => {
     loadAll();
+    const onSync = () => loadAll();
+    window.addEventListener('area:verifications-updated', onSync);
+    window.addEventListener('area:complaints-updated', onSync);
+    window.addEventListener('storage', onSync);
+    return () => {
+      window.removeEventListener('area:verifications-updated', onSync);
+      window.removeEventListener('area:complaints-updated', onSync);
+      window.removeEventListener('storage', onSync);
+    };
   }, [loadAll]);
 
   if (!data) {
@@ -261,7 +270,12 @@ export default function SystemAdminPortal() {
       reason
     );
     setData((prev) => ({ ...prev, oversight: nextOversight }));
-    notify(`Verification marked ${status}.`);
+    loadAll();
+    notify(
+      status === 'Approved'
+        ? 'Admin approved & notified! Their console is now active.'
+        : `Verification marked ${status}.`
+    );
   };
 
   const handleToggleOrg = (orgId) => {

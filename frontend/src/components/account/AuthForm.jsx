@@ -1,18 +1,26 @@
 import { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, KeyRound, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Sparkles,
+  Users,
+} from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '../../context/RouterContext';
-import { PUBLIC_SIGNUP_USER_TYPES } from '../../config/roles';
 import { DEMO_CREDENTIALS } from '../../services/accountService';
+import AdminPortalAuthSection from '../AdminPortalAuthSection';
 import styles from './AuthForm.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const USER_TYPES = PUBLIC_SIGNUP_USER_TYPES.map((t) => ({
-  ...t,
-  label: t.value === 'client' ? 'Client (Neighborhood Reader)' : t.label,
-}));
+const USER_TYPES = [
+  { value: 'client', label: 'Client (Neighborhood Reader)' },
+  { value: 'provider', label: 'Book Provider' },
+];
 
 /**
  * Reusable accessible Sign-In / Sign-Up form for the Account section.
@@ -26,6 +34,8 @@ export default function AuthForm({
   const { signIn, signUp } = useAuth();
   const { notify } = useArea();
   const isSignUp = mode === 'signup';
+  const [portal, setPortal] = useState('reader');
+  const isAdminPortal = portal === 'admins';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -106,19 +116,62 @@ export default function AuthForm({
   return (
     <div className={styles.card}>
       <div className={styles.header}>
-        <p className={styles.kicker}>AREA · Reader Portal</p>
+        <p className={styles.kicker}>
+          {isAdminPortal ? 'AREA · Library & Hub Admins' : 'AREA · Reader Portal'}
+        </p>
         <h1 className={styles.title}>
-          {isSignUp ? "Request a Reader's Card" : 'Sign In to Your Account'}
+          {isAdminPortal
+            ? 'Library & Hub Admin Access'
+            : isSignUp
+              ? "Request a Reader's Card"
+              : 'Sign In to Your Account'}
         </h1>
         <p className={styles.subtitle}>
-          {redirectNotice ||
-            (isSignUp
-              ? 'Create your neighborhood library pass for reading tables, books, and hobby studios.'
-              : 'Access your digital reader card, quiet table reservations, and book lendings.')}
+          {isAdminPortal
+            ? 'Sign in to an approved venue console or submit your Library / Hub details for System Admin verification.'
+            : redirectNotice ||
+              (isSignUp
+                ? 'Create your neighborhood library pass for reading tables, books, and hobby studios.'
+                : 'Access your digital reader card, quiet table reservations, and book lendings.')}
         </p>
       </div>
 
-      {!isSignUp && (
+      <div
+        className={styles.portalSwitch}
+        role="tablist"
+        aria-label="Choose reader or administrator portal"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isAdminPortal}
+          onClick={() => setPortal('reader')}
+          className={`${styles.portalTab} ${!isAdminPortal ? styles.portalTabActive : ''}`}
+        >
+          <Users size={15} aria-hidden="true" />
+          <span>Readers &amp; Members</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isAdminPortal}
+          onClick={() => setPortal('admins')}
+          className={`${styles.portalTab} ${isAdminPortal ? styles.portalTabActive : ''}`}
+        >
+          <Building2 size={15} aria-hidden="true" />
+          <span>Library &amp; Hub Admins</span>
+        </button>
+      </div>
+
+      {isAdminPortal ? (
+        <AdminPortalAuthSection
+          variant="card"
+          initialAction={mode}
+          onSuccess={onSuccess}
+        />
+      ) : (
+        <>
+          {!isSignUp && (
         <div className={styles.demoBox}>
           <div className={styles.demoCopy}>
             <p className={styles.demoTitle}>
@@ -312,6 +365,8 @@ export default function AuthForm({
           Or enter via The Reading Room lamp scene
         </Link>
       </div>
+        </>
+      )}
     </div>
   );
 }

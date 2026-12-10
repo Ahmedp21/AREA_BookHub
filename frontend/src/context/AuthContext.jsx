@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
   const [salesLoading, setSalesLoading] = useState(false);
   const [salesError, setSalesError] = useState('');
   const [clockTick, setClockTick] = useState(0);
+  const [noticeTick, setNoticeTick] = useState(0);
 
   const loadSales = useCallback(async (email, options = {}) => {
     if (!email) return;
@@ -94,14 +95,17 @@ export function AuthProvider({ children }) {
     };
   }, [loadDashboard]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Listen to mocked clock updates & window focus to refresh due-date notices & reader checks
+  // Listen to mocked clock updates, notice dismissals & window focus
   useEffect(() => {
     const bump = () => setClockTick((t) => t + 1);
+    const bumpNotices = () => setNoticeTick((n) => n + 1);
     window.addEventListener('area:clock-changed', bump);
+    window.addEventListener('area:notices-changed', bumpNotices);
     window.addEventListener('focus', bump);
     const interval = setInterval(bump, 30000);
     return () => {
       window.removeEventListener('area:clock-changed', bump);
+      window.removeEventListener('area:notices-changed', bumpNotices);
       window.removeEventListener('focus', bump);
       clearInterval(interval);
     };
@@ -112,7 +116,7 @@ export function AuthProvider({ children }) {
   const expiryNotices = useMemo(() => {
     if (!user?.email) return [];
     return computeRentalNotices(rentals, todayIso);
-  }, [user?.email, rentals, todayIso]);
+  }, [user?.email, rentals, todayIso, noticeTick]);
 
   // Trigger placeholder email notification dispatcher when due-soon / expired notice activates
   useEffect(() => {
@@ -129,7 +133,7 @@ export function AuthProvider({ children }) {
 
   const dismissExpiryNotice = useCallback((noticeId) => {
     dismissNoticeClientSide(noticeId);
-    setClockTick((t) => t + 1);
+    setNoticeTick((n) => n + 1);
   }, []);
 
   const signIn = useCallback(

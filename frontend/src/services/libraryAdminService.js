@@ -1,4 +1,5 @@
 import { BOOKS } from '../data/catalog';
+import { venueRegistry } from './venueRegistry';
 
 const LIB_STORAGE_KEY = 'area_library_admin_db_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
@@ -222,6 +223,7 @@ function createInitialLibraryDb() {
     notifications: [
       {
         id: 'lib-n1',
+        Library_ID: 'lib-oakwood',
         title: 'Overdue Lending Alert',
         detail: `Light in Timber Rooms (${BOOKS[3].author}) is 3 days past due.`,
         time: '15m ago',
@@ -229,6 +231,7 @@ function createInitialLibraryDb() {
       },
       {
         id: 'lib-n2',
+        Library_ID: 'lib-oakwood',
         title: 'Out of Stock Listing',
         detail: `${BOOKS[2].title} (LST-1003) has 0 physical copies remaining.`,
         time: '1h ago',
@@ -236,6 +239,7 @@ function createInitialLibraryDb() {
       },
       {
         id: 'lib-n3',
+        Library_ID: 'lib-oakwood',
         title: 'Pending Borrow Request',
         detail: 'Maren Solberg requested The Botanical Sketchbook.',
         time: '3h ago',
@@ -243,9 +247,9 @@ function createInitialLibraryDb() {
       },
     ],
     activity: [
-      { id: 'la-1', message: 'Checked out Cosmos & Quiet Hours to Order #ORD-8802', time: 'Today, 11:05 AM' },
-      { id: 'la-2', message: 'Flagged overdue return RNT-502 (Light in Timber Rooms)', time: 'Today, 09:00 AM' },
-      { id: 'la-3', message: 'Updated digital reader URL for Modern Watercolor Studies', time: 'Yesterday' },
+      { id: 'la-1', Library_ID: 'lib-oakwood', message: 'Checked out Cosmos & Quiet Hours to Order #ORD-8802', time: 'Today, 11:05 AM' },
+      { id: 'la-2', Library_ID: 'lib-oakwood', message: 'Flagged overdue return RNT-502 (Light in Timber Rooms)', time: 'Today, 09:00 AM' },
+      { id: 'la-3', Library_ID: 'lib-oakwood', message: 'Updated digital reader URL for Modern Watercolor Studies', time: 'Yesterday' },
     ],
   };
 }
@@ -288,26 +292,105 @@ export const libraryAdminService = {
       db.libraries['lib-oakwood'] ||
       Object.values(db.libraries)[0];
 
-    const monthlyTrend = [
-      { name: 'Jul', rentals: 18, orders: 11 },
-      { name: 'Aug', rentals: 24, orders: 15 },
-      { name: 'Sep', rentals: 21, orders: 19 },
-      { name: 'Oct', rentals: 29, orders: 22 },
-      { name: 'Nov', rentals: 34, orders: 26 },
-      { name: 'Dec', rentals: db.rents.length + 28, orders: db.orders.length + 20 },
-    ];
+    const isDefaultBranch =
+      lib.Library_ID === 'lib-oakwood' || lib.Library_ID === 'loc-oakwood';
+    const matchBranch = (item) =>
+      item.Library_ID === lib.Library_ID || (isDefaultBranch && !item.Library_ID);
+
+    const branchListings = (db.listings || []).filter(matchBranch);
+    const branchRents = (db.rents || []).filter(matchBranch);
+    const branchOrders = (db.orders || []).filter(matchBranch);
+    const branchNotifications = (db.notifications || []).filter(matchBranch);
+    const branchActivity = (db.activity || []).filter(matchBranch);
+
+    const isCleanNewBranch = Boolean(lib.isNewVenue);
+    const monthlyTrend = isCleanNewBranch
+      ? [
+          { name: 'Jul', rentals: 0, orders: 0 },
+          { name: 'Aug', rentals: 0, orders: 0 },
+          { name: 'Sep', rentals: 0, orders: 0 },
+          { name: 'Oct', rentals: 0, orders: 0 },
+          { name: 'Nov', rentals: 0, orders: 0 },
+          { name: 'Dec', rentals: branchRents.length, orders: branchOrders.length },
+        ]
+      : [
+          { name: 'Jul', rentals: 18, orders: 11 },
+          { name: 'Aug', rentals: 24, orders: 15 },
+          { name: 'Sep', rentals: 21, orders: 19 },
+          { name: 'Oct', rentals: 29, orders: 22 },
+          { name: 'Nov', rentals: 34, orders: 26 },
+          { name: 'Dec', rentals: branchRents.length + 28, orders: branchOrders.length + 20 },
+        ];
 
     return {
       library: lib,
       categories: db.categories,
       books: db.books,
-      listings: db.listings,
-      rents: db.rents,
-      orders: db.orders,
-      notifications: db.notifications || [],
-      activity: db.activity || [],
+      listings: branchListings,
+      rents: branchRents,
+      orders: branchOrders,
+      notifications: branchNotifications,
+      activity: branchActivity,
       monthlyTrend,
     };
+  },
+
+  registerLibrary(payload) {
+    const db = loadDb();
+    const id = String(payload.Library_ID || `lib-${Date.now().toString(36)}`).trim();
+    const isBuiltIn = [
+      'lib-oakwood',
+      'lib-riverside',
+      'lib-oldtown',
+      'loc-oakwood',
+      'loc-riverside',
+    ].includes(id);
+    const existing = db.libraries[id];
+    const nextLib = {
+      Library_ID: id,
+      Name: String(payload.Name || existing?.Name || 'Neighborhood Library').trim(),
+      Phone: String(payload.Phone || existing?.Phone || '(555) 284-1000').trim(),
+      Library_Location: String(
+        payload.Library_Location || existing?.Library_Location || 'Main Street'
+      ).trim(),
+      Opening_Hours: String(
+        payload.Opening_Hours || existing?.Opening_Hours || 'Mon–Sat · 9:00 AM – 8:00 PM'
+      ).trim(),
+      isNewVenue: existing?.isNewVenue ?? !isBuiltIn,
+    };
+    db.libraries[id] = nextLib;
+    if (!existing && !isBuiltIn) {
+      db.activity = [
+        {
+          id: `la-${Date.now().toString(36)}`,
+          Library_ID: id,
+          message: `Branch "${nextLib.Name}" approved & opened by System Admin`,
+          time: 'Just now',
+        },
+        ...(db.activity || []),
+      ].slice(0, 50);
+    }
+    saveDb(db);
+    venueRegistry.upsertApprovedLibrary({
+      ...nextLib,
+      capacity: payload.capacity,
+    });
+    return nextLib;
+  },
+
+  addNotification(notif) {
+    const db = loadDb();
+    const entry = {
+      id: notif.id || `lib-n-${Date.now().toString(36)}`,
+      Library_ID: notif.Library_ID || 'lib-oakwood',
+      title: notif.title || 'System Admin Update',
+      detail: notif.detail || '',
+      time: notif.time || 'Just now',
+      read: false,
+    };
+    db.notifications = [entry, ...(db.notifications || [])].slice(0, 50);
+    saveDb(db);
+    return entry;
   },
 
   async updateLibraryProfile(libraryId, updates) {
@@ -322,14 +405,20 @@ export const libraryAdminService = {
       Opening_Hours: String(updates.Opening_Hours || '').trim(),
     };
     db.activity = [
-      { id: `la-${Date.now()}`, message: `Updated library profile (${db.libraries[targetId].Name})`, time: 'Just now' },
+      {
+        id: `la-${Date.now()}`,
+        Library_ID: targetId,
+        message: `Updated library profile (${db.libraries[targetId].Name})`,
+        time: 'Just now',
+      },
       ...(db.activity || []),
-    ].slice(0, 30);
+    ].slice(0, 50);
     saveDb(db);
+    venueRegistry.upsertApprovedLibrary(db.libraries[targetId]);
     return db.libraries[targetId];
   },
 
-  async saveBook(bookPayload, existingBookId = null) {
+  async saveBook(bookPayload, existingBookId = null, libraryId = 'lib-oakwood') {
     await delay(150);
     const db = loadDb();
     if (existingBookId) {
@@ -353,7 +442,7 @@ export const libraryAdminService = {
       db.listings = [
         {
           Listing_ID: `LST-${Math.floor(1100 + Math.random() * 8800)}`,
-          Library_ID: 'lib-oakwood',
+          Library_ID: libraryId || 'lib-oakwood',
           Book_ID: bookId,
           Price: 20,
           Quantity: bookPayload.Digital_or_Physical === 'Digital' ? 99 : 4,
@@ -369,11 +458,12 @@ export const libraryAdminService = {
     db.activity = [
       {
         id: `la-${Date.now()}`,
+        Library_ID: libraryId || 'lib-oakwood',
         message: `${existingBookId ? 'Updated' : 'Added'} book "${bookPayload.Title}"`,
         time: 'Just now',
       },
       ...(db.activity || []),
-    ].slice(0, 30);
+    ].slice(0, 50);
     saveDb(db);
     return db;
   },
@@ -526,7 +616,7 @@ export const libraryAdminService = {
     return db;
   },
 
-  async createRentRecord(payload) {
+  async createRentRecord(payload, libraryId = 'lib-oakwood') {
     await delay(150);
     const db = loadDb();
     const listing = db.listings.find((l) => l.Listing_ID === payload.Listing_ID);
@@ -534,7 +624,7 @@ export const libraryAdminService = {
     const newRent = {
       Rent_ID: `RNT-${Math.floor(600 + Math.random() * 399)}`,
       Listing_ID: payload.Listing_ID,
-      Library_ID: 'lib-oakwood',
+      Library_ID: libraryId || listing?.Library_ID || 'lib-oakwood',
       Book_Title: book?.Title || 'Catalog Book',
       Borrower_Name: payload.Borrower_Name.trim(),
       Borrower_Email: payload.Borrower_Email.trim(),
@@ -565,10 +655,17 @@ export const libraryAdminService = {
     return db;
   },
 
-  markAllNotificationsRead() {
+  markAllNotificationsRead(libraryId = 'lib-oakwood') {
     const db = loadDb();
-    db.notifications = (db.notifications || []).map((n) => ({ ...n, read: true }));
+    const isDefaultBranch =
+      libraryId === 'lib-oakwood' || libraryId === 'loc-oakwood';
+    db.notifications = (db.notifications || []).map((n) => {
+      const match = n.Library_ID === libraryId || (isDefaultBranch && !n.Library_ID);
+      return match ? { ...n, read: true } : n;
+    });
     saveDb(db);
-    return db.notifications;
+    return db.notifications.filter(
+      (n) => n.Library_ID === libraryId || (isDefaultBranch && !n.Library_ID)
+    );
   },
 };

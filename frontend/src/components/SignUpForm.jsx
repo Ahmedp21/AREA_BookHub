@@ -8,13 +8,16 @@ import styles from './AuthForms.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const USER_TYPES = PUBLIC_SIGNUP_USER_TYPES;
+const USER_TYPES = [
+  { value: 'client', label: 'Client (Reader)' },
+  { value: 'provider', label: 'Book Provider' },
+];
 
 /**
  * Registration ("Request a reader's card") form featuring the required
  * AREA User Type selector dropdown.
  */
-export default function SignUpForm({ onSwitchToSignIn }) {
+export default function SignUpForm({ onSwitchToSignIn, onOpenAdminPortal }) {
   const { signUp } = useAuth();
   const { notify } = useArea();
   const { searchParams, navigate } = useRouter();
@@ -306,6 +309,19 @@ export default function SignUpForm({ onSwitchToSignIn }) {
           <p className={styles.fieldErrorText}>{errors.userType}</p>
         )}
       </div>
+
+      {onOpenAdminPortal && (
+        <p className={styles.switchRow} style={{ marginTop: '-0.2rem', marginBottom: '0.55rem' }}>
+          <span>Managing a Library or Hobby Hub?</span>
+          <button
+            type="button"
+            className={styles.secondaryActionBtn}
+            onClick={onOpenAdminPortal}
+          >
+            Open Admin Portal
+          </button>
+        </p>
+      )}
 
       {statusMessage && (
         <p role="status" className={styles.statusNotice}>
