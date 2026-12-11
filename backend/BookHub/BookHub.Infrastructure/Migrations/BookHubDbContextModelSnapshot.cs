@@ -153,6 +153,10 @@ namespace BookHub.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BookingId"));
 
+                    b.Property<int>("BookedPlaces")
+                        .HasColumnType("int")
+                        .HasColumnName("Booked_Places");
+
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Client_ID");
@@ -227,6 +231,11 @@ namespace BookHub.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Hub_ID");
 
+                    b.Property<string>("RoomName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("Room_Name");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -236,7 +245,7 @@ namespace BookHub.Infrastructure.Migrations
                     b.HasKey("ListingId")
                         .HasName("PK__Booking___A91E6F4D21CA2700");
 
-                    b.HasIndex("HubId");
+                    b.HasIndex("HubId", "RoomName");
 
                     b.ToTable("Booking_Listed", (string)null);
                 });
@@ -1013,6 +1022,10 @@ namespace BookHub.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK__Booking_L__Hub_I__1A9EF37A");
+
+                    b.HasOne("BookHub.Core.Domain.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("HubId", "RoomName");
 
                     b.Navigation("Hub");
                 });

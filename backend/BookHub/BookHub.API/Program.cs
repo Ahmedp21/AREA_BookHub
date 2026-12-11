@@ -102,10 +102,14 @@ namespace BookHub.API
                 });
 
             builder.Services.AddAuthorization();
+            builder.Services.AddHttpContextAccessor();
 
+            builder.Services.AddScoped<IHobbyHubRepository, HobbyHubRepository>();
+            builder.Services.AddScoped<IHobbyBookingRepository, HobbyBookingRepository>();
 
             builder.Services.AddScoped<IBookRepository, BookRepository>();
             builder.Services.AddScoped<IBookService, BookService>();
+            builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
 
             var app = builder.Build();
 
