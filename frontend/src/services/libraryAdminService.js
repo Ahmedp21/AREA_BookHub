@@ -551,19 +551,6 @@ export const libraryAdminService = {
     return db;
   },
 
-  async updateDigitalAccess(bookId, { URL, Digital_Access_Status }) {
-    await delay(120);
-    const db = loadDb();
-    db.books = db.books.map((b) =>
-      b.Book_ID === bookId ? { ...b, URL: URL.trim() } : b
-    );
-    db.listings = db.listings.map((l) =>
-      l.Book_ID === bookId ? { ...l, Digital_Access_Status } : l
-    );
-    saveDb(db);
-    return db;
-  },
-
   /**
    * Conflict detection: checks overlapping Active/Overdue rents on the same Listing_ID
    * against available Quantity.

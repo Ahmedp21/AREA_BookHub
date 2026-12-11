@@ -12,7 +12,7 @@ import styles from './AuthenticationPanel.module.css';
 export default function AuthenticationPanel({ lit, mode, onSwitchMode }) {
   const [portal, setPortal] = useState('reader');
   const isSignUp = mode === 'signup';
-  const isAdminPortal = portal === 'admins';
+  const isAdminPortal = isSignUp && portal === 'admins';
 
   const subtitle = isAdminPortal
     ? lit
@@ -38,9 +38,8 @@ export default function AuthenticationPanel({ lit, mode, onSwitchMode }) {
         }
         aria-hidden={!lit}
         inert={!lit}
-        className={`${styles.card} ${isAdminPortal ? styles.cardWide : ''} ${
-          lit ? styles.cardLit : styles.cardHidden
-        }`}
+        className={`${styles.card} ${isSignUp ? styles.cardWide : ''} ${lit ? styles.cardLit : styles.cardHidden
+          }`}
       >
         <fieldset disabled={!lit} className={styles.cardFieldset}>
           <header>
@@ -59,52 +58,53 @@ export default function AuthenticationPanel({ lit, mode, onSwitchMode }) {
             <p className={styles.subtitle}>{subtitle}</p>
           </header>
 
-          <div
-            className={styles.portalSwitch}
-            role="tablist"
-            aria-label="Account portal type"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isAdminPortal}
-              onClick={() => setPortal('reader')}
-              className={`${styles.portalTab} ${
-                !isAdminPortal ? styles.portalTabActive : ''
-              }`}
+          {isSignUp && (
+            <div
+              className={styles.portalSwitch}
+              role="tablist"
+              aria-label="Account portal type"
             >
-              <Users size={14} aria-hidden="true" />
-              <span>Readers &amp; Members</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isAdminPortal}
-              onClick={() => setPortal('admins')}
-              className={`${styles.portalTab} ${
-                isAdminPortal ? styles.portalTabActive : ''
-              }`}
-            >
-              <Building2 size={14} aria-hidden="true" />
-              <span>Library &amp; Hub Admins</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!isAdminPortal}
+                onClick={() => setPortal('reader')}
+                className={`${styles.portalTab} ${!isAdminPortal ? styles.portalTabActive : ''
+                  }`}
+              >
+                <Users size={14} aria-hidden="true" />
+                <span>Readers &amp; Members</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isAdminPortal}
+                onClick={() => setPortal('admins')}
+                className={`${styles.portalTab} ${isAdminPortal ? styles.portalTabActive : ''
+                  }`}
+              >
+                <Building2 size={14} aria-hidden="true" />
+                <span>Library &amp; Hub Admins</span>
+              </button>
+            </div>
+          )}
 
           <div className={styles.ornament} aria-hidden="true" />
 
-          <div key={`${portal}-${mode}`} className={styles.formStage}>
-            {isAdminPortal ? (
+          <div key={`${isSignUp ? portal : 'signin'}-${mode}`} className={styles.formStage}>
+            {!isSignUp ? (
+              <SignInForm onSwitchToSignUp={() => onSwitchMode('signup')} />
+            ) : isAdminPortal ? (
               <AdminPortalAuthSection
                 variant="vellum"
-                initialAction={mode}
+                onSwitchToSignIn={() => onSwitchMode('signin')}
               />
-            ) : isSignUp ? (
+            ) : (
               <SignUpForm
                 onSwitchToSignIn={() => onSwitchMode('signin')}
                 onOpenAdminPortal={() => setPortal('admins')}
+                showAdminPortalLink={isAdminPortal}
               />
-            ) : (
-              <SignInForm onSwitchToSignUp={() => onSwitchMode('signup')} />
             )}
           </div>
         </fieldset>

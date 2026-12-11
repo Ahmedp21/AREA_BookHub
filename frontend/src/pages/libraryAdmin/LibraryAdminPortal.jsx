@@ -5,7 +5,6 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
-  Globe,
   LayoutDashboard,
   ListChecks,
   ShoppingBag,
@@ -24,7 +23,6 @@ import { libraryAdminService } from '../../services/libraryAdminService';
 import {
   BookCatalogSection,
   BookCategoriesSection,
-  DigitalAccessSection,
   LibraryOverviewSection,
   LibraryProfileSection,
   ListingsSection,
@@ -43,7 +41,7 @@ function sectionFromPath(pathname) {
 }
 
 export default function LibraryAdminPortal() {
-  const { user } = useAuth();
+  const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
   const { pathname, searchParams, navigate } = useRouter();
   const venueIdParam = searchParams.get('venueId');
@@ -127,7 +125,6 @@ export default function LibraryAdminPortal() {
     { id: 'catalog', label: 'Book Catalog', icon: BookOpen },
     { id: 'listings', label: 'Listings', icon: ListChecks },
     { id: 'categories', label: 'Categories', icon: Tags },
-    { id: 'digital', label: 'Digital Access', icon: Globe },
     {
       id: 'borrowing',
       label: 'Borrowing & Rentals',
@@ -237,11 +234,22 @@ export default function LibraryAdminPortal() {
       {section === 'profile' && (
         <LibraryProfileSection
           library={data.library}
+          adminUser={user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
             await libraryAdminService.updateLibraryProfile(data.library.Library_ID, updates);
             notify('Library profile updated');
             await loadData();
+          }}
+          onSaveAdmin={async (updates) => {
+            if (blockIfReadOnly()) return;
+            await updateProfile(updates);
+            notify('Administrator details updated');
+          }}
+          onChangePassword={async (payload) => {
+            if (blockIfReadOnly()) return;
+            await changePassword(payload);
+            notify('Password updated');
           }}
         />
       )}
@@ -299,19 +307,6 @@ export default function LibraryAdminPortal() {
             if (blockIfReadOnly()) return;
             await libraryAdminService.deleteCategory(id);
             notify('Category deleted');
-            await loadData();
-          }}
-        />
-      )}
-
-      {section === 'digital' && (
-        <DigitalAccessSection
-          books={data.books}
-          listings={data.listings}
-          onUpdateAccess={async (bookId, payload) => {
-            if (blockIfReadOnly()) return;
-            await libraryAdminService.updateDigitalAccess(bookId, payload);
-            notify('Digital access settings saved');
             await loadData();
           }}
         />
