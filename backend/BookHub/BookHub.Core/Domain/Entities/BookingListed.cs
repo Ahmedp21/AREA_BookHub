@@ -15,5 +15,6 @@ public partial class BookingListed
 
     public virtual ICollection<Booking> Bookings { get; set; } = new List<Booking>();
 
+    public string? RoomName { get; set; }
     public virtual Hub Hub { get; set; } = null!;
 }
