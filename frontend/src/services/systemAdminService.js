@@ -423,13 +423,19 @@ export const systemAdminService = {
             `${targetItem.type === 'Library' ? 'lib' : 'hub'}-${id}`;
 
       if (status === 'Approved' && isVenueAdmin) {
-        // Ensure venue exists in oversight orgs + its Admin Console DB
-        const orgExists = nextOrgs.some(
-          (o) =>
-            o.id === resolvedVenueId ||
-            o.name.toLowerCase() === String(targetItem.name || '').toLowerCase()
-        );
-        if (!orgExists) {
+        // Ensure venue exists OR is updated in oversight orgs + its Admin Console DB + storefront registry
+        const orgIdx = nextOrgs.findIndex((o) => o.id === resolvedVenueId);
+        if (orgIdx >= 0) {
+          nextOrgs[orgIdx] = {
+            ...nextOrgs[orgIdx],
+            name: targetItem.name || nextOrgs[orgIdx].name,
+            location: targetItem.location || nextOrgs[orgIdx].location,
+            address: targetItem.location || nextOrgs[orgIdx].address,
+            adminName: targetItem.applicant || nextOrgs[orgIdx].adminName,
+            status: 'Active',
+            capacity: Number(targetItem.capacity) || nextOrgs[orgIdx].capacity || 18,
+          };
+        } else {
           nextOrgs.unshift({
             id: resolvedVenueId,
             name: targetItem.name,
@@ -449,8 +455,10 @@ export const systemAdminService = {
             Phone: targetItem.phone,
             Library_Location: targetItem.location,
             Opening_Hours: targetItem.openingHours,
+            capacity: targetItem.capacity,
           });
           libraryAdminService.addNotification({
+            Library_ID: resolvedVenueId,
             title: 'Library Verification Approved',
             detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
           });
@@ -465,6 +473,7 @@ export const systemAdminService = {
             Capacity: Number(targetItem.capacity) || 18,
           });
           hubAdminService.addNotification({
+            Hub_ID: resolvedVenueId,
             title: 'Hobby Hub Verification Approved',
             detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
           });

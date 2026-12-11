@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   Repeat,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import {
@@ -79,7 +80,7 @@ export function HubSchedulesSection({
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>Booking Schedules (Listed_Booking)</h1>
+          <h1 className={styles.pageTitle}>Booking Schedules</h1>
           <p className={styles.pageSub}>
             Create offered booking slots, open/close availability, or bulk-generate recurring daily slots.
           </p>
@@ -183,7 +184,7 @@ export function HubSchedulesSection({
       {/* Single slot drawer */}
       <FormDrawer
         open={drawerOpen}
-        title={editing ? `Edit ${editing.Listing_ID}` : 'Create Listed_Booking Slot'}
+        title={editing ? `Edit ${editing.Listing_ID}` : 'Create Booking Slot'}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
@@ -402,13 +403,52 @@ export function HubSchedulesSection({
   );
 }
 
-/* 7. Reservations (Booking / Hobby_Booking) */
-export function HubReservationsSection({ bookings, onUpdateStatus }) {
+/* 7. Reservations */
+export function HubReservationsSection({
+  bookings,
+  onUpdateStatus,
+  onUndoStatus,
+  isReadingSpace = false,
+}) {
   const [viewMode, setViewMode] = useState('table');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selected, setSelected] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(null);
+  const [recentAction, setRecentAction] = useState(null);
+
+  const handleReject = async (booking) => {
+    const ok = await onUpdateStatus(booking.Booking_ID, 'Rejected');
+    if (ok) {
+      setRecentAction({
+        bookingId: booking.Booking_ID,
+        clientName: booking.Client_Name,
+        nextStatus: 'Rejected',
+      });
+    }
+    return ok;
+  };
+
+  const handleCancel = async (booking) => {
+    const ok = await onUpdateStatus(booking.Booking_ID, 'Cancelled');
+    if (ok) {
+      setRecentAction({
+        bookingId: booking.Booking_ID,
+        clientName: booking.Client_Name,
+        nextStatus: 'Cancelled',
+      });
+    }
+    return ok;
+  };
+
+  const handleUndo = async (bookingId) => {
+    if (!onUndoStatus) return false;
+    const ok = await onUndoStatus(bookingId);
+    if (ok && recentAction?.bookingId === bookingId) {
+      setRecentAction(null);
+    }
+    return ok;
+  };
 
   const filtered = useMemo(() => {
     return bookings.filter((b) => {
@@ -429,9 +469,9 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>Reservations (Booking &amp; Hobby_Booking)</h1>
+          <h1 className={styles.pageTitle}>Reservations</h1>
           <p className={styles.pageSub}>
-            Approve, reject, or cancel bookings. Double-bookings on the same room &amp; time are blocked automatically.
+            Approve, reject, cancel, or undo cancelled/rejected bookings. Double-bookings on the same room &amp; time are blocked automatically.
           </p>
         </div>
 
@@ -458,7 +498,7 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search Booking_ID, client, or room..."
+        searchPlaceholder="Search booking ID, client, or room..."
         onReset={() => {
           setSearch('');
           setStatusFilter('All');
@@ -479,6 +519,48 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
           },
         ]}
       />
+
+      {recentAction && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            padding: '0.75rem 1rem',
+            borderRadius: '14px',
+            border: '1px solid var(--area-status-pending-border)',
+            background: 'var(--area-status-pending-bg)',
+            color: 'var(--area-status-pending-text)',
+            fontSize: '0.85rem',
+          }}
+        >
+          <span>
+            Booking <strong>{recentAction.bookingId}</strong> ({recentAction.clientName}) marked{' '}
+            <strong>{recentAction.nextStatus}</strong>.
+          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={() => handleUndo(recentAction.bookingId)}
+              className={`${styles.btnPrimary} ${styles.btnSm}`}
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecentAction(null)}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+              aria-label="Dismiss undo notice"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {viewMode === 'calendar' ? (
         <CalendarView
@@ -525,14 +607,18 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
               header: 'Date & Time',
               render: (b) => `${b.Date} · ${b.Start_Time}–${b.End_Time}`,
             },
-            {
-              key: 'Equipment_Items',
-              header: 'Equipment',
-              render: (b) =>
-                (b.Equipment_Items || []).length === 0
-                  ? 'None'
-                  : b.Equipment_Items.map((e) => `${e.Name} (×${e.Booked_Quantity})`).join(', '),
-            },
+            ...(!isReadingSpace
+              ? [
+                  {
+                    key: 'Equipment_Items',
+                    header: 'Equipment',
+                    render: (b) =>
+                      (b.Equipment_Items || []).length === 0
+                        ? 'None'
+                        : b.Equipment_Items.map((e) => `${e.Name} (×${e.Booked_Quantity})`).join(', '),
+                  },
+                ]
+              : []),
             { key: 'Total_Price', header: 'Total_Price', render: (b) => `$${b.Total_Price}` },
             { key: 'Status', header: 'Status', render: (b) => <StatusBadge label={b.Status} /> },
           ]}
@@ -558,7 +644,7 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => onUpdateStatus(b.Booking_ID, 'Rejected')}
+                    onClick={() => handleReject(b)}
                     className={`${styles.btnDanger} ${styles.btnSm}`}
                   >
                     <X size={13} aria-hidden="true" />
@@ -573,6 +659,16 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
                   className={`${styles.btnDanger} ${styles.btnSm}`}
                 >
                   Cancel
+                </button>
+              )}
+              {(b.Status === 'Cancelled' || b.Status === 'Rejected') && (
+                <button
+                  type="button"
+                  onClick={() => handleUndo(b.Booking_ID)}
+                  className={`${styles.btnSecondary} ${styles.btnSm}`}
+                >
+                  <RotateCcw size={13} aria-hidden="true" />
+                  <span>Undo</span>
                 </button>
               )}
             </>
@@ -591,8 +687,8 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
               <button
                 type="button"
                 onClick={async () => {
-                  await onUpdateStatus(selected.Booking_ID, 'Rejected');
-                  setSelected(null);
+                  const ok = await handleReject(selected);
+                  if (ok) setSelected(null);
                 }}
                 className={styles.btnDanger}
               >
@@ -609,6 +705,32 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
                 Approve Booking
               </button>
             </>
+          ) : selected?.Status === 'Confirmed' ? (
+            <button
+              type="button"
+              onClick={() => {
+                const target = selected;
+                setSelected(null);
+                setConfirmCancel(target);
+              }}
+              className={styles.btnDanger}
+            >
+              Cancel Booking
+            </button>
+          ) : selected?.Status === 'Cancelled' || selected?.Status === 'Rejected' ? (
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await handleUndo(selected.Booking_ID);
+                if (ok) setSelected(null);
+              }}
+              className={styles.btnPrimary}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>
+                {selected.Status === 'Cancelled' ? 'Undo Cancellation' : 'Undo Rejection'}
+              </span>
+            </button>
           ) : null
         }
       >
@@ -625,34 +747,36 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
               <p style={{ fontSize: '0.85rem' }}><strong>Total_Price:</strong> ${selected.Total_Price}</p>
             </div>
 
-            <div>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', marginBottom: '0.5rem' }}>
-                Booked Equipment (Booked_Quantity)
-              </h3>
-              {(selected.Equipment_Items || []).length === 0 ? (
-                <p className={styles.pageSub}>No equipment add-ons for this reservation.</p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {selected.Equipment_Items.map((eq) => (
-                    <div
-                      key={eq.Equipment_ID}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        padding: '0.75rem',
-                        borderRadius: '12px',
-                        border: '1px solid var(--border)',
-                        background: 'var(--bg)',
-                        fontSize: '0.85rem',
-                      }}
-                    >
-                      <span>{eq.Name}</span>
-                      <strong>Booked_Quantity: {eq.Booked_Quantity}</strong>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {!isReadingSpace && (
+              <div>
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', marginBottom: '0.5rem' }}>
+                  Booked Equipment
+                </h3>
+                {(selected.Equipment_Items || []).length === 0 ? (
+                  <p className={styles.pageSub}>No equipment add-ons for this reservation.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {selected.Equipment_Items.map((eq) => (
+                      <div
+                        key={eq.Equipment_ID}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '0.75rem',
+                          borderRadius: '12px',
+                          border: '1px solid var(--border)',
+                          background: 'var(--bg)',
+                          fontSize: '0.85rem',
+                        }}
+                      >
+                        <span>{eq.Name}</span>
+                        <strong>Booked_Quantity: {eq.Booked_Quantity}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </FormDrawer>
@@ -664,7 +788,7 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
         confirmLabel="Cancel Booking"
         onCancel={() => setConfirmCancel(null)}
         onConfirm={async () => {
-          await onUpdateStatus(confirmCancel.Booking_ID, 'Cancelled');
+          await handleCancel(confirmCancel);
           setConfirmCancel(null);
         }}
       />
@@ -675,11 +799,12 @@ export function HubReservationsSection({ bookings, onUpdateStatus }) {
 /* 8. Hub Reports */
 export function HubReportsSection({ data }) {
   const { hub, bookings } = data;
+  const isReadingSpace = hub.Hub_Type === 'Reading_Space_Hub';
 
   return (
     <div className={styles.pageStack}>
       <div>
-        <h1 className={styles.pageTitle}>Hub Reports (CSV)</h1>
+        <h1 className={styles.pageTitle}>Hub Reports</h1>
         <p className={styles.pageSub}>
           Export booking schedules and revenue summaries for <strong>{hub.Hub_Name}</strong>.
         </p>
@@ -691,7 +816,9 @@ export function HubReportsSection({ data }) {
             Bookings Export
           </h2>
           <p className={styles.pageSub}>
-            {bookings.length} reservations with room, time window, and equipment quantities.
+            {isReadingSpace
+              ? `${bookings.length} reservations with desk/room and time window.`
+              : `${bookings.length} reservations with room, time window, and equipment quantities.`}
           </p>
           <button
             type="button"
@@ -724,7 +851,9 @@ export function HubReportsSection({ data }) {
             Revenue Summary Export
           </h2>
           <p className={styles.pageSub}>
-            Confirmed bookings and hourly space + equipment totals.
+            {isReadingSpace
+              ? 'Confirmed bookings and hourly reading space totals.'
+              : 'Confirmed bookings and hourly space + equipment totals.'}
           </p>
           <button
             type="button"

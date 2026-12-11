@@ -173,7 +173,7 @@ export default function LibraryAdminPortal() {
       onSelectSection={handleSelectSection}
       notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = libraryAdminService.markAllNotificationsRead();
+        const nextNotifs = libraryAdminService.markAllNotificationsRead(data.library.Library_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
         handleDismissApproval();
         notify('Notifications marked read');
@@ -261,7 +261,7 @@ export default function LibraryAdminPortal() {
           listings={data.listings}
           onSaveBook={async (payload, existingId) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.saveBook(payload, existingId);
+            await libraryAdminService.saveBook(payload, existingId, data.library.Library_ID);
             notify(existingId ? 'Book updated' : 'Book added to catalog');
             await loadData();
           }}
@@ -329,7 +329,7 @@ export default function LibraryAdminPortal() {
           }}
           onCreateRent={async (payload) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.createRentRecord(payload);
+            await libraryAdminService.createRentRecord(payload, data.library.Library_ID);
             notify('Rental created');
             await loadData();
           }}

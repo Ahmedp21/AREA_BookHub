@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Boxes,
@@ -26,6 +26,7 @@ import styles from '../../components/admin/AdminTheme.module.css';
 /* 1. Overview */
 export function HubOverviewSection({ data, onNavigate }) {
   const { hub, bookings, availableEquipment, occupancyTrend } = data;
+  const isReadingSpace = hub.Hub_Type === 'Reading_Space_Hub';
   const todayStr = new Date().toISOString().slice(0, 10);
 
   const todaysBookings = bookings.filter((b) => b.Date === todayStr && b.Status !== 'Cancelled');
@@ -35,15 +36,17 @@ export function HubOverviewSection({ data, onNavigate }) {
     .filter((b) => b.Status === 'Confirmed')
     .reduce((s, b) => s + Number(b.Total_Price || 0), 0);
 
-  const equipInUse = bookings
-    .filter((b) => b.Status === 'Confirmed')
-    .flatMap((b) => b.Equipment_Items || [])
-    .reduce((s, e) => s + Number(e.Booked_Quantity || 0), 0);
+  const equipInUse = isReadingSpace
+    ? 0
+    : bookings
+        .filter((b) => b.Status === 'Confirmed')
+        .flatMap((b) => b.Equipment_Items || [])
+        .reduce((s, e) => s + Number(e.Booked_Quantity || 0), 0);
 
   const totalSlots = Math.max(1, data.listedBookings.length);
   const occupancyRate = Math.min(100, Math.round((upcomingBookings.length / totalSlots) * 100));
 
-  const lowEquip = availableEquipment.filter((e) => e.Quantity <= 4);
+  const lowEquip = isReadingSpace ? [] : availableEquipment.filter((e) => e.Quantity <= 4);
 
   return (
     <div className={styles.pageStack}>
@@ -51,7 +54,7 @@ export function HubOverviewSection({ data, onNavigate }) {
         <div>
           <h1 className={styles.pageTitle}>{hub.Hub_Name} · Overview</h1>
           <p className={styles.pageSub}>
-            Type: <StatusBadge label={hub.Hub_Type} /> · {hub.Location} · {hub.Opening_Hours}
+            {hub.Location} · {hub.Opening_Hours}
           </p>
         </div>
       </div>
@@ -61,7 +64,9 @@ export function HubOverviewSection({ data, onNavigate }) {
         <StatCard label="Upcoming Bookings" value={upcomingBookings.length} sublabel="Confirmed sessions" icon={<Check size={16} />} />
         <StatCard label="Occupancy Rate" value={`${occupancyRate}%`} sublabel="Across offered slots" icon={<Users size={16} />} />
         <StatCard label="Revenue" value={`$${revenue.toFixed(0)}`} sublabel="Confirmed bookings" icon={<DollarSign size={16} />} />
-        <StatCard label="Equipment in Use" value={equipInUse} sublabel="Booked_Quantity total" icon={<Boxes size={16} />} />
+        {!isReadingSpace && (
+          <StatCard label="Equipment in Use" value={equipInUse} sublabel="Booked_Quantity total" icon={<Boxes size={16} />} />
+        )}
         <StatCard label="Pending Requests" value={pendingCount} sublabel="Awaiting approval" icon={<Clock size={16} />} />
       </div>
 
@@ -75,7 +80,7 @@ export function HubOverviewSection({ data, onNavigate }) {
         />
         <ChartCard
           title="Weekly Hub Revenue ($)"
-          subtitle="Hourly space + equipment rentals"
+          subtitle={isReadingSpace ? 'Hourly reading space rentals' : 'Hourly space + equipment rentals'}
           data={occupancyTrend}
           dataKey="revenue"
           color="var(--area-amber)"
@@ -98,49 +103,65 @@ export function HubOverviewSection({ data, onNavigate }) {
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {bookings.slice(0, 4).map((b) => (
-              <div
-                key={b.Booking_ID}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem',
-                  padding: '0.7rem',
-                  borderRadius: '14px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg)',
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ fontSize: '0.86rem' }}>
-                    {b.Room_Name} · {b.Client_Name}
-                  </strong>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {b.Date} · {b.Start_Time} – {b.End_Time}
-                  </p>
+            {bookings.length === 0 ? (
+              <p className={styles.pageSub}>
+                No reservations yet — your hub profile, rooms, and booking schedule are ready for neighborhood visitors.
+              </p>
+            ) : (
+              bookings.slice(0, 4).map((b) => (
+                <div
+                  key={b.Booking_ID}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    padding: '0.7rem',
+                    borderRadius: '14px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg)',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ fontSize: '0.86rem' }}>
+                      {b.Room_Name} · {b.Client_Name}
+                    </strong>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      {b.Date} · {b.Start_Time} – {b.End_Time}
+                    </p>
+                  </div>
+                  <StatusBadge label={b.Status} />
                 </div>
-                <StatusBadge label={b.Status} />
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
 
         <section className={styles.card}>
           <div className={styles.sectionTop} style={{ marginBottom: '0.75rem' }}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem', fontWeight: 700 }}>
-              Alerts &amp; Low Equipment
+              {isReadingSpace ? 'Reservation Alerts' : 'Alerts & Low Equipment'}
             </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate('equipment')}
-              className={`${styles.btnSecondary} ${styles.btnSm}`}
-            >
-              Equipment Inventory
-            </button>
+            {!isReadingSpace ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('equipment')}
+                className={`${styles.btnSecondary} ${styles.btnSm}`}
+              >
+                Equipment Inventory
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate('reservations')}
+                className={`${styles.btnSecondary} ${styles.btnSm}`}
+              >
+                Review Requests
+              </button>
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {pendingCount > 0 && (
+            {pendingCount > 0 ? (
               <div
                 style={{
                   display: 'flex',
@@ -157,25 +178,30 @@ export function HubOverviewSection({ data, onNavigate }) {
                 <AlertTriangle size={16} aria-hidden="true" />
                 <span>{pendingCount} pending reservation(s) — check for overlap conflicts before approving.</span>
               </div>
+            ) : (
+              isReadingSpace && (
+                <p className={styles.pageSub}>No pending reservation alerts right now.</p>
+              )
             )}
-            {lowEquip.map((eq) => (
-              <div
-                key={eq.Available_Equipment_ID}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.7rem',
-                  borderRadius: '14px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg)',
-                  fontSize: '0.82rem',
-                }}
-              >
-                <strong>{eq.Name}</strong>
-                <StatusBadge label={`${eq.Quantity} units`} tone="amber" />
-              </div>
-            ))}
+            {!isReadingSpace &&
+              lowEquip.map((eq) => (
+                <div
+                  key={eq.Available_Equipment_ID}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.7rem',
+                    borderRadius: '14px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg)',
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  <strong>{eq.Name}</strong>
+                  <StatusBadge label={`${eq.Quantity} units`} tone="amber" />
+                </div>
+              ))}
           </div>
         </section>
       </div>
@@ -195,6 +221,17 @@ export function HubProfileSection({ hub, onSave }) {
   });
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    setForm({
+      Hub_Name: hub.Hub_Name || '',
+      Phone: hub.Phone || '',
+      Opening_Hours: hub.Opening_Hours || '',
+      Location: hub.Location || '',
+      Price_per_Hour: hub.Price_per_Hour ?? 12,
+      Capacity: hub.Capacity ?? 16,
+    });
+  }, [hub]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.Hub_Name.trim() || !form.Phone.trim() || !form.Location.trim()) return;
@@ -211,8 +248,7 @@ export function HubProfileSection({ hub, onSave }) {
       <div>
         <h1 className={styles.pageTitle}>Hub Profile</h1>
         <p className={styles.pageSub}>
-          Entity: <code>Hub ({hub.Hub_ID})</code> · Subtype:{' '}
-          <StatusBadge label={hub.Hub_Type} />
+          Manage public contact details, opening hours, pricing, and capacity for your hub.
         </p>
       </div>
 
@@ -309,7 +345,7 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
         <div>
           <h1 className={styles.pageTitle}>Reading Space Settings</h1>
           <p className={styles.pageSub}>
-            Subtype <code>Reading_Space_Hub</code> uses hub-wide hourly rate and seating capacity.
+            Manage the hub-wide hourly rate and seating capacity for this reading space.
           </p>
         </div>
 
@@ -355,9 +391,9 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>Studio Rooms (Room)</h1>
+          <h1 className={styles.pageTitle}>Studio Rooms</h1>
           <p className={styles.pageSub}>
-            Manage rooms inside <strong>{hub.Hub_Name}</strong>: Name, Capacity, and Price_per_hour.
+            Manage rooms inside <strong>{hub.Hub_Name}</strong>: name, capacity, and hourly price.
           </p>
         </div>
         <button
@@ -487,7 +523,7 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>Hobby Categories (Hobby_Category)</h1>
+          <h1 className={styles.pageTitle}>Hobby Categories</h1>
           <p className={styles.pageSub}>
             Attach or detach supported crafts for <strong>{hub.Hub_Name}</strong>, or create new categories.
           </p>
@@ -505,24 +541,61 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
         </button>
       </div>
 
-      <div className={styles.statsGrid}>
+      <div className={styles.cardGrid}>
         {categories.map((cat) => {
           const attached = (cat.attachedHubIds || []).includes(hub.Hub_ID);
           return (
-            <article key={cat.Category_ID} className={styles.card} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Layers size={16} style={{ color: 'var(--area-amber-dark)' }} aria-hidden="true" />
-                  <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>
+            <article
+              key={cat.Category_ID}
+              className={styles.card}
+              style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', height: '100%' }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '0.6rem',
+                  minWidth: 0,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.45rem',
+                    minWidth: 0,
+                    flex: 1,
+                  }}
+                >
+                  <Layers
+                    size={16}
+                    style={{ color: 'var(--area-amber-dark)', flexShrink: 0, marginTop: '0.2rem' }}
+                    aria-hidden="true"
+                  />
+                  <strong
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.1rem',
+                      lineHeight: 1.25,
+                      overflowWrap: 'break-word',
+                      minWidth: 0,
+                    }}
+                  >
                     {cat.Name}
                   </strong>
                 </div>
-                <StatusBadge label={attached ? 'Attached' : 'Detached'} tone={attached ? 'sage' : 'muted'} />
+                <div style={{ flexShrink: 0 }}>
+                  <StatusBadge label={attached ? 'Attached' : 'Detached'} tone={attached ? 'sage' : 'muted'} />
+                </div>
               </div>
-              <p className={styles.pageSub} style={{ marginTop: 0 }}>{cat.Description}</p>
+              <p className={styles.pageSub} style={{ marginTop: 0, flex: 1 }}>
+                {cat.Description}
+              </p>
               <button
                 type="button"
                 onClick={() => onToggleAttach(cat.Category_ID)}
+                style={{ marginTop: 'auto', width: '100%' }}
                 className={attached ? `${styles.btnSecondary} ${styles.btnSm}` : `${styles.btnPrimary} ${styles.btnSm}`}
               >
                 {attached ? 'Detach from Hub' : 'Attach to Hub'}
@@ -534,7 +607,7 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
 
       <FormDrawer
         open={drawerOpen}
-        title="New Hobby_Category"
+        title="New Hobby Category"
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
@@ -626,9 +699,9 @@ export function HubEquipmentSection({
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>Equipment Inventory (Available_Equipment)</h1>
+          <h1 className={styles.pageTitle}>Equipment Inventory</h1>
           <p className={styles.pageSub}>
-            Assign studio tools from <code>Equipment</code> for <strong>{hub.Hub_Name}</strong>. Quantity cannot drop below booked counts.
+            Assign studio tools for <strong>{hub.Hub_Name}</strong>. Quantity cannot drop below booked counts.
           </p>
         </div>
         <button
@@ -695,7 +768,7 @@ export function HubEquipmentSection({
 
       <FormDrawer
         open={drawerOpen}
-        title={editing ? `Adjust ${editing.Name}` : 'Add Available_Equipment'}
+        title={editing ? `Adjust ${editing.Name}` : 'Add Equipment'}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>

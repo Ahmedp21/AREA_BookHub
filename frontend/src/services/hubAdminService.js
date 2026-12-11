@@ -249,12 +249,19 @@ function loadDb() {
   }
 }
 
+function notifyVenuesUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('area:venues-updated'));
+  }
+}
+
 function saveDb(db) {
   try {
     localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(db));
   } catch {
     // ignore storage quota errors
   }
+  notifyVenuesUpdated();
 }
 
 export const hubAdminService = {
@@ -621,10 +628,47 @@ export const hubAdminService = {
     }
 
     db.bookings = db.bookings.map((b) =>
-      b.Booking_ID === bookingId ? { ...b, Status: nextStatus } : b
+      b.Booking_ID === bookingId
+        ? {
+            ...b,
+            previousStatus:
+              nextStatus === 'Cancelled' || nextStatus === 'Rejected'
+                ? b.Status
+                : undefined,
+            Status: nextStatus,
+          }
+        : b
     );
     saveDb(db);
     return db.bookings;
+  },
+
+  async undoBookingStatus(bookingId) {
+    await delay(140);
+    const db = loadDb();
+    const target = db.bookings.find((b) => b.Booking_ID === bookingId);
+    if (!target) throw new Error('Booking not found.');
+    if (!['Cancelled', 'Rejected'].includes(target.Status)) {
+      throw new Error('Only cancelled or rejected bookings can be undone.');
+    }
+
+    const restoredStatus =
+      target.previousStatus || (target.Status === 'Cancelled' ? 'Confirmed' : 'Pending');
+
+    if (restoredStatus === 'Confirmed') {
+      const conflictMsg = this.checkBookingConflict(db, target);
+      if (conflictMsg) {
+        throw new Error(conflictMsg);
+      }
+    }
+
+    db.bookings = db.bookings.map((b) => {
+      if (b.Booking_ID !== bookingId) return b;
+      const { previousStatus: _removed, ...rest } = b;
+      return { ...rest, Status: restoredStatus };
+    });
+    saveDb(db);
+    return { bookings: db.bookings, restoredStatus };
   },
 
   markAllNotificationsRead(hubId = 'hub-willow') {

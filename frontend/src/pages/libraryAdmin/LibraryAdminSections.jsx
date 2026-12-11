@@ -105,7 +105,11 @@ export function LibraryOverviewSection({ data, onNavigate }) {
               Manage Listings
             </button>
           </div>
-          {lowStock.length === 0 ? (
+          {listings.length === 0 ? (
+            <p className={styles.pageSub}>
+              No branch listings published yet — open <strong>Listings</strong> or <strong>Book Catalog</strong> to add your first title.
+            </p>
+          ) : lowStock.length === 0 ? (
             <p className={styles.pageSub}>All listings have healthy stock levels.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -150,23 +154,27 @@ export function LibraryOverviewSection({ data, onNavigate }) {
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {activity.slice(0, 5).map((act) => (
-              <div
-                key={act.id}
-                style={{
-                  padding: '0.7rem',
-                  borderRadius: '14px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg)',
-                  fontSize: '0.82rem',
-                }}
-              >
-                <p style={{ fontWeight: 600 }}>{act.message}</p>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  {act.time}
-                </p>
-              </div>
-            ))}
+            {activity.length === 0 ? (
+              <p className={styles.pageSub}>No branch activity recorded yet.</p>
+            ) : (
+              activity.slice(0, 5).map((act) => (
+                <div
+                  key={act.id}
+                  style={{
+                    padding: '0.7rem',
+                    borderRadius: '14px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg)',
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  <p style={{ fontWeight: 600 }}>{act.message}</p>
+                  <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    {act.time}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </section>
       </div>

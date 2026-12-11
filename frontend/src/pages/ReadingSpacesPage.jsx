@@ -1,11 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clock, LampDesk, MapPin, Users } from 'lucide-react';
 import BookingModal from '../components/BookingModal';
-import { READING_SPACES } from '../data/catalog';
+import { getReadingSpaces } from '../data/catalog';
 import styles from './ReadingSpacesPage.module.css';
 
 export default function ReadingSpacesPage() {
   const [bookingTarget, setBookingTarget] = useState(null);
+  const [spaces, setSpaces] = useState(() => getReadingSpaces());
+
+  useEffect(() => {
+    const sync = () => setSpaces(getReadingSpaces());
+    window.addEventListener('area:venues-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('area:venues-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   return (
     <div className={styles.page}>
@@ -18,7 +29,7 @@ export default function ReadingSpacesPage() {
       </div>
 
       <div className={styles.grid}>
-        {READING_SPACES.map((space) => (
+        {spaces.map((space) => (
           <article key={space.id} className={styles.card}>
             <div>
               {/* Architectural Header Visual */}
