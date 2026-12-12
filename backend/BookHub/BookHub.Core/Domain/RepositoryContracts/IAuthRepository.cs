@@ -1,0 +1,14 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace BookHub.Core.Domain.RepositoryContracts
+{
+    public interface IAuthRepository
+    {
+        Task AddUserRoleProfileAsync(Guid userId, String normalizedRole);
+        Task<String> GetUserRoleAsync(Guid userId);
+    }
+}

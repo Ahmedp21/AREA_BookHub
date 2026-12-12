@@ -5,7 +5,7 @@ namespace BookHub.Core.Domain.Entities;
 
 public partial class LibraryAdministrator
 {
-    public Guid UserId { get; set; }
+    public Guid LibraryAdminId { get; set; }
 
     public virtual ICollection<Library> Libraries { get; set; } = new List<Library>();
 

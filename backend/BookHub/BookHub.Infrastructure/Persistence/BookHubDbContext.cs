@@ -331,33 +331,34 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
 
         modelBuilder.Entity<HubAdministrator>(entity =>
         {
-            entity.HasKey(e => e.UserId).HasName("PK__Hub_Admi__206D9190136E3666");
+            entity.HasKey(e => e.HubAdminId).HasName("PK__Hub_Admi__206D9190136E3666");
 
             entity.ToTable("Hub_Administrator");
 
-            entity.Property(e => e.UserId)
+            entity.Property(e => e.HubAdminId)
                 .ValueGeneratedNever()
-                .HasColumnName("User_ID");
+                .HasColumnName("Hub_Admin_ID");
 
             entity.HasOne(d => d.User).WithOne(p => p.HubAdministrator)
-                .HasForeignKey<HubAdministrator>(d => d.UserId)
+                .HasForeignKey<HubAdministrator>(d => d.HubAdminId)
                 .HasConstraintName("FK__Hub_Admin__User___367C1819");
         });
 
         modelBuilder.Entity<HubLocation>(entity =>
         {
-            entity.HasKey(e => new { e.LibraryId, e.LibraryLocation }).HasName("PK__Hub_Loca__0AEABEC2D7FCF5BB");
+            entity.HasKey(e => new { e.HubId, e.Location });
 
             entity.ToTable("Hub_Location");
 
-            entity.Property(e => e.LibraryId).HasColumnName("Library_ID");
-            entity.Property(e => e.LibraryLocation)
-                .HasMaxLength(200)
-                .HasColumnName("Library_Location");
+            entity.Property(e => e.HubId).HasColumnName("Hub_ID");
+            entity.Property(e => e.Location)
+                .HasMaxLength(255)
+                .HasColumnName("Hub_Location");
 
-            entity.HasOne(d => d.Library).WithMany(p => p.HubLocations)
-                .HasForeignKey(d => d.LibraryId)
-                .HasConstraintName("FK__Hub_Locat__Libra__73852659");
+            entity.HasOne(d => d.Hub)
+                .WithMany(p => p.HubLocations)
+                .HasForeignKey(d => d.HubId)
+                .HasConstraintName("FK_Hub_Location_Hub");
         });
 
         modelBuilder.Entity<Library>(entity =>
@@ -374,6 +375,9 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
             entity.Property(e => e.Phone)
                 .HasMaxLength(20)
                 .IsUnicode(false);
+            entity.Property(e => e.OpeningHours)
+                .HasMaxLength(100)
+                .HasColumnName("Opening_Hours");
 
             entity.HasOne(d => d.LibraryAdmin).WithMany(p => p.Libraries)
                 .HasForeignKey(d => d.LibraryAdminId)
@@ -387,16 +391,16 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
 
         modelBuilder.Entity<LibraryAdministrator>(entity =>
         {
-            entity.HasKey(e => e.UserId).HasName("PK__Library___206D919049F9D1F8");
+            entity.HasKey(e => e.LibraryAdminId).HasName("PK__Library___206D919049F9D1F8");
 
             entity.ToTable("Library_Administrator");
 
-            entity.Property(e => e.UserId)
+            entity.Property(e => e.LibraryAdminId)
                 .ValueGeneratedNever()
-                .HasColumnName("User_ID");
+                .HasColumnName("Library_Admin_ID");
 
             entity.HasOne(d => d.User).WithOne(p => p.LibraryAdministrator)
-                .HasForeignKey<LibraryAdministrator>(d => d.UserId)
+                .HasForeignKey<LibraryAdministrator>(d => d.LibraryAdminId)
                 .HasConstraintName("FK__Library_A__User___339FAB6E");
         });
 

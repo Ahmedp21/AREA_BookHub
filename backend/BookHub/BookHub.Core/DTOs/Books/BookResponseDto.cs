@@ -14,8 +14,8 @@ namespace BookHub.Core.DTOs.Books
         public string? Url { get; set; }
         public string? Description { get; set; }
         public string DigitalOrPhysical { get; set; } = null!;
-        public decimal? CheapPrice { get; set; }  // the provider's cheapest price for the one book
-        public decimal? CheapRentPricePerWeek { get; set; }
+        public decimal? CheapestPrice { get; set; }  // the provider's cheapest price for the one book
+        public decimal? CheapestRentPricePerWeek { get; set; }
         public bool IsRentable { get; set; }
         public List<string> Categories { get; set; } = new();
         public List<ListedBookDto> Listings { get; set; } = new();

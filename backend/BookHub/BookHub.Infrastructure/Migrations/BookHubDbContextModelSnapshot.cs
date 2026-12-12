@@ -373,11 +373,11 @@ namespace BookHub.Infrastructure.Migrations
 
             modelBuilder.Entity("BookHub.Core.Domain.Entities.HubAdministrator", b =>
                 {
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid>("HubAdminId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("User_ID");
+                        .HasColumnName("Hub_Admin_ID");
 
-                    b.HasKey("UserId")
+                    b.HasKey("HubAdminId")
                         .HasName("PK__Hub_Admi__206D9190136E3666");
 
                     b.ToTable("Hub_Administrator", (string)null);
@@ -385,17 +385,16 @@ namespace BookHub.Infrastructure.Migrations
 
             modelBuilder.Entity("BookHub.Core.Domain.Entities.HubLocation", b =>
                 {
-                    b.Property<int>("LibraryId")
+                    b.Property<int>("HubId")
                         .HasColumnType("int")
-                        .HasColumnName("Library_ID");
+                        .HasColumnName("Hub_ID");
 
-                    b.Property<string>("LibraryLocation")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .HasColumnName("Library_Location");
+                    b.Property<string>("Location")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)")
+                        .HasColumnName("Hub_Location");
 
-                    b.HasKey("LibraryId", "LibraryLocation")
-                        .HasName("PK__Hub_Loca__0AEABEC2D7FCF5BB");
+                    b.HasKey("HubId", "Location");
 
                     b.ToTable("Hub_Location", (string)null);
                 });
@@ -415,6 +414,11 @@ namespace BookHub.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("OpeningHours")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Opening_Hours");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(20)
                         .IsUnicode(false)
@@ -430,11 +434,11 @@ namespace BookHub.Infrastructure.Migrations
 
             modelBuilder.Entity("BookHub.Core.Domain.Entities.LibraryAdministrator", b =>
                 {
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid>("LibraryAdminId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("User_ID");
+                        .HasColumnName("Library_Admin_ID");
 
-                    b.HasKey("UserId")
+                    b.HasKey("LibraryAdminId")
                         .HasName("PK__Library___206D919049F9D1F8");
 
                     b.ToTable("Library_Administrator", (string)null);
@@ -1077,7 +1081,7 @@ namespace BookHub.Infrastructure.Migrations
                 {
                     b.HasOne("BookHub.Core.Domain.Entities.User", "User")
                         .WithOne("HubAdministrator")
-                        .HasForeignKey("BookHub.Core.Domain.Entities.HubAdministrator", "UserId")
+                        .HasForeignKey("BookHub.Core.Domain.Entities.HubAdministrator", "HubAdminId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK__Hub_Admin__User___367C1819");
@@ -1087,14 +1091,14 @@ namespace BookHub.Infrastructure.Migrations
 
             modelBuilder.Entity("BookHub.Core.Domain.Entities.HubLocation", b =>
                 {
-                    b.HasOne("BookHub.Core.Domain.Entities.Library", "Library")
+                    b.HasOne("BookHub.Core.Domain.Entities.Hub", "Hub")
                         .WithMany("HubLocations")
-                        .HasForeignKey("LibraryId")
+                        .HasForeignKey("HubId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("FK__Hub_Locat__Libra__73852659");
+                        .HasConstraintName("FK_Hub_Location_Hub");
 
-                    b.Navigation("Library");
+                    b.Navigation("Hub");
                 });
 
             modelBuilder.Entity("BookHub.Core.Domain.Entities.Library", b =>
@@ -1121,7 +1125,7 @@ namespace BookHub.Infrastructure.Migrations
                 {
                     b.HasOne("BookHub.Core.Domain.Entities.User", "User")
                         .WithOne("LibraryAdministrator")
-                        .HasForeignKey("BookHub.Core.Domain.Entities.LibraryAdministrator", "UserId")
+                        .HasForeignKey("BookHub.Core.Domain.Entities.LibraryAdministrator", "LibraryAdminId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK__Library_A__User___339FAB6E");
@@ -1371,6 +1375,8 @@ namespace BookHub.Infrastructure.Migrations
 
                     b.Navigation("HobbyHub");
 
+                    b.Navigation("HubLocations");
+
                     b.Navigation("ReadingSpaceHub");
                 });
 
@@ -1381,8 +1387,6 @@ namespace BookHub.Infrastructure.Migrations
 
             modelBuilder.Entity("BookHub.Core.Domain.Entities.Library", b =>
                 {
-                    b.Navigation("HubLocations");
-
                     b.Navigation("LibraryLocations");
                 });
 

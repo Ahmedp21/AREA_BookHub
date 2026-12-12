@@ -5,9 +5,9 @@ namespace BookHub.Core.Domain.Entities;
 
 public partial class HubLocation
 {
-    public int LibraryId { get; set; }
+    public int HubId { get; set; }
 
-    public string LibraryLocation { get; set; } = null!;
+    public string Location { get; set; } = null!;
 
-    public virtual Library Library { get; set; } = null!;
+    public virtual Hub Hub { get; set; } = null!;
 }
