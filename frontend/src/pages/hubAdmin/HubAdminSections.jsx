@@ -116,21 +116,20 @@ export function HubOverviewSection({ data, onNavigate }) {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '0.75rem',
-                    padding: '0.7rem',
-                    borderRadius: '14px',
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg)',
+                    padding: '0.85rem 1rem',
+                    borderRadius: '18px',
+                    border: '1px solid var(--area-border)',
+                    background: 'var(--area-bg-soft)',
                   }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <strong style={{ fontSize: '0.86rem' }}>
+                    <strong style={{ fontSize: '1rem' }}>
                       {b.Room_Name} · {b.Client_Name}
                     </strong>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--area-text-medium)', marginTop: '0.25rem' }}>
                       {b.Date} · {b.Start_Time} – {b.End_Time}
                     </p>
                   </div>
-                  <StatusBadge label={b.Status} />
                 </div>
               ))
             )}

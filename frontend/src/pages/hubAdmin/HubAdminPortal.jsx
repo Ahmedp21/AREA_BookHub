@@ -372,18 +372,20 @@ export default function HubAdminPortal() {
 
       {section === 'schedules' && (
         <HubSchedulesSection
-          rooms={data.rooms}
-          listedBookings={data.listedBookings}
-          onSaveSlot={async (payload, slotId) => {
+          hubs={data.assignedHubs}
+          initialHubId={data.hub.Hub_ID}
+          rooms={data.scheduleRooms}
+          listedBookings={data.scheduleSlots}
+          onSaveSlot={async (hubId, payload, slotId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveListedBooking(data.hub.Hub_ID, payload, slotId);
+            await hubAdminService.saveListedBooking(hubId, payload, slotId);
             notify(slotId ? 'Schedule slot updated' : 'Schedule slot created');
             await loadData();
           }}
-          onBulkCreate={async (payload) => {
+          onBulkCreate={async (hubId, payload) => {
             if (blockIfReadOnly()) return;
             const created = await hubAdminService.bulkCreateRecurringSlots(
-              data.hub.Hub_ID,
+              hubId,
               payload
             );
             notify(`Created ${created.length} recurring slot(s)`);
@@ -402,23 +404,11 @@ export default function HubAdminPortal() {
         <HubReservationsSection
           isReadingSpace={isReadingSpace}
           bookings={data.bookings}
-          onUpdateStatus={async (bookingId, status) => {
+          onCancelBooking={async (bookingId) => {
             if (blockIfReadOnly()) return false;
             try {
-              await hubAdminService.updateBookingStatus(bookingId, status);
-              notify(`Booking ${bookingId} marked ${status}`);
-              await loadData();
-              return true;
-            } catch (err) {
-              notify(err.message, 'error');
-              return false;
-            }
-          }}
-          onUndoStatus={async (bookingId) => {
-            if (blockIfReadOnly()) return false;
-            try {
-              const res = await hubAdminService.undoBookingStatus(bookingId);
-              notify(`Restored booking ${bookingId} to ${res.restoredStatus}`);
+              await hubAdminService.cancelBooking(bookingId);
+              notify(`Reservation ${bookingId} cancelled; client notice queued.`);
               await loadData();
               return true;
             } catch (err) {

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   CalendarDays,
-  Check,
   Download,
   Eye,
   LayoutGrid,
@@ -9,8 +8,6 @@ import {
   Pencil,
   Plus,
   Repeat,
-  RotateCcw,
-  X,
 } from 'lucide-react';
 import {
   CalendarView,
@@ -21,6 +18,7 @@ import {
   StatusBadge,
 } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import { canCancelBooking } from '../../utils/reservationCancellation.js';
 
 function downloadCsv(filename, headers, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -40,7 +38,55 @@ function downloadCsv(filename, headers, rows) {
 }
 
 /* 6. Booking Schedules (Listed_Booking) */
+const HUB_TYPE_OPTIONS = [
+  { value: 'Hobby_Hub', label: 'Hobby Hub' },
+  { value: 'Reading_Space_Hub', label: 'Reading Space' },
+];
+
+function defaultSlotType(hubType) {
+  return hubType === 'Reading_Space_Hub' ? 'Quiet Desk' : 'Craft Table';
+}
+
+function createSlotForm(hub, rooms, slot = null) {
+  const hubType = hub?.Hub_Type || 'Hobby_Hub';
+  return {
+    Hub_Type: hubType,
+    Hub_ID: hub?.Hub_ID || slot?.Hub_ID || '',
+    Room_ID:
+      slot?.Room_ID ||
+      rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID ||
+      '',
+    Type: slot?.Type || defaultSlotType(hubType),
+    Date: slot?.Date || new Date().toISOString().slice(0, 10),
+    Start_Time: slot?.Start_Time || '10:00',
+    End_Time: slot?.End_Time || '12:00',
+    Available_Places: slot?.Available_Places ?? 6,
+    Capacity: slot?.Capacity ?? 6,
+    Price: slot?.Price ?? 14,
+    Status: slot?.Status || 'Open',
+  };
+}
+
+function createBulkForm(hub, rooms) {
+  const hubType = hub?.Hub_Type || 'Hobby_Hub';
+  return {
+    Hub_Type: hubType,
+    Hub_ID: hub?.Hub_ID || '',
+    Room_ID: rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || '',
+    Type: defaultSlotType(hubType),
+    startDate: new Date().toISOString().slice(0, 10),
+    daysCount: 5,
+    Start_Time: '10:00',
+    End_Time: '12:00',
+    Available_Places: 6,
+    Capacity: 6,
+    Price: 15,
+  };
+}
+
 export function HubSchedulesSection({
+  hubs,
+  initialHubId,
   rooms,
   listedBookings,
   onSaveSlot,
@@ -50,31 +96,99 @@ export function HubSchedulesSection({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-
-  const [form, setForm] = useState({
-    Room_ID: rooms[0]?.Room_ID || '',
-    Type: 'Craft Table',
-    Date: new Date().toISOString().slice(0, 10),
-    Start_Time: '10:00',
-    End_Time: '12:00',
-    Available_Places: 6,
-    Capacity: 6,
-    Price: 14,
-    Status: 'Open',
-  });
-
-  const [bulkForm, setBulkForm] = useState({
-    Room_ID: rooms[0]?.Room_ID || '',
-    Type: 'Art Studio Nook',
-    startDate: new Date().toISOString().slice(0, 10),
-    daysCount: 5,
-    Start_Time: '10:00',
-    End_Time: '12:00',
-    Capacity: 6,
-    Price: 15,
-  });
+  const [scheduleSearch, setScheduleSearch] = useState('');
+  const [priceFilter, setPriceFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+  const [placesFilter, setPlacesFilter] = useState('');
+  const initialHub = hubs.find((hub) => hub.Hub_ID === initialHubId) || hubs[0];
+  const hubTypeOptions = HUB_TYPE_OPTIONS.filter((type) =>
+    hubs.some((hub) => hub.Hub_Type === type.value)
+  );
+  const [form, setForm] = useState(() => createSlotForm(initialHub, rooms));
+  const [bulkForm, setBulkForm] = useState(() => createBulkForm(initialHub, rooms));
+  const formIsReadingSpace = form.Hub_Type === 'Reading_Space_Hub';
+  const bulkIsReadingSpace = bulkForm.Hub_Type === 'Reading_Space_Hub';
+  const formHubs = hubs.filter((hub) => hub.Hub_Type === form.Hub_Type);
+  const bulkHubs = hubs.filter((hub) => hub.Hub_Type === bulkForm.Hub_Type);
+  const formRooms = rooms.filter((room) => room.Hub_ID === form.Hub_ID);
+  const bulkRooms = rooms.filter((room) => room.Hub_ID === bulkForm.Hub_ID);
 
   const getRoomName = (id) => rooms.find((r) => r.Room_ID === id)?.Name || 'Studio Desk';
+  const getHubName = (id) => hubs.find((hub) => hub.Hub_ID === id)?.Hub_Name || 'Hub';
+  const getHubTypeName = (hubType) =>
+    HUB_TYPE_OPTIONS.find((type) => type.value === hubType)?.label || 'Hub';
+  const priceOptions = useMemo(
+    () =>
+      [...new Set(listedBookings.map((slot) => String(slot.Price ?? '')))]
+        .filter(Boolean)
+        .sort((a, b) => Number(a) - Number(b)),
+    [listedBookings]
+  );
+  const dateOptions = useMemo(
+    () => [...new Set(listedBookings.map((slot) => slot.Date))].filter(Boolean).sort(),
+    [listedBookings]
+  );
+  const placesOptions = useMemo(
+    () =>
+      [...new Set(listedBookings.map((slot) => String(slot.Available_Places ?? '')))]
+        .filter(Boolean)
+        .sort((a, b) => Number(a) - Number(b)),
+    [listedBookings]
+  );
+  const filteredSlots = useMemo(() => {
+    const query = scheduleSearch.trim().toLowerCase();
+    const resolveHubName = (id) =>
+      hubs.find((hub) => hub.Hub_ID === id)?.Hub_Name || 'Hub';
+    const resolveRoomName = (id) =>
+      rooms.find((room) => room.Room_ID === id)?.Name || 'Studio Desk';
+    return listedBookings.filter((slot) => {
+      const availabilityLabel =
+        slot.Hub_Type === 'Reading_Space_Hub' ? 'Places Free' : 'Available Places';
+      const values = [
+        HUB_TYPE_OPTIONS.find((type) => type.value === slot.Hub_Type)?.label || 'Hub',
+        slot.Hub_Name || resolveHubName(slot.Hub_ID),
+        resolveRoomName(slot.Room_ID),
+        slot.Type,
+        slot.Listing_ID,
+        slot.Date,
+        `${slot.Start_Time}–${slot.End_Time}`,
+        availabilityLabel,
+        slot.Available_Places,
+        slot.Price,
+        `$${slot.Price}/hr`,
+      ];
+      const matchesSearch =
+        !query || values.some((value) => String(value ?? '').toLowerCase().includes(query));
+      return (
+        matchesSearch &&
+        (!priceFilter || String(slot.Price ?? '') === priceFilter) &&
+        (!dateFilter || slot.Date === dateFilter) &&
+        (!placesFilter || String(slot.Available_Places ?? '') === placesFilter)
+      );
+    });
+  }, [dateFilter, hubs, listedBookings, placesFilter, priceFilter, rooms, scheduleSearch]);
+
+  const changeFormHubType = (hubType) => {
+    const nextHub = hubs.find((hub) => hub.Hub_Type === hubType);
+    setForm((current) => ({
+      ...current,
+      Hub_Type: hubType,
+      Hub_ID: nextHub?.Hub_ID || '',
+      Room_ID: rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
+      Type: defaultSlotType(hubType),
+    }));
+  };
+
+  const changeBulkHubType = (hubType) => {
+    const nextHub = hubs.find((hub) => hub.Hub_Type === hubType);
+    setBulkForm((current) => ({
+      ...current,
+      Hub_Type: hubType,
+      Hub_ID: nextHub?.Hub_ID || '',
+      Room_ID: rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
+      Type: defaultSlotType(hubType),
+    }));
+  };
 
   return (
     <div className={styles.pageStack}>
@@ -82,14 +196,18 @@ export function HubSchedulesSection({
         <div>
           <h1 className={styles.pageTitle}>Booking Schedules</h1>
           <p className={styles.pageSub}>
-            Create offered booking slots, open/close availability, or bulk-generate recurring daily slots.
+            Manage slots across your assigned reading spaces and hobby hubs.
           </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           <button
             type="button"
-            onClick={() => setBulkOpen(true)}
+            onClick={() => {
+              const hub = hubs.find((item) => item.Hub_ID === initialHubId) || hubs[0];
+              setBulkForm(createBulkForm(hub, rooms));
+              setBulkOpen(true);
+            }}
             className={styles.btnSecondary}
           >
             <Repeat size={15} aria-hidden="true" />
@@ -99,17 +217,8 @@ export function HubSchedulesSection({
             type="button"
             onClick={() => {
               setEditing(null);
-              setForm({
-                Room_ID: rooms[0]?.Room_ID || '',
-                Type: 'Craft Table',
-                Date: new Date().toISOString().slice(0, 10),
-                Start_Time: '10:00',
-                End_Time: '12:00',
-                Available_Places: 6,
-                Capacity: 6,
-                Price: 14,
-                Status: 'Open',
-              });
+              const hub = hubs.find((item) => item.Hub_ID === initialHubId) || hubs[0];
+              setForm(createSlotForm(hub, rooms));
               setDrawerOpen(true);
             }}
             className={styles.btnPrimary}
@@ -120,31 +229,94 @@ export function HubSchedulesSection({
         </div>
       </div>
 
+      <FilterBar
+        searchValue={scheduleSearch}
+        onSearchChange={setScheduleSearch}
+        searchPlaceholder="Search type, hub, room, date, time, places, or price..."
+        filters={[
+          {
+            key: 'price',
+            label: 'Price',
+            value: priceFilter,
+            onChange: setPriceFilter,
+            options: [
+              { value: '', label: 'All prices' },
+              ...priceOptions.map((price) => ({
+                value: price,
+                label: `$${price}/hr`,
+              })),
+            ],
+          },
+          {
+            key: 'date',
+            label: 'Date',
+            value: dateFilter,
+            onChange: setDateFilter,
+            options: [
+              { value: '', label: 'All dates' },
+              ...dateOptions.map((date) => ({ value: date, label: date })),
+            ],
+          },
+          {
+            key: 'places',
+            label: 'Available Places',
+            value: placesFilter,
+            onChange: setPlacesFilter,
+            options: [
+              { value: '', label: 'Places' },
+              ...placesOptions.map((places) => ({
+                value: places,
+                label: places,
+              })),
+            ],
+          },
+        ]}
+      />
+
       <DataTable
         rowKey={(s) => s.Listing_ID}
-        rows={listedBookings}
+        rows={filteredSlots}
         emptyIcon={LayoutGrid}
         columns={[
           {
-            key: 'Listing_ID',
-            header: 'Listing & Type',
+            key: 'Hub_Type',
+            header: 'Type',
+            render: (s) => getHubTypeName(s.Hub_Type),
+          },
+          {
+            key: 'Hub_Name',
+            header: 'Hub',
+            render: (s) => s.Hub_Name || getHubName(s.Hub_ID),
+          },
+          {
+            key: 'Room_ID',
+            header: 'Room / Space',
             render: (s) => (
               <div>
-                <strong>{s.Type}</strong>
+                <strong>{getRoomName(s.Room_ID)}</strong>
                 <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  <code>{s.Listing_ID}</code> · {getRoomName(s.Room_ID)}
+                  {s.Type} · <code>{s.Listing_ID}</code>
                 </p>
               </div>
             ),
           },
-          { key: 'Date', header: 'Schedule', render: (s) => `${s.Date} · ${s.Start_Time}–${s.End_Time}` },
+          { key: 'Date', header: 'Date', render: (s) => s.Date },
+          { key: 'Time', header: 'Time', render: (s) => `${s.Start_Time}–${s.End_Time}` },
           {
             key: 'Available_Places',
-            header: 'Places / Cap',
-            render: (s) => `${s.Available_Places} / ${s.Capacity}`,
+            header: 'Availability',
+            render: (s) => (
+              <div>
+                <strong>
+                  {s.Hub_Type === 'Reading_Space_Hub' ? 'Places Free' : 'Available Places'}
+                </strong>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  {s.Available_Places}
+                </p>
+              </div>
+            ),
           },
           { key: 'Price', header: 'Price', render: (s) => `$${s.Price}/hr` },
-          { key: 'Status', header: 'Status', render: (s) => <StatusBadge label={s.Status} /> },
         ]}
         renderActions={(s) => (
           <>
@@ -152,17 +324,7 @@ export function HubSchedulesSection({
               type="button"
               onClick={() => {
                 setEditing(s);
-                setForm({
-                  Room_ID: s.Room_ID,
-                  Type: s.Type,
-                  Date: s.Date,
-                  Start_Time: s.Start_Time,
-                  End_Time: s.End_Time,
-                  Available_Places: s.Available_Places,
-                  Capacity: s.Capacity,
-                  Price: s.Price,
-                  Status: s.Status,
-                });
+                setForm(createSlotForm(hubs.find((hub) => hub.Hub_ID === s.Hub_ID), rooms, s));
                 setDrawerOpen(true);
               }}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
@@ -194,12 +356,18 @@ export function HubSchedulesSection({
             <button
               type="button"
               onClick={async () => {
+                const {
+                  Hub_ID: hubId,
+                  Hub_Type: _hubType,
+                  ...slotData
+                } = form;
                 await onSaveSlot(
+                  hubId,
                   {
-                    ...form,
-                    Available_Places: Number(form.Available_Places),
-                    Capacity: Number(form.Capacity),
-                    Price: Number(form.Price),
+                    ...slotData,
+                    Available_Places: Number(slotData.Available_Places),
+                    Capacity: Number(slotData.Capacity),
+                    Price: Number(slotData.Price),
                   },
                   editing?.Listing_ID || null
                 );
@@ -213,31 +381,53 @@ export function HubSchedulesSection({
         }
       >
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Room</span>
+          <span className={styles.fieldLabel}>Type</span>
+          <select
+            value={form.Hub_Type}
+            onChange={(e) => changeFormHubType(e.target.value)}
+            className={styles.fieldControl}
+          >
+            {hubTypeOptions.map((type) => (
+              <option key={type.value} value={type.value}>{type.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Hub</span>
+          <select
+            value={form.Hub_ID}
+            onChange={(e) => {
+              const nextHub = formHubs.find((hub) => hub.Hub_ID === e.target.value);
+              setForm((current) => ({
+                ...current,
+                Hub_ID: nextHub?.Hub_ID || '',
+                Room_ID:
+                  rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
+                Type:
+                  current.Hub_Type === nextHub?.Hub_Type
+                    ? current.Type
+                    : defaultSlotType(nextHub?.Hub_Type),
+              }));
+            }}
+            className={styles.fieldControl}
+          >
+            {formHubs.map((hub) => (
+              <option key={hub.Hub_ID} value={hub.Hub_ID}>{hub.Hub_Name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Space' : 'Room'}</span>
           <select
             value={form.Room_ID}
             onChange={(e) => setForm({ ...form, Room_ID: e.target.value })}
             className={styles.fieldControl}
           >
-            {rooms.map((r) => (
+            {formRooms.map((r) => (
               <option key={r.Room_ID} value={r.Room_ID}>
                 {r.Name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Type</span>
-          <select
-            value={form.Type}
-            onChange={(e) => setForm({ ...form, Type: e.target.value })}
-            className={styles.fieldControl}
-          >
-            <option value="Craft Table">Craft Table</option>
-            <option value="Art Studio Nook">Art Studio Nook</option>
-            <option value="Game Table">Game Table</option>
-            <option value="Group Table">Group Table</option>
-            <option value="Quiet Desk">Quiet Desk</option>
           </select>
         </label>
         <label className={styles.field}>
@@ -271,7 +461,7 @@ export function HubSchedulesSection({
         </div>
         <div className={styles.twoCol}>
           <label className={styles.field}>
-            <span className={styles.fieldLabel}>Available_Places</span>
+            <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Places Free' : 'Available Places'}</span>
             <input
               type="number"
               min="0"
@@ -281,7 +471,7 @@ export function HubSchedulesSection({
             />
           </label>
           <label className={styles.field}>
-            <span className={styles.fieldLabel}>Capacity</span>
+            <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Space Capacity' : 'Room Capacity'}</span>
             <input
               type="number"
               min="1"
@@ -316,9 +506,17 @@ export function HubSchedulesSection({
             <button
               type="button"
               onClick={async () => {
-                await onBulkCreate({
-                  ...bulkForm,
+                const {
+                  Hub_ID: hubId,
+                  Hub_Type: _hubType,
+                  ...slotData
+                } = bulkForm;
+                await onBulkCreate(hubId, {
+                  ...slotData,
                   daysCount: Math.max(1, Math.min(14, Number(bulkForm.daysCount))),
+                  Available_Places: Number(bulkForm.Available_Places),
+                  Capacity: Number(bulkForm.Capacity),
+                  Price: Number(bulkForm.Price),
                 });
                 setBulkOpen(false);
               }}
@@ -330,30 +528,53 @@ export function HubSchedulesSection({
         }
       >
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Room</span>
+          <span className={styles.fieldLabel}>Type</span>
+          <select
+            value={bulkForm.Hub_Type}
+            onChange={(e) => changeBulkHubType(e.target.value)}
+            className={styles.fieldControl}
+          >
+            {hubTypeOptions.map((type) => (
+              <option key={type.value} value={type.value}>{type.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Hub</span>
+          <select
+            value={bulkForm.Hub_ID}
+            onChange={(e) => {
+              const nextHub = bulkHubs.find((hub) => hub.Hub_ID === e.target.value);
+              setBulkForm((current) => ({
+                ...current,
+                Hub_ID: nextHub?.Hub_ID || '',
+                Room_ID:
+                  rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
+                Type:
+                  current.Hub_Type === nextHub?.Hub_Type
+                    ? current.Type
+                    : defaultSlotType(nextHub?.Hub_Type),
+              }));
+            }}
+            className={styles.fieldControl}
+          >
+            {bulkHubs.map((hub) => (
+              <option key={hub.Hub_ID} value={hub.Hub_ID}>{hub.Hub_Name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{bulkIsReadingSpace ? 'Space' : 'Room'}</span>
           <select
             value={bulkForm.Room_ID}
             onChange={(e) => setBulkForm({ ...bulkForm, Room_ID: e.target.value })}
             className={styles.fieldControl}
           >
-            {rooms.map((r) => (
+            {bulkRooms.map((r) => (
               <option key={r.Room_ID} value={r.Room_ID}>
                 {r.Name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Slot Type</span>
-          <select
-            value={bulkForm.Type}
-            onChange={(e) => setBulkForm({ ...bulkForm, Type: e.target.value })}
-            className={styles.fieldControl}
-          >
-            <option value="Art Studio Nook">Art Studio Nook</option>
-            <option value="Craft Table">Craft Table</option>
-            <option value="Game Table">Game Table</option>
-            <option value="Group Table">Group Table</option>
           </select>
         </label>
         <div className={styles.twoCol}>
@@ -398,6 +619,42 @@ export function HubSchedulesSection({
             />
           </label>
         </div>
+        <div className={styles.twoCol}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>
+              {bulkIsReadingSpace ? 'Places Free' : 'Available Places'}
+            </span>
+            <input
+              type="number"
+              min="0"
+              value={bulkForm.Available_Places}
+              onChange={(e) => setBulkForm({ ...bulkForm, Available_Places: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>
+              {bulkIsReadingSpace ? 'Space Capacity' : 'Room Capacity'}
+            </span>
+            <input
+              type="number"
+              min="1"
+              value={bulkForm.Capacity}
+              onChange={(e) => setBulkForm({ ...bulkForm, Capacity: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+        </div>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Price ($/hr)</span>
+          <input
+            type="number"
+            min="1"
+            value={bulkForm.Price}
+            onChange={(e) => setBulkForm({ ...bulkForm, Price: e.target.value })}
+            className={styles.fieldControl}
+          />
+        </label>
       </FormDrawer>
     </div>
   );
@@ -406,53 +663,20 @@ export function HubSchedulesSection({
 /* 7. Reservations */
 export function HubReservationsSection({
   bookings,
-  onUpdateStatus,
-  onUndoStatus,
+  onCancelBooking,
   isReadingSpace = false,
 }) {
   const [viewMode, setViewMode] = useState('table');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
   const [selected, setSelected] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(null);
-  const [recentAction, setRecentAction] = useState(null);
-
-  const handleReject = async (booking) => {
-    const ok = await onUpdateStatus(booking.Booking_ID, 'Rejected');
-    if (ok) {
-      setRecentAction({
-        bookingId: booking.Booking_ID,
-        clientName: booking.Client_Name,
-        nextStatus: 'Rejected',
-      });
-    }
-    return ok;
-  };
 
   const handleCancel = async (booking) => {
-    const ok = await onUpdateStatus(booking.Booking_ID, 'Cancelled');
-    if (ok) {
-      setRecentAction({
-        bookingId: booking.Booking_ID,
-        clientName: booking.Client_Name,
-        nextStatus: 'Cancelled',
-      });
-    }
-    return ok;
-  };
-
-  const handleUndo = async (bookingId) => {
-    if (!onUndoStatus) return false;
-    const ok = await onUndoStatus(bookingId);
-    if (ok && recentAction?.bookingId === bookingId) {
-      setRecentAction(null);
-    }
-    return ok;
+    return onCancelBooking(booking.Booking_ID);
   };
 
   const filtered = useMemo(() => {
     return bookings.filter((b) => {
-      if (statusFilter !== 'All' && b.Status !== statusFilter) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         return (
@@ -463,7 +687,7 @@ export function HubReservationsSection({
       }
       return true;
     });
-  }, [bookings, statusFilter, search]);
+  }, [bookings, search]);
 
   return (
     <div className={styles.pageStack}>
@@ -471,7 +695,7 @@ export function HubReservationsSection({
         <div>
           <h1 className={styles.pageTitle}>Reservations</h1>
           <p className={styles.pageSub}>
-            Approve, reject, cancel, or undo cancelled/rejected bookings. Double-bookings on the same room &amp; time are blocked automatically.
+            Cancel reservations at least 72 hours before their start time. A cancellation notice will be queued for the client.
           </p>
         </div>
 
@@ -499,68 +723,7 @@ export function HubReservationsSection({
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search booking ID, client, or room..."
-        onReset={() => {
-          setSearch('');
-          setStatusFilter('All');
-        }}
-        filters={[
-          {
-            key: 'status',
-            label: 'Status',
-            value: statusFilter,
-            onChange: setStatusFilter,
-            options: [
-              { value: 'All', label: 'All Statuses' },
-              { value: 'Pending', label: 'Pending' },
-              { value: 'Confirmed', label: 'Confirmed' },
-              { value: 'Rejected', label: 'Rejected' },
-              { value: 'Cancelled', label: 'Cancelled' },
-            ],
-          },
-        ]}
       />
-
-      {recentAction && (
-        <div
-          role="status"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            padding: '0.75rem 1rem',
-            borderRadius: '14px',
-            border: '1px solid var(--area-status-pending-border)',
-            background: 'var(--area-status-pending-bg)',
-            color: 'var(--area-status-pending-text)',
-            fontSize: '0.85rem',
-          }}
-        >
-          <span>
-            Booking <strong>{recentAction.bookingId}</strong> ({recentAction.clientName}) marked{' '}
-            <strong>{recentAction.nextStatus}</strong>.
-          </span>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-            <button
-              type="button"
-              onClick={() => handleUndo(recentAction.bookingId)}
-              className={`${styles.btnPrimary} ${styles.btnSm}`}
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>Undo</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setRecentAction(null)}
-              className={`${styles.btnSecondary} ${styles.btnSm}`}
-              aria-label="Dismiss undo notice"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
 
       {viewMode === 'calendar' ? (
         <CalendarView
@@ -620,7 +783,6 @@ export function HubReservationsSection({
                 ]
               : []),
             { key: 'Total_Price', header: 'Total_Price', render: (b) => `$${b.Total_Price}` },
-            { key: 'Status', header: 'Status', render: (b) => <StatusBadge label={b.Status} /> },
           ]}
           renderActions={(b) => (
             <>
@@ -632,43 +794,19 @@ export function HubReservationsSection({
                 <Eye size={13} aria-hidden="true" />
                 <span>Details</span>
               </button>
-              {b.Status === 'Pending' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateStatus(b.Booking_ID, 'Confirmed')}
-                    className={`${styles.btnPrimary} ${styles.btnSm}`}
-                  >
-                    <Check size={13} aria-hidden="true" />
-                    <span>Approve</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleReject(b)}
-                    className={`${styles.btnDanger} ${styles.btnSm}`}
-                  >
-                    <X size={13} aria-hidden="true" />
-                    <span>Reject</span>
-                  </button>
-                </>
-              )}
-              {b.Status === 'Confirmed' && (
+              {['Pending', 'Confirmed'].includes(b.Status) && (
                 <button
                   type="button"
                   onClick={() => setConfirmCancel(b)}
+                  disabled={!canCancelBooking(b)}
+                  title={
+                    canCancelBooking(b)
+                      ? 'Cancel this reservation and queue a client notice.'
+                      : 'Reservations can only be cancelled at least 72 hours before they start.'
+                  }
                   className={`${styles.btnDanger} ${styles.btnSm}`}
                 >
                   Cancel
-                </button>
-              )}
-              {(b.Status === 'Cancelled' || b.Status === 'Rejected') && (
-                <button
-                  type="button"
-                  onClick={() => handleUndo(b.Booking_ID)}
-                  className={`${styles.btnSecondary} ${styles.btnSm}`}
-                >
-                  <RotateCcw size={13} aria-hidden="true" />
-                  <span>Undo</span>
                 </button>
               )}
             </>
@@ -682,55 +820,31 @@ export function HubReservationsSection({
         title={`Booking ${selected?.Booking_ID}`}
         onClose={() => setSelected(null)}
         footer={
-          selected?.Status === 'Pending' ? (
-            <>
+          ['Pending', 'Confirmed'].includes(selected?.Status) ? (
+            <div>
               <button
                 type="button"
-                onClick={async () => {
-                  const ok = await handleReject(selected);
-                  if (ok) setSelected(null);
+                disabled={!canCancelBooking(selected)}
+                onClick={() => {
+                  const target = selected;
+                  setSelected(null);
+                  setConfirmCancel(target);
                 }}
+                title={
+                  canCancelBooking(selected)
+                    ? 'Cancel this reservation and queue a client notice.'
+                    : 'Reservations can only be cancelled at least 72 hours before they start.'
+                }
                 className={styles.btnDanger}
               >
-                Reject
+                Cancel Reservation
               </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const ok = await onUpdateStatus(selected.Booking_ID, 'Confirmed');
-                  if (ok) setSelected(null);
-                }}
-                className={styles.btnPrimary}
-              >
-                Approve Booking
-              </button>
-            </>
-          ) : selected?.Status === 'Confirmed' ? (
-            <button
-              type="button"
-              onClick={() => {
-                const target = selected;
-                setSelected(null);
-                setConfirmCancel(target);
-              }}
-              className={styles.btnDanger}
-            >
-              Cancel Booking
-            </button>
-          ) : selected?.Status === 'Cancelled' || selected?.Status === 'Rejected' ? (
-            <button
-              type="button"
-              onClick={async () => {
-                const ok = await handleUndo(selected.Booking_ID);
-                if (ok) setSelected(null);
-              }}
-              className={styles.btnPrimary}
-            >
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>
-                {selected.Status === 'Cancelled' ? 'Undo Cancellation' : 'Undo Rejection'}
-              </span>
-            </button>
+              {!canCancelBooking(selected) && (
+                <p className={styles.pageSub} role="status" style={{ marginTop: '0.5rem' }}>
+                  This reservation cannot be cancelled within 72 hours of its start time.
+                </p>
+              )}
+            </div>
           ) : null
         }
       >
@@ -783,9 +897,10 @@ export function HubReservationsSection({
 
       <ConfirmDialog
         open={Boolean(confirmCancel)}
-        title="Cancel Confirmed Booking?"
-        message={`Cancel ${confirmCancel?.Booking_ID} for ${confirmCancel?.Client_Name} on ${confirmCancel?.Date}?`}
-        confirmLabel="Cancel Booking"
+        title="Cancel Reservation?"
+        message={`Cancel ${confirmCancel?.Booking_ID} for ${confirmCancel?.Client_Name} on ${confirmCancel?.Date} at ${confirmCancel?.Start_Time}? A cancellation notice will be queued for the client.`}
+        confirmLabel="Cancel Reservation"
+        cancelLabel="Keep Reservation"
         onCancel={() => setConfirmCancel(null)}
         onConfirm={async () => {
           await handleCancel(confirmCancel);
