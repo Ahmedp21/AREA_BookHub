@@ -11,9 +11,8 @@ public partial class Library
 
     public string? Phone { get; set; }
 
+    public string? OpeningHours { get; set; }
     public Guid LibraryAdminId { get; set; }
-
-    public virtual ICollection<HubLocation> HubLocations { get; set; } = new List<HubLocation>();
 
     public virtual LibraryAdministrator LibraryAdmin { get; set; } = null!;
 

@@ -1,0 +1,140 @@
+﻿using BookHub.Core.Domain.Entities;
+using BookHub.Core.Domain.RepositoryContracts;
+using BookHub.Core.DTOs.Auth;
+using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
+using System;
+using System.CodeDom.Compiler;
+using System.Collections.Generic;
+using System.Data;
+using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
+using System.Security.Claims;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace BookHub.Core.Services
+{
+    public class AuthService : IAuthServic
+    {
+        private readonly UserManager<User> _userManager;
+        private readonly IAuthRepository _authRepository;
+        private readonly IConfiguration _configuration;
+
+        public AuthService(
+            UserManager<User> userManager,
+            IAuthRepository authRepository,
+            IConfiguration configuration)
+        {
+            _userManager = userManager;
+            _authRepository = authRepository;
+            _configuration = configuration;
+        }
+        public async Task<AuthResponseDto> LoginAsync(LoginRequestDto dto)
+        {
+            var user = await _userManager.FindByEmailAsync(dto.Email);
+            if (user == null || !await _userManager.CheckPasswordAsync(user, dto.Password))
+                throw new UnauthorizedAccessException("Invalid email or password.");
+
+            if (!string.Equals(user.AccountStatus, "Active", StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException("This account is currently inactive.");
+
+            var role = await _authRepository.GetUserRoleAsync(user.Id);
+            return MapToDto(user, role);
+        }
+
+        public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto)
+        {
+            var normalizedRole = NormalizeUserType(dto.UserType);
+
+            var existingUser = await _userManager.FindByEmailAsync(dto.Email);
+            if (existingUser != null)
+                throw new InvalidOperationException("An account with this email already exists.");
+
+
+            var nameParts = dto.FullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            var fname = nameParts[0];
+            var lname = nameParts.Length > 1 ? nameParts[1] : string.Empty;
+
+            var user = new User
+            {
+                Id = Guid.NewGuid(),
+                UserName = dto.Email,
+                Email = dto.Email,
+                Fname = fname,
+                Lname = lname,
+                AccountStatus = "Active",
+                RegistrationDate = DateTime.UtcNow
+            };
+
+            var result = await _userManager.CreateAsync(user, dto.Password);
+            if (!result.Succeeded)
+            {
+                var errors = string.Join(" | ", result.Errors.Select(e => e.Description));
+                throw new ArgumentException(errors);
+            }
+
+            try
+            {
+                await _authRepository.AddUserRoleProfileAsync(user.Id, normalizedRole);
+            }
+            catch
+            {
+                await _userManager.DeleteAsync(user);
+                throw;
+            }
+
+            return MapToDto(user, normalizedRole);
+        }
+
+        private AuthResponseDto MapToDto(User user, string normalizedRole)
+        {
+            var fullName = $"{user.Fname} {user.Lname}".Trim();
+            var expiresAt = DateTime.UtcNow.AddDays(
+                double.Parse(_configuration["Jwt:DurationInDays"] ?? "7"));
+
+            var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email ?? string.Empty),
+            new(ClaimTypes.Name, fullName),
+            new(ClaimTypes.Role, normalizedRole)
+        };
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: _configuration["Jwt:Issuer"],
+                audience: _configuration["Jwt:Audience"],
+                claims: claims,
+                expires: expiresAt,
+                signingCredentials: creds
+            );
+
+            return new AuthResponseDto
+            {
+                UserId = user.Id,
+                FullName = fullName,
+                Email = user.Email ?? string.Empty,
+                UserType = normalizedRole,
+                Token = new JwtSecurityTokenHandler().WriteToken(token),
+                ExpiresAt = expiresAt
+            };
+        }
+
+        private static string NormalizeUserType(string userType)
+        {
+            return userType.Trim().ToLowerInvariant() switch
+            {
+                "client" => "Client",
+                "library admin" or "libraryadmin" => "LibraryAdmin",
+                "hub admin" or "hubadmin" => "HubAdmin",
+                _ => throw new ArgumentException("Invalid user type. Allowed values: Client, Library Admin, Hub Admin.")
+            };
+        }
+
+    }
+}

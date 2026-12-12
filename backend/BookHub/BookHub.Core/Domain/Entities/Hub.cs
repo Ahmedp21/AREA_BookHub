@@ -22,4 +22,6 @@ public partial class Hub
     public virtual HubAdministrator HubAdmin { get; set; } = null!;
 
     public virtual ReadingSpaceHub? ReadingSpaceHub { get; set; }
+
+    public virtual ICollection<HubLocation> HubLocations { get; set; } = new List<HubLocation>();
 }

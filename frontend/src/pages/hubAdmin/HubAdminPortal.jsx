@@ -101,6 +101,14 @@ export default function HubAdminPortal() {
     loadData();
   }, [loadData]);
 
+  const isReadingSpace = data?.hub?.Hub_Type === 'Reading_Space_Hub';
+
+  useEffect(() => {
+    if (isReadingSpace && (section === 'equipment' || section === 'categories')) {
+      handleSelectSection('overview');
+    }
+  }, [isReadingSpace, section, handleSelectSection]);
+
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
     notify('Read-only oversight mode: changes are disabled.', 'error');
@@ -136,11 +144,15 @@ export default function HubAdminPortal() {
     { id: 'profile', label: 'Hub Profile', icon: Building2 },
     {
       id: 'rooms',
-      label: data.hub.Hub_Type === 'Reading_Space_Hub' ? 'Reading Space Settings' : 'Rooms',
+      label: isReadingSpace ? 'Reading Space Settings' : 'Rooms',
       icon: DoorOpen,
     },
-    { id: 'categories', label: 'Hobby Categories', icon: Layers },
-    { id: 'equipment', label: 'Equipment Inventory', icon: Boxes },
+    ...(!isReadingSpace
+      ? [
+          { id: 'categories', label: 'Hobby Categories', icon: Layers },
+          { id: 'equipment', label: 'Equipment Inventory', icon: Boxes },
+        ]
+      : []),
     { id: 'schedules', label: 'Booking Schedules', icon: CalendarClock },
     {
       id: 'reservations',
@@ -189,7 +201,7 @@ export default function HubAdminPortal() {
       onSelectSection={handleSelectSection}
       notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = hubAdminService.markAllNotificationsRead();
+        const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.Hub_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
         handleDismissApproval();
         notify('Notifications marked read');
@@ -324,7 +336,7 @@ export default function HubAdminPortal() {
         />
       )}
 
-      {section === 'categories' && (
+      {section === 'categories' && !isReadingSpace && (
         <HubCategoriesSection
           hub={data.hub}
           categories={data.hobbyCategories}
@@ -343,7 +355,7 @@ export default function HubAdminPortal() {
         />
       )}
 
-      {section === 'equipment' && (
+      {section === 'equipment' && !isReadingSpace && (
         <HubEquipmentSection
           hub={data.hub}
           equipmentCatalog={data.equipmentCatalog}
@@ -360,18 +372,20 @@ export default function HubAdminPortal() {
 
       {section === 'schedules' && (
         <HubSchedulesSection
-          rooms={data.rooms}
-          listedBookings={data.listedBookings}
-          onSaveSlot={async (payload, slotId) => {
+          hubs={data.assignedHubs}
+          initialHubId={data.hub.Hub_ID}
+          rooms={data.scheduleRooms}
+          listedBookings={data.scheduleSlots}
+          onSaveSlot={async (hubId, payload, slotId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveListedBooking(data.hub.Hub_ID, payload, slotId);
+            await hubAdminService.saveListedBooking(hubId, payload, slotId);
             notify(slotId ? 'Schedule slot updated' : 'Schedule slot created');
             await loadData();
           }}
-          onBulkCreate={async (payload) => {
+          onBulkCreate={async (hubId, payload) => {
             if (blockIfReadOnly()) return;
             const created = await hubAdminService.bulkCreateRecurringSlots(
-              data.hub.Hub_ID,
+              hubId,
               payload
             );
             notify(`Created ${created.length} recurring slot(s)`);
@@ -388,12 +402,13 @@ export default function HubAdminPortal() {
 
       {section === 'reservations' && (
         <HubReservationsSection
+          isReadingSpace={isReadingSpace}
           bookings={data.bookings}
-          onUpdateStatus={async (bookingId, status) => {
+          onCancelBooking={async (bookingId) => {
             if (blockIfReadOnly()) return false;
             try {
-              await hubAdminService.updateBookingStatus(bookingId, status);
-              notify(`Booking ${bookingId} marked ${status}`);
+              await hubAdminService.cancelBooking(bookingId);
+              notify(`Reservation ${bookingId} cancelled; client notice queued.`);
               await loadData();
               return true;
             } catch (err) {

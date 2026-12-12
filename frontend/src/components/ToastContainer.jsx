@@ -1,4 +1,4 @@
-import { CheckCircle2, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { useArea } from '../context/AreaContext';
 import styles from './ToastContainer.module.css';
 
@@ -28,20 +28,31 @@ export default function ToastContainer() {
         </div>
       ))}
 
-      {toasts.map((toast) => (
-        <div key={toast.id} className={styles.toast} role="status">
-          <CheckCircle2 size={18} className={styles.icon} aria-hidden="true" />
-          <span className={styles.message}>{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => dismissToast(toast.id)}
-            aria-label="Dismiss notification"
-            className={styles.closeBtn}
+      {toasts.map((toast) => {
+        const isError = toast.tone === 'error';
+        return (
+          <div
+            key={toast.id}
+            className={`${styles.toast} ${isError ? styles.toastError : ''}`}
+            role={isError ? 'alert' : 'status'}
           >
-            <X size={14} />
-          </button>
-        </div>
-      ))}
+            {isError ? (
+              <AlertTriangle size={18} className={styles.iconError} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={18} className={styles.icon} aria-hidden="true" />
+            )}
+            <span className={styles.message}>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => dismissToast(toast.id)}
+              aria-label="Dismiss notification"
+              className={styles.closeBtn}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

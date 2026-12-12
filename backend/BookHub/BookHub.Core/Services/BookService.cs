@@ -56,9 +56,9 @@ namespace BookHub.Core.Services
                 DigitalOrPhysical = book.DigitalOrPhysical,
                 Categories = book.Categories.Select(c => c.CategoryName).ToList(),
                 Listings = activeListings,
-                CheapPrice = activeListings.Any() ? activeListings.Min(l => l.Price) : null,
+                CheapestPrice = activeListings.Any() ? activeListings.Min(l => l.Price) : null,
                 IsRentable = activeListings.Any(l => l.RentCapability),
-                CheapRentPricePerWeek = activeListings.Any(l => l.RentCapability) 
+                CheapestRentPricePerWeek = activeListings.Any(l => l.RentCapability) 
                 ? activeListings.Where(l => l.RentCapability)
                 .Min(l => l.RentPricePerWeek) : null
             };

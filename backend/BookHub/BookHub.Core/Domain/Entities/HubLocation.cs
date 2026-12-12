@@ -9,5 +9,5 @@ public partial class HubLocation
 
     public string Location { get; set; } = null!;
 
-    public virtual Library Library { get; set; } = null!;
+    public virtual Hub Hub { get; set; } = null!;
 }

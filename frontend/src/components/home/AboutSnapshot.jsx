@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Building2, Compass } from 'lucide-react';
-import { READING_SPACES } from '../../data/catalog';
-import { HOBBY_HUBS } from '../../data/hobbyData';
-import { getCatalogBooks, LIBRARIES } from '../../services/bookCatalogService';
+import { getReadingSpaces } from '../../data/catalog';
+import { getCatalogBooks, getLibraries } from '../../services/bookCatalogService';
+import { hobbyService } from '../../services/hobbyService';
 import styles from './AboutSnapshot.module.css';
 
 function prefersReducedMotion() {
@@ -11,10 +11,22 @@ function prefersReducedMotion() {
 }
 
 export default function AboutSnapshot() {
+  const [venueTick, setVenueTick] = useState(0);
+
+  useEffect(() => {
+    const sync = () => setVenueTick((t) => t + 1);
+    window.addEventListener('area:venues-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('area:venues-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
   const stats = useMemo(() => {
     const booksCount = getCatalogBooks().length;
-    const librariesCount = LIBRARIES.length;
-    const hubsCount = READING_SPACES.length + HOBBY_HUBS.length;
+    const librariesCount = getLibraries().length;
+    const hubsCount = getReadingSpaces().length + hobbyService.getHubs().length;
 
     return [
       {
@@ -39,7 +51,7 @@ export default function AboutSnapshot() {
         tone: 'sage',
       },
     ];
-  }, []);
+  }, [venueTick]);
 
   const [counts, setCounts] = useState(() => stats.map(() => 0));
   const [hasAnimated, setHasAnimated] = useState(false);

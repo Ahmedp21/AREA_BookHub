@@ -8,9 +8,9 @@ import {
 } from 'lucide-react';
 import { ROLES } from '../config/roles';
 import { useArea } from '../context/AreaContext';
-import { HOBBY_HUBS } from '../data/hobbyData';
 import { accountService } from '../services/accountService';
-import { LIBRARIES } from '../services/bookCatalogService';
+import { getLibraries } from '../services/bookCatalogService';
+import { hobbyService } from '../services/hobbyService';
 import { systemAdminService } from '../services/systemAdminService';
 import styles from './AdminPortalAuthSection.module.css';
 
@@ -45,9 +45,9 @@ export default function AdminPortalAuthSection({
   // Keep existing venue selector aligned when switching between Library Admin and Hub Admin
   useEffect(() => {
     if (adminRole === ROLES.LIBRARY_ADMIN) {
-      setExistingVenueId(LIBRARIES[0]?.Library_ID || 'lib-oakwood');
+      setExistingVenueId(getLibraries()[0]?.Library_ID || 'lib-oakwood');
     } else {
-      setExistingVenueId(HOBBY_HUBS[0]?.Hub_ID || 'hub-willow');
+      setExistingVenueId(hobbyService.getHubs()[0]?.Hub_ID || 'hub-willow');
     }
   }, [adminRole]);
 
@@ -55,14 +55,14 @@ export default function AdminPortalAuthSection({
   useEffect(() => {
     if (venueMode !== 'existing') return;
     if (adminRole === ROLES.LIBRARY_ADMIN) {
-      const lib = LIBRARIES.find((l) => l.Library_ID === existingVenueId);
+      const lib = getLibraries().find((l) => l.Library_ID === existingVenueId);
       if (lib) {
         setVenueName(lib.Name);
         setVenueLocation(lib.Library_Location);
-        setOpeningHours('8:00 AM – 9:00 PM');
+        setOpeningHours(lib.Opening_Hours || '8:00 AM – 9:00 PM');
       }
     } else {
-      const hub = HOBBY_HUBS.find((h) => h.Hub_ID === existingVenueId);
+      const hub = hobbyService.getHubs().find((h) => h.Hub_ID === existingVenueId);
       if (hub) {
         setVenueName(hub.Hub_Name);
         setVenueLocation(hub.Location);
@@ -169,8 +169,8 @@ export default function AdminPortalAuthSection({
     adminRole === ROLES.LIBRARY_ADMIN ? 'Library' : 'Hobby Hub';
   const existingOptions =
     adminRole === ROLES.LIBRARY_ADMIN
-      ? LIBRARIES.map((l) => ({ id: l.Library_ID, label: l.Name }))
-      : HOBBY_HUBS.map((h) => ({ id: h.Hub_ID, label: h.Hub_Name }));
+      ? getLibraries().map((l) => ({ id: l.Library_ID, label: l.Name }))
+      : hobbyService.getHubs().map((h) => ({ id: h.Hub_ID, label: h.Hub_Name }));
 
   return (
     <div className={`${styles.root} ${isCard ? styles.cardVariant : styles.vellumVariant}`}>

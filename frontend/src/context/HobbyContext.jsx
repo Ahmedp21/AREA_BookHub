@@ -6,12 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import {
-  HOBBY_CATEGORIES,
-  HOBBY_HUBS,
-  HOBBY_LISTED_BOOKINGS,
-  HOBBY_ROOMS,
-} from '../data/hobbyData';
+import { HOBBY_CATEGORIES } from '../data/hobbyData';
 import { hobbyService } from '../services/hobbyService';
 import { useAuth } from './AuthContext';
 
@@ -22,8 +17,21 @@ export function HobbyProvider({ children }) {
   const [tableBookings, setTableBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [venueTick, setVenueTick] = useState(0);
 
-  const listedBookings = useMemo(() => hobbyService.getListedBookings(), []);
+  useEffect(() => {
+    const sync = () => setVenueTick((t) => t + 1);
+    window.addEventListener('area:venues-updated', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('area:venues-updated', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const hubs = useMemo(() => hobbyService.getHubs(), [venueTick]);
+  const rooms = useMemo(() => hobbyService.getRooms(), [venueTick]);
+  const listedBookings = useMemo(() => hobbyService.getListedBookings(), [venueTick]);
 
   const refreshHobbyHub = useCallback(async () => {
     setLoading(true);
@@ -71,8 +79,8 @@ export function HobbyProvider({ children }) {
   const value = useMemo(
     () => ({
       categories: HOBBY_CATEGORIES,
-      hubs: HOBBY_HUBS,
-      rooms: HOBBY_ROOMS,
+      hubs,
+      rooms,
       listedBookings,
       tableBookings,
       loading,
@@ -82,6 +90,8 @@ export function HobbyProvider({ children }) {
       cancelTableBooking,
     }),
     [
+      hubs,
+      rooms,
       listedBookings,
       tableBookings,
       loading,

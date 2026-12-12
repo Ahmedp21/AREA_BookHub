@@ -36,7 +36,7 @@ namespace BookHub.API.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetBookById(int id)
         {
-            var book = _bookService.GetBookByIdAsync(id);
+            var book = await _bookService.GetBookByIdAsync(id);
 
             if(book == null)
             {

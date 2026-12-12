@@ -18,6 +18,7 @@
 import { BOOKS } from '../data/catalog.js';
 import { daysBetween, getNowIsoTimestamp, getTodayIso, isDateWithinInclusive } from '../utils/clock.js';
 import { getAllPublicUserListedBooks } from './sellService.js';
+import { venueRegistry } from './venueRegistry.js';
 
 const NOTICE_STATE_KEY = 'area_rental_notice_state_v1';
 const EMAIL_PLACEHOLDER_OUTBOX_KEY = 'area_email_outbox_placeholder_v1';
@@ -46,6 +47,10 @@ export const LIBRARIES = [
     distanceKm: 3.4,
   },
 ];
+
+export function getLibraries() {
+  return venueRegistry.mergeLibraries(LIBRARIES);
+}
 
 /**
  * Private soft-copy URL + content vault.
@@ -229,8 +234,9 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   const book = getPublicBookById(bookId);
   if (!book) return [];
 
+  const allLibraries = getLibraries();
   const libSources = LIBRARY_LISTINGS.filter((l) => l.Book_ID === bookId).map((l) => {
-    const lib = LIBRARIES.find((lb) => lb.Library_ID === l.Provider_ID);
+    const lib = allLibraries.find((lb) => lb.Library_ID === l.Provider_ID);
     const outOfStock = l.Status !== 'Available' || Number(l.Quantity || 0) <= 0;
     const disabledReason =
       l.Status === 'Paused'
@@ -486,6 +492,38 @@ export function sendExpiryEmailNotice({ email, title, kind, endDate }) {
     }
   } catch {
     // Ignore storage issues
+  }
+  return payload;
+}
+
+export function sendBookingCancellationNotice({
+  email,
+  bookingId,
+  roomName,
+  date,
+  startTime,
+}) {
+  const payload = {
+    id: `mail-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+    placeholderOnly: true,
+    to: email,
+    subject: `AREA Reservation Cancelled: ${bookingId}`,
+    kind: 'booking-cancelled',
+    message: `Your reservation ${bookingId} for ${roomName} on ${date} at ${startTime} has been cancelled by the hub administrator.`,
+    bookingId,
+    roomName,
+    date,
+    startTime,
+    dispatchedAt: getNowIsoTimestamp(),
+  };
+
+  try {
+    const raw = localStorage.getItem(EMAIL_PLACEHOLDER_OUTBOX_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    list.unshift(payload);
+    localStorage.setItem(EMAIL_PLACEHOLDER_OUTBOX_KEY, JSON.stringify(list.slice(0, 30)));
+  } catch {
+    // Match the existing placeholder email dispatcher when storage is unavailable.
   }
   return payload;
 }

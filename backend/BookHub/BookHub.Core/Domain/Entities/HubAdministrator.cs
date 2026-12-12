@@ -5,7 +5,7 @@ namespace BookHub.Core.Domain.Entities;
 
 public partial class HubAdministrator
 {
-    public Guid UserId { get; set; }
+    public Guid HubAdminId { get; set; }
 
     public virtual ICollection<Hub> Hubs { get; set; } = new List<Hub>();
 

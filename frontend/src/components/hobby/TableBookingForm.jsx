@@ -19,7 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { formatHour } from '../../data/catalog';
-import { HOBBY_CATEGORIES, HOBBY_HUBS, HOBBY_ROOMS } from '../../data/hobbyData';
+import { HOBBY_CATEGORIES } from '../../data/hobbyData';
 import {
   downloadCalendarEvent,
   formatHourRange,
@@ -44,7 +44,7 @@ function toDateStr(date) {
 export default function TableBookingForm() {
   const { user, isAuthenticated } = useAuth();
   const { addToCart, notify } = useArea();
-  const { listedBookings, createHobbyBooking } = useHobby();
+  const { hubs, rooms, listedBookings, createHobbyBooking } = useHobby();
   const { pathname, search, searchParams, navigate } = useRouter();
 
   const initialCat = searchParams.get('category') || 'All';
@@ -53,18 +53,18 @@ export default function TableBookingForm() {
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
 
   const visibleHubs = useMemo(() => {
-    if (selectedCategory === 'All') return HOBBY_HUBS;
-    return HOBBY_HUBS.filter((h) =>
+    if (selectedCategory === 'All') return hubs;
+    return hubs.filter((h) =>
       (h.Hobby_Category_IDs || []).includes(selectedCategory)
     );
-  }, [selectedCategory]);
+  }, [hubs, selectedCategory]);
 
   const [selectedHubId, setSelectedHubId] = useState(() => {
     if (listingParam) {
       const match = listedBookings.find((l) => l.Listing_ID === listingParam);
       if (match) return match.Hub_ID;
     }
-    if (hubParam && HOBBY_HUBS.some((h) => h.Hub_ID === hubParam)) {
+    if (hubParam && hubs.some((h) => h.Hub_ID === hubParam)) {
       return hubParam;
     }
     return null;
@@ -103,13 +103,13 @@ export default function TableBookingForm() {
   }, [visibleListings, selectedListingId]);
 
   const hub = selectedHubId
-    ? HOBBY_HUBS.find((h) => h.Hub_ID === selectedHubId) || null
+    ? hubs.find((h) => h.Hub_ID === selectedHubId) || null
     : null;
   const listing = selectedListingId
     ? visibleListings.find((lb) => lb.Listing_ID === selectedListingId) || null
     : null;
   const room = listing
-    ? HOBBY_ROOMS.find((r) => r.Room_ID === listing.Room_ID) || null
+    ? rooms.find((r) => r.Room_ID === listing.Room_ID) || null
     : null;
 
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -177,14 +177,17 @@ export default function TableBookingForm() {
 
   const allHours = useMemo(() => {
     if (!hub) return [];
+    const startH = Number(hub.startHour ?? 9);
+    const endH = Number(hub.endHour ?? 20);
     return Array.from(
-      { length: Math.max(1, hub.endHour - hub.startHour) },
-      (_, i) => hub.startHour + i
+      { length: Math.max(1, endH - startH) },
+      (_, i) => startH + i
     );
   }, [hub]);
 
   const isRangeFree = (start, hrs) => {
-    if (!hub || start + hrs > hub.endHour) return false;
+    const endH = Number(hub?.endHour ?? 20);
+    if (!hub || start + hrs > endH) return false;
     for (let h = start; h < start + hrs; h += 1) {
       if (snapshot.fullHours.includes(h)) return false;
     }
