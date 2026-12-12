@@ -1,3 +1,5 @@
+import { venueRegistry } from '../services/venueRegistry';
+
 export const BOOK_CATEGORIES = [
   'All',
   'Fiction',
@@ -325,6 +327,10 @@ export const HOBBY_VENUES = [
     description: 'Sun-drenched glass nook overlooking courtyard trees with heavy maple worktables.',
   },
 ];
+
+export function getReadingSpaces() {
+  return venueRegistry.mergeReadingSpaces(READING_SPACES);
+}
 
 export function formatHour(hour24) {
   const h = hour24 % 24;

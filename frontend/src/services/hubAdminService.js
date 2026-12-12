@@ -1,3 +1,5 @@
+import { venueRegistry } from './venueRegistry';
+
 const HUB_STORAGE_KEY = 'area_hub_admin_db_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
 
@@ -215,6 +217,7 @@ function createInitialHubDb() {
     notifications: [
       {
         id: 'hub-n1',
+        Hub_ID: 'hub-willow',
         title: 'Booking Conflict Check Ready',
         detail: 'BK-902 overlaps BK-901 in North Window Easel Studio today 10:00–12:00.',
         time: '10m ago',
@@ -222,6 +225,7 @@ function createInitialHubDb() {
       },
       {
         id: 'hub-n2',
+        Hub_ID: 'hub-willow',
         title: 'New Hobby Booking Request',
         detail: 'Elena Rostova requested Ceramics & Wash Sink Nook.',
         time: '1h ago',
@@ -245,12 +249,19 @@ function loadDb() {
   }
 }
 
+function notifyVenuesUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('area:venues-updated'));
+  }
+}
+
 function saveDb(db) {
   try {
     localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(db));
   } catch {
     // ignore storage quota errors
   }
+  notifyVenuesUpdated();
 }
 
 export const hubAdminService = {
@@ -274,15 +285,28 @@ export const hubAdminService = {
     const hubEquipment = db.availableEquipment.filter((e) => e.Hub_ID === hub.Hub_ID);
     const hubSlots = db.listedBookings.filter((s) => s.Hub_ID === hub.Hub_ID);
     const hubBookings = db.bookings.filter((b) => b.Hub_ID === hub.Hub_ID);
+    const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hub.Hub_ID);
+    const hubNotifications = (db.notifications || []).filter(
+      (n) => n.Hub_ID === hub.Hub_ID || (isSeedHub && !n.Hub_ID)
+    );
 
-    const occupancyTrend = [
-      { name: 'Mon', bookings: 6, revenue: 185 },
-      { name: 'Tue', bookings: 8, revenue: 240 },
-      { name: 'Wed', bookings: 7, revenue: 210 },
-      { name: 'Thu', bookings: 11, revenue: 340 },
-      { name: 'Fri', bookings: 13, revenue: 410 },
-      { name: 'Sat', bookings: hubBookings.length + 10, revenue: 480 },
-    ];
+    const occupancyTrend = hub.isNewVenue && hubBookings.length === 0
+      ? [
+          { name: 'Mon', bookings: 0, revenue: 0 },
+          { name: 'Tue', bookings: 0, revenue: 0 },
+          { name: 'Wed', bookings: 0, revenue: 0 },
+          { name: 'Thu', bookings: 0, revenue: 0 },
+          { name: 'Fri', bookings: 0, revenue: 0 },
+          { name: 'Sat', bookings: 0, revenue: 0 },
+        ]
+      : [
+          { name: 'Mon', bookings: 6, revenue: 185 },
+          { name: 'Tue', bookings: 8, revenue: 240 },
+          { name: 'Wed', bookings: 7, revenue: 210 },
+          { name: 'Thu', bookings: 11, revenue: 340 },
+          { name: 'Fri', bookings: 13, revenue: 410 },
+          { name: 'Sat', bookings: hubBookings.length + 10, revenue: 480 },
+        ];
 
     return {
       hub,
@@ -293,9 +317,85 @@ export const hubAdminService = {
       hobbyCategories: db.hobbyCategories,
       listedBookings: hubSlots,
       bookings: hubBookings,
-      notifications: db.notifications || [],
+      notifications: hubNotifications,
       occupancyTrend,
     };
+  },
+
+  registerHub(payload) {
+    const db = loadDb();
+    const id = String(payload.Hub_ID || `hub-${Date.now().toString(36)}`).trim();
+    const isBuiltIn = ['hub-willow', 'hub-riverside', 'hub-lantern', 'hub-cedar'].includes(id);
+    const existing = db.hubs[id];
+    const capacity = Number(payload.Capacity ?? existing?.Capacity ?? 16) || 16;
+    const price = Number(payload.Price_per_Hour ?? existing?.Price_per_Hour ?? 14) || 14;
+    const nextHub = {
+      Hub_ID: id,
+      Hub_Name: String(payload.Hub_Name || existing?.Hub_Name || 'Neighborhood Hobby Hub').trim(),
+      Phone: String(payload.Phone || existing?.Phone || '(555) 284-3000').trim(),
+      Opening_Hours: String(
+        payload.Opening_Hours || existing?.Opening_Hours || '9:00 AM – 8:00 PM'
+      ).trim(),
+      Location: String(payload.Location || existing?.Location || 'Oakwood District').trim(),
+      Hub_Type: payload.Hub_Type || existing?.Hub_Type || 'Hobby_Hub',
+      Summary: String(
+        payload.Summary ||
+          existing?.Summary ||
+          'Verified studio rooms, worktables, and shared neighborhood equipment.'
+      ).trim(),
+      Price_per_Hour: price,
+      Capacity: capacity,
+      isNewVenue: existing?.isNewVenue ?? !isBuiltIn,
+    };
+    db.hubs[id] = nextHub;
+
+    const hasRooms = db.rooms.some((r) => r.Hub_ID === id);
+    if (!hasRooms) {
+      const roomId = `rm-${Date.now().toString(36)}`;
+      const roomCap = Math.max(4, Math.min(capacity, 12));
+      db.rooms.push({
+        Room_ID: roomId,
+        Hub_ID: id,
+        Name: 'Main Studio Room',
+        Capacity: roomCap,
+        Price_per_hour: price,
+      });
+      if (!db.listedBookings.some((lb) => lb.Hub_ID === id)) {
+        db.listedBookings.push({
+          Listing_ID: `LB-${Date.now().toString().slice(-4)}`,
+          Hub_ID: id,
+          Room_ID: roomId,
+          Type: nextHub.Hub_Type === 'Reading_Space_Hub' ? 'Quiet Study Bay' : 'Open Craft Bench',
+          Date: offsetDate(1),
+          Start_Time: '10:00',
+          End_Time: '12:00',
+          Available_Places: roomCap,
+          Capacity: roomCap,
+          Price: price,
+          Status: 'Open',
+          Hobby_Category_IDs: ['hc-watercolor', 'hc-writing'],
+        });
+      }
+    }
+
+    saveDb(db);
+    venueRegistry.upsertApprovedHub(nextHub);
+    return nextHub;
+  },
+
+  addNotification(notif) {
+    const db = loadDb();
+    const entry = {
+      id: notif.id || `hub-n-${Date.now().toString(36)}`,
+      Hub_ID: notif.Hub_ID || 'hub-willow',
+      title: notif.title || 'System Admin Update',
+      detail: notif.detail || '',
+      time: notif.time || 'Just now',
+      read: false,
+    };
+    db.notifications = [entry, ...(db.notifications || [])].slice(0, 50);
+    saveDb(db);
+    return entry;
   },
 
   async updateHubProfile(hubId, updates) {
@@ -312,6 +412,7 @@ export const hubAdminService = {
       Capacity: Number(updates.Capacity ?? db.hubs[hubId].Capacity),
     };
     saveDb(db);
+    venueRegistry.upsertApprovedHub(db.hubs[hubId]);
     return db.hubs[hubId];
   },
 
@@ -527,16 +628,59 @@ export const hubAdminService = {
     }
 
     db.bookings = db.bookings.map((b) =>
-      b.Booking_ID === bookingId ? { ...b, Status: nextStatus } : b
+      b.Booking_ID === bookingId
+        ? {
+            ...b,
+            previousStatus:
+              nextStatus === 'Cancelled' || nextStatus === 'Rejected'
+                ? b.Status
+                : undefined,
+            Status: nextStatus,
+          }
+        : b
     );
     saveDb(db);
     return db.bookings;
   },
 
-  markAllNotificationsRead() {
+  async undoBookingStatus(bookingId) {
+    await delay(140);
     const db = loadDb();
-    db.notifications = (db.notifications || []).map((n) => ({ ...n, read: true }));
+    const target = db.bookings.find((b) => b.Booking_ID === bookingId);
+    if (!target) throw new Error('Booking not found.');
+    if (!['Cancelled', 'Rejected'].includes(target.Status)) {
+      throw new Error('Only cancelled or rejected bookings can be undone.');
+    }
+
+    const restoredStatus =
+      target.previousStatus || (target.Status === 'Cancelled' ? 'Confirmed' : 'Pending');
+
+    if (restoredStatus === 'Confirmed') {
+      const conflictMsg = this.checkBookingConflict(db, target);
+      if (conflictMsg) {
+        throw new Error(conflictMsg);
+      }
+    }
+
+    db.bookings = db.bookings.map((b) => {
+      if (b.Booking_ID !== bookingId) return b;
+      const { previousStatus: _removed, ...rest } = b;
+      return { ...rest, Status: restoredStatus };
+    });
     saveDb(db);
-    return db.notifications;
+    return { bookings: db.bookings, restoredStatus };
+  },
+
+  markAllNotificationsRead(hubId = 'hub-willow') {
+    const db = loadDb();
+    const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hubId);
+    db.notifications = (db.notifications || []).map((n) => {
+      const match = n.Hub_ID === hubId || (isSeedHub && !n.Hub_ID);
+      return match ? { ...n, read: true } : n;
+    });
+    saveDb(db);
+    return db.notifications.filter(
+      (n) => n.Hub_ID === hubId || (isSeedHub && !n.Hub_ID)
+    );
   },
 };

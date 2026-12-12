@@ -1,0 +1,419 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.introBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.6rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.vellumVariant .introBanner {
+  background: rgba(135, 169, 107, 0.14);
+  border: 1px solid rgba(135, 169, 107, 0.34);
+  color: var(--area-sage-pale);
+}
+
+.cardVariant .introBanner {
+  background: var(--area-sage-pale);
+  border: 1px solid var(--area-status-confirmed-border);
+  color: var(--area-status-confirmed-text);
+}
+
+.bannerIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.bannerText {
+  margin: 0;
+}
+
+.subTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  padding: 0.25rem;
+  border-radius: 0.6rem;
+}
+
+.vellumVariant .subTabs {
+  background: rgba(12, 8, 5, 0.55);
+  border: 1px solid rgba(217, 185, 154, 0.2);
+}
+
+.cardVariant .subTabs {
+  background: var(--area-bg-soft);
+  border: 1px solid var(--area-border);
+}
+
+.subTabBtn {
+  min-height: 34px;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.45rem;
+  border: none;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.vellumVariant .subTabBtn {
+  color: var(--area-brown-pale);
+}
+
+.cardVariant .subTabBtn {
+  color: var(--area-text-secondary);
+}
+
+.subTabActive {
+  background: var(--area-amber);
+  color: var(--primary-text);
+}
+
+.vellumVariant .subTabActive {
+  color: var(--area-brown-dark);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 440px) {
+  .twoCol {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.vellumVariant .label {
+  color: var(--area-brown-pale);
+}
+
+.cardVariant .label {
+  color: var(--area-text-secondary);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  padding: 0.52rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.86rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.vellumVariant .input,
+.vellumVariant .textarea {
+  border: 1px solid rgba(217, 185, 154, 0.28);
+  background: rgba(12, 8, 5, 0.72);
+  color: var(--area-text-inverse);
+}
+
+.vellumVariant .input::placeholder,
+.vellumVariant .textarea::placeholder {
+  color: rgba(233, 220, 203, 0.58);
+}
+
+.vellumVariant .input:focus,
+.vellumVariant .textarea:focus {
+  border-color: rgba(233, 161, 75, 0.72);
+  box-shadow: 0 0 0 3px rgba(213, 133, 31, 0.18);
+}
+
+.cardVariant .input,
+.cardVariant .textarea {
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+}
+
+.cardVariant .input:focus,
+.cardVariant .textarea:focus {
+  border-color: var(--area-amber);
+  box-shadow: var(--area-focus-ring);
+}
+
+.fieldError {
+  font-size: 0.72rem;
+  color: var(--area-amber-pale);
+}
+
+.cardVariant .fieldError {
+  color: var(--area-status-danger-text);
+}
+
+.roleSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.rolePill {
+  min-height: 36px;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.vellumVariant .rolePill {
+  border: 1px solid rgba(217, 185, 154, 0.28);
+  background: rgba(12, 8, 5, 0.55);
+  color: var(--area-brown-pale);
+}
+
+.cardVariant .rolePill {
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-secondary);
+}
+
+.rolePillActive {
+  border-color: var(--area-amber) !important;
+  background: var(--area-amber) !important;
+  color: var(--area-brown-dark) !important;
+}
+
+.venueDivider {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vellumVariant .venueDivider {
+  color: var(--area-amber-light);
+}
+
+.cardVariant .venueDivider {
+  color: var(--area-amber-dark);
+}
+
+.helperRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.checkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: none;
+  background: transparent;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.15rem 0;
+}
+
+.vellumVariant .checkBtn {
+  color: var(--area-amber-light);
+}
+
+.cardVariant .checkBtn {
+  color: var(--area-amber-dark);
+}
+
+.statusCard,
+.receiptCard {
+  padding: 0.72rem 0.82rem;
+  border-radius: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.statusPending {
+  background: rgba(213, 133, 31, 0.14);
+  border: 1px solid rgba(233, 161, 75, 0.45);
+  color: var(--area-amber-pale);
+}
+
+.cardVariant .statusPending {
+  background: var(--area-status-pending-bg);
+  border-color: var(--area-status-pending-border);
+  color: var(--area-status-pending-text);
+}
+
+.statusApproved,
+.receiptCard {
+  background: rgba(135, 169, 107, 0.16);
+  border: 1px solid rgba(135, 169, 107, 0.5);
+  color: var(--area-sage-pale);
+}
+
+.cardVariant .statusApproved,
+.cardVariant .receiptCard {
+  background: var(--area-status-confirmed-bg);
+  border-color: var(--area-status-confirmed-border);
+  color: var(--area-status-confirmed-text);
+}
+
+.statusRejected {
+  background: rgba(155, 54, 41, 0.22);
+  border: 1px solid rgba(217, 164, 151, 0.5);
+  color: var(--area-status-danger-bg);
+}
+
+.cardVariant .statusRejected {
+  background: var(--area-status-danger-bg);
+  border-color: var(--area-status-danger-border);
+  color: var(--area-status-danger-text);
+}
+
+.statusHead {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.statusCopy {
+  margin: 0;
+}
+
+.resubmitBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  margin-top: 0.25rem;
+}
+
+.resubmitBtn,
+.secondaryBtn {
+  min-height: 36px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vellumVariant .resubmitBtn,
+.vellumVariant .secondaryBtn {
+  border: 1px solid rgba(217, 185, 154, 0.35);
+  background: rgba(12, 8, 5, 0.6);
+  color: var(--area-text-inverse);
+}
+
+.cardVariant .resubmitBtn,
+.cardVariant .secondaryBtn {
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+}
+
+.receiptActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.errorText {
+  font-size: 0.78rem;
+  padding: 0.5rem 0.68rem;
+  border-radius: 0.5rem;
+  background: rgba(155, 54, 41, 0.22);
+  border: 1px solid rgba(233, 161, 75, 0.45);
+  color: var(--area-amber-pale);
+}
+
+.cardVariant .errorText {
+  background: var(--area-status-danger-bg);
+  border-color: var(--area-status-danger-border);
+  color: var(--area-status-danger-text);
+}
+
+.primaryBtn {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.55rem 1rem;
+  border: none;
+  border-radius: 0.55rem;
+  background: var(--area-gradient-amber);
+  color: var(--area-brown-dark);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-shadow: var(--area-shadow-amber);
+  transition: filter 0.18s ease, transform 0.18s ease;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.primaryBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.seedHint {
+  margin: 0.15rem 0 0;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.vellumVariant .seedHint {
+  color: rgba(233, 220, 203, 0.75);
+}
+
+.cardVariant .seedHint {
+  color: var(--area-text-muted);
+}
+
+.seedHint code {
+  font-size: 0.68rem;
+  padding: 0.08rem 0.28rem;
+  border-radius: 0.25rem;
+  background: rgba(213, 133, 31, 0.16);
+}

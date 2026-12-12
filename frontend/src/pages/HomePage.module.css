@@ -123,7 +123,7 @@
 .heroSubtitle {
   margin-top: 8px;
   font-family: var(--font-display);
-  font-size: clamp(1.3rem, 2.4vw, 1.75rem);
+  font-size: clamp(1.15rem, 2.1vw, 1.55rem);
   font-weight: 500;
   color: var(--area-hero-ink);
 }

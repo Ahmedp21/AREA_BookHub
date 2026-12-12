@@ -18,8 +18,19 @@ import {
   getSeedBookingDates,
 } from '../data/hobbyData.js';
 import { formatDateShort } from '../utils/clock.js';
+import { venueRegistry } from './venueRegistry.js';
 
 const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
+const HUB_ADMIN_DB_KEY = 'area_hub_admin_db_v1';
+
+function readHubAdminDbSafe() {
+  try {
+    const raw = localStorage.getItem(HUB_ADMIN_DB_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 const delay = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -134,17 +145,46 @@ export const hobbyService = {
   },
 
   getHubs() {
-    return HOBBY_HUBS;
+    return venueRegistry.mergeHubs(HOBBY_HUBS);
   },
 
   getRooms() {
-    return HOBBY_ROOMS;
+    const adminDb = readHubAdminDbSafe();
+    const map = new Map(HOBBY_ROOMS.map((r) => [r.Room_ID, r]));
+    const activeHubIds = new Set(this.getHubs().map((h) => h.Hub_ID));
+    (adminDb?.rooms || []).forEach((r) => {
+      if (activeHubIds.has(r.Hub_ID)) {
+        map.set(r.Room_ID, { ...(map.get(r.Room_ID) || {}), ...r });
+      }
+    });
+    return Array.from(map.values());
   },
 
   getListedBookings() {
-    return HOBBY_LISTED_BOOKINGS.map((lb) => {
-      const hub = HOBBY_HUBS.find((h) => h.Hub_ID === lb.Hub_ID);
-      const room = HOBBY_ROOMS.find((r) => r.Room_ID === lb.Room_ID);
+    const hubs = this.getHubs();
+    const rooms = this.getRooms();
+    const adminDb = readHubAdminDbSafe();
+    const map = new Map(HOBBY_LISTED_BOOKINGS.map((lb) => [lb.Listing_ID, lb]));
+    const activeHubIds = new Set(hubs.map((h) => h.Hub_ID));
+    (adminDb?.listedBookings || []).forEach((lb) => {
+      if (activeHubIds.has(lb.Hub_ID) && lb.Status !== 'Closed') {
+        const prev = map.get(lb.Listing_ID) || {};
+        map.set(lb.Listing_ID, {
+          ...prev,
+          ...lb,
+          Price_per_hour: Number(lb.Price_per_hour ?? lb.Price ?? prev.Price_per_hour ?? 14),
+          Description:
+            lb.Description ||
+            prev.Description ||
+            `Bookable studio session (${lb.Type || 'Studio Bench'}).`,
+          Hobby_Category_IDs: lb.Hobby_Category_IDs || prev.Hobby_Category_IDs || ['hc-watercolor', 'hc-writing'],
+        });
+      }
+    });
+
+    return Array.from(map.values()).map((lb) => {
+      const hub = hubs.find((h) => h.Hub_ID === lb.Hub_ID);
+      const room = rooms.find((r) => r.Room_ID === lb.Room_ID);
       return {
         ...lb,
         Hub_Name: hub?.Hub_Name || '',
@@ -158,7 +198,19 @@ export const hobbyService = {
   },
 
   getEquipmentForHub(hubId) {
-    return AVAILABLE_EQUIPMENT.filter((eq) => eq.Hub_ID === hubId);
+    const adminDb = readHubAdminDbSafe();
+    const map = new Map(
+      AVAILABLE_EQUIPMENT.filter((eq) => eq.Hub_ID === hubId).map((eq) => [
+        eq.Available_Equipment_ID,
+        eq,
+      ])
+    );
+    (adminDb?.availableEquipment || []).forEach((eq) => {
+      if (eq.Hub_ID === hubId) {
+        map.set(eq.Available_Equipment_ID, { ...(map.get(eq.Available_Equipment_ID) || {}), ...eq });
+      }
+    });
+    return Array.from(map.values());
   },
 
   /**
@@ -171,7 +223,7 @@ export const hobbyService = {
     // Make sure seeded demo bookings are materialized in local storage on first read
     ensureClientBookings(db, 'clara@area.library');
 
-    const listing = HOBBY_LISTED_BOOKINGS.find((lb) => lb.Listing_ID === Listing_ID);
+    const listing = this.getListedBookings().find((lb) => lb.Listing_ID === Listing_ID);
     if (!listing) {
       throw new Error('Listed booking not found.');
     }
@@ -191,7 +243,7 @@ export const hobbyService = {
     const remainingPlaces = Math.max(0, listing.Available_Places - bookedPlaces);
 
     // Compute per-hour occupied places across the hub's operating hours
-    const hub = HOBBY_HUBS.find((h) => h.Hub_ID === listing.Hub_ID);
+    const hub = this.getHubs().find((h) => h.Hub_ID === listing.Hub_ID);
     const fullHours = [];
     if (hub) {
       for (let h = hub.startHour; h < hub.endHour; h += 1) {
@@ -210,7 +262,7 @@ export const hobbyService = {
       }
     }
 
-    const hubEquipment = AVAILABLE_EQUIPMENT.filter((eq) => eq.Hub_ID === listing.Hub_ID).map(
+    const hubEquipment = this.getEquipmentForHub(listing.Hub_ID).map(
       (eq) => {
         const usedQty = allBookings
           .filter(
@@ -266,10 +318,10 @@ export const hobbyService = {
     await delay(180);
     if (!email) throw new Error('Sign in required to create a Hobby Booking.');
 
-    const listing = HOBBY_LISTED_BOOKINGS.find((lb) => lb.Listing_ID === Listing_ID);
+    const listing = this.getListedBookings().find((lb) => lb.Listing_ID === Listing_ID);
     if (!listing) throw new Error('Selected booking listing does not exist.');
-    const hub = HOBBY_HUBS.find((h) => h.Hub_ID === listing.Hub_ID);
-    const room = HOBBY_ROOMS.find((r) => r.Room_ID === listing.Room_ID);
+    const hub = this.getHubs().find((h) => h.Hub_ID === listing.Hub_ID);
+    const room = this.getRooms().find((r) => r.Room_ID === listing.Room_ID);
 
     const db = readDb();
     ensureClientBookings(db, 'clara@area.library');
@@ -296,8 +348,8 @@ export const hobbyService = {
     for (const sel of equipmentSelections) {
       const qty = Number(sel.Booked_Quantity || 0);
       if (qty <= 0) continue;
-      const ae = AVAILABLE_EQUIPMENT.find(
-        (e) => e.Available_Equipment_ID === sel.Available_Equipment_ID && e.Hub_ID === listing.Hub_ID
+      const ae = this.getEquipmentForHub(listing.Hub_ID).find(
+        (e) => e.Available_Equipment_ID === sel.Available_Equipment_ID
       );
       if (!ae) throw new Error('Invalid equipment item selected for this Hub.');
 

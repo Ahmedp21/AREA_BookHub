@@ -622,6 +622,12 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
+.cardGrid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
+
 .twoCol {
   display: grid;
   gap: 1.25rem;

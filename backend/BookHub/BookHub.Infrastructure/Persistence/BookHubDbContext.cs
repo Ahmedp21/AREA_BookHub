@@ -73,6 +73,8 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
     {
         base.OnModelCreating(modelBuilder);
 
+        
+
         modelBuilder.Entity<AvailableEquipment>(entity =>
         {
             entity.HasKey(e => e.AvailableEquipmentId).HasName("PK__Availabl__266D0E03A56D8766");
@@ -161,6 +163,8 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
             entity.Property(e => e.TotalPrice)
                 .HasColumnType("decimal(10, 2)")
                 .HasColumnName("Total_Price");
+            entity.Property(e => e.BookedPlaces)
+            .HasColumnName("Booked_Places");
 
             entity.HasOne(d => d.Client).WithMany(p => p.Bookings)
                 .HasForeignKey(d => d.ClientId)
@@ -207,10 +211,20 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
             entity.Property(e => e.Type)
                 .HasMaxLength(50)
                 .IsUnicode(false);
+            entity.Property(e => e.RoomName)
+            .HasMaxLength(50)
+            .IsRequired(false)
+            .HasColumnName("Room_Name");
 
             entity.HasOne(d => d.Hub).WithMany(p => p.BookingListeds)
                 .HasForeignKey(d => d.HubId)
                 .HasConstraintName("FK__Booking_L__Hub_I__1A9EF37A");
+
+            entity
+            .HasOne<Room>()
+            .WithMany()
+            .HasForeignKey(bl => new { bl.HubId, bl.RoomName })
+            .HasPrincipalKey(r => new { r.HubId, r.Name });
         });
 
         modelBuilder.Entity<Client>(entity =>

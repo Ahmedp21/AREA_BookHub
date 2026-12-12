@@ -1,6 +1,8 @@
 import { BOOKS, BOOK_CATEGORIES, HOBBY_VENUES, READING_SPACES } from '../data/catalog';
 import { HOBBY_CATEGORIES, HOBBY_HUBS, HOBBY_LISTED_BOOKINGS } from '../data/hobbyData';
 import { accountService } from './accountService';
+import { hubAdminService } from './hubAdminService';
+import { libraryAdminService } from './libraryAdminService';
 
 const OVERSIGHT_KEY = 'area_sysadmin_oversight_v1';
 const SELL_LISTINGS_KEY = 'area_sell_listings_v1';
@@ -287,12 +289,218 @@ export const systemAdminService = {
     return next.activityLogs;
   },
 
+  submitAdminVerificationRequest({
+    applicantName,
+    applicantEmail,
+    phone = '',
+    type,
+    venueMode = 'new',
+    existingVenueId = '',
+    venueId = '',
+    venueName,
+    location = '',
+    openingHours = '9:00 AM – 8:00 PM',
+    capacity = 16,
+    hubType = 'Hobby_Hub',
+    notes = '',
+  }) {
+    const current = readOversight();
+    const id = `ver-${Date.now().toString(36)}`;
+    const nowLabel = `Today, ${new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    const item = {
+      id,
+      name: String(venueName || '').trim(),
+      type,
+      applicant: String(applicantName || '').trim(),
+      applicantEmail: String(applicantEmail || '').trim().toLowerCase(),
+      phone: String(phone || '').trim(),
+      location: String(location || '').trim(),
+      openingHours: String(openingHours || '').trim(),
+      capacity: Number(capacity) || 16,
+      hubType,
+      venueMode,
+      existingVenueId,
+      venueId,
+      submittedAt: nowLabel,
+      status: 'Pending',
+      notes: String(notes || '').trim() || `Submitted ${type} admin verification request.`,
+    };
+
+    const notif = {
+      id: `notif-${Date.now().toString(36)}`,
+      role: 'system_admin',
+      title: `New ${type} Admin Verification`,
+      detail: `${item.applicant} (${item.applicantEmail}) requested access for "${item.name}". Review in Verification Center.`,
+      time: 'Just now',
+      read: false,
+    };
+
+    const activity = {
+      id: `act-${Date.now().toString(36)}`,
+      actor: item.applicant,
+      action: `Requested ${type} Admin verification`,
+      target: item.name,
+      timestamp: nowLabel,
+    };
+
+    const next = {
+      ...current,
+      verifications: [item, ...(current.verifications || [])],
+      notifications: [notif, ...(current.notifications || [])].slice(0, 50),
+      activityLogs: [activity, ...(current.activityLogs || [])].slice(0, 100),
+    };
+    saveOversight(next);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:verifications-updated'));
+    }
+    return item;
+  },
+
+  resubmitAdminVerificationRequest({
+    applicantEmail,
+    location,
+    openingHours,
+    notes,
+  }) {
+    const email = String(applicantEmail || '').trim().toLowerCase();
+    if (!email) return null;
+    const current = readOversight();
+    const nowLabel = `Today, ${new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    let matchedItem = null;
+    const nextVerifications = (current.verifications || []).map((v) => {
+      if (String(v.applicantEmail || '').toLowerCase() !== email) return v;
+      matchedItem = {
+        ...v,
+        status: 'Pending',
+        submittedAt: nowLabel,
+        ...(location !== undefined ? { location } : {}),
+        ...(openingHours !== undefined ? { openingHours } : {}),
+        ...(notes !== undefined ? { notes } : {}),
+      };
+      return matchedItem;
+    });
+    if (!matchedItem) return null;
+    const notif = {
+      id: `notif-${Date.now().toString(36)}`,
+      role: 'system_admin',
+      title: `Updated ${matchedItem.type} Verification`,
+      detail: `${matchedItem.applicant} updated info for "${matchedItem.name}" and resubmitted.`,
+      time: 'Just now',
+      read: false,
+    };
+    saveOversight({
+      ...current,
+      verifications: nextVerifications,
+      notifications: [notif, ...(current.notifications || [])].slice(0, 50),
+    });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('area:verifications-updated'));
+    }
+    return matchedItem;
+  },
+
   updateVerification(actorEmail, actorName, id, status, reason = '') {
     accountService.requireSystemAdmin(actorEmail);
     const current = readOversight();
     const targetItem = current.verifications.find((v) => v.id === id);
+
+    let nextOrgs = [...(current.orgs || [])];
+    let nextNotifications = [...(current.notifications || [])];
+
+    if (targetItem) {
+      const isVenueAdmin =
+        targetItem.type === 'Library' || targetItem.type === 'Hobby Hub';
+      const resolvedVenueId =
+        targetItem.venueMode === 'existing' && targetItem.existingVenueId
+          ? targetItem.existingVenueId
+          : targetItem.venueId ||
+            `${targetItem.type === 'Library' ? 'lib' : 'hub'}-${id}`;
+
+      if (status === 'Approved' && isVenueAdmin) {
+        // Ensure venue exists OR is updated in oversight orgs + its Admin Console DB + storefront registry
+        const orgIdx = nextOrgs.findIndex((o) => o.id === resolvedVenueId);
+        if (orgIdx >= 0) {
+          nextOrgs[orgIdx] = {
+            ...nextOrgs[orgIdx],
+            name: targetItem.name || nextOrgs[orgIdx].name,
+            location: targetItem.location || nextOrgs[orgIdx].location,
+            address: targetItem.location || nextOrgs[orgIdx].address,
+            adminName: targetItem.applicant || nextOrgs[orgIdx].adminName,
+            status: 'Active',
+            capacity: Number(targetItem.capacity) || nextOrgs[orgIdx].capacity || 18,
+          };
+        } else {
+          nextOrgs.unshift({
+            id: resolvedVenueId,
+            name: targetItem.name,
+            kind: targetItem.type,
+            location: targetItem.location || 'Neighborhood District',
+            address: targetItem.location || 'Neighborhood District',
+            adminName: targetItem.applicant || 'Administrator',
+            status: 'Active',
+            capacity: Number(targetItem.capacity) || 18,
+          });
+        }
+
+        if (targetItem.type === 'Library') {
+          libraryAdminService.registerLibrary({
+            Library_ID: resolvedVenueId,
+            Name: targetItem.name,
+            Phone: targetItem.phone,
+            Library_Location: targetItem.location,
+            Opening_Hours: targetItem.openingHours,
+            capacity: targetItem.capacity,
+          });
+          libraryAdminService.addNotification({
+            Library_ID: resolvedVenueId,
+            title: 'Library Verification Approved',
+            detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
+          });
+        } else {
+          hubAdminService.registerHub({
+            Hub_ID: resolvedVenueId,
+            Hub_Name: targetItem.name,
+            Phone: targetItem.phone,
+            Opening_Hours: targetItem.openingHours,
+            Location: targetItem.location,
+            Hub_Type: targetItem.hubType || 'Hobby_Hub',
+            Capacity: Number(targetItem.capacity) || 18,
+          });
+          hubAdminService.addNotification({
+            Hub_ID: resolvedVenueId,
+            title: 'Hobby Hub Verification Approved',
+            detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
+          });
+        }
+      }
+
+      if (targetItem.applicantEmail) {
+        accountService.approveOrUpdatePendingAdmin(actorEmail, targetItem.applicantEmail, {
+          status,
+          decisionNote: reason,
+          venueId: resolvedVenueId,
+          venueName: targetItem.name,
+          venueType: targetItem.type,
+        });
+      }
+
+      nextNotifications = nextNotifications.map((n) =>
+        n.detail && targetItem.name && n.detail.includes(targetItem.name)
+          ? { ...n, read: true }
+          : n
+      );
+    }
+
     const next = {
       ...current,
+      orgs: nextOrgs,
+      notifications: nextNotifications,
       verifications: current.verifications.map((v) =>
         v.id === id ? { ...v, status, ...(reason ? { decisionReason: reason } : {}) } : v
       ),
@@ -300,6 +508,7 @@ export const systemAdminService = {
     saveOversight(next);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('area:complaints-updated'));
+      window.dispatchEvent(new CustomEvent('area:verifications-updated'));
     }
     this.logActivity(
       actorEmail,

@@ -5,8 +5,8 @@ import {
   CheckCircle2,
   Clock,
   DollarSign,
-  ExternalLink,
   Globe,
+  Lock,
   Package,
   Pencil,
   Plus,
@@ -105,7 +105,11 @@ export function LibraryOverviewSection({ data, onNavigate }) {
               Manage Listings
             </button>
           </div>
-          {lowStock.length === 0 ? (
+          {listings.length === 0 ? (
+            <p className={styles.pageSub}>
+              No branch listings published yet — open <strong>Listings</strong> or <strong>Book Catalog</strong> to add your first title.
+            </p>
+          ) : lowStock.length === 0 ? (
             <p className={styles.pageSub}>All listings have healthy stock levels.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -150,23 +154,27 @@ export function LibraryOverviewSection({ data, onNavigate }) {
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {activity.slice(0, 5).map((act) => (
-              <div
-                key={act.id}
-                style={{
-                  padding: '0.7rem',
-                  borderRadius: '14px',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg)',
-                  fontSize: '0.82rem',
-                }}
-              >
-                <p style={{ fontWeight: 600 }}>{act.message}</p>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  {act.time}
-                </p>
-              </div>
-            ))}
+            {activity.length === 0 ? (
+              <p className={styles.pageSub}>No branch activity recorded yet.</p>
+            ) : (
+              activity.slice(0, 5).map((act) => (
+                <div
+                  key={act.id}
+                  style={{
+                    padding: '0.7rem',
+                    borderRadius: '14px',
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg)',
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  <p style={{ fontWeight: 600 }}>{act.message}</p>
+                  <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    {act.time}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </section>
       </div>
@@ -175,7 +183,13 @@ export function LibraryOverviewSection({ data, onNavigate }) {
 }
 
 /* 2. Library Profile */
-export function LibraryProfileSection({ library, onSave }) {
+export function LibraryProfileSection({
+  library,
+  adminUser,
+  onSave,
+  onSaveAdmin,
+  onChangePassword,
+}) {
   const [form, setForm] = useState({
     Name: library.Name || '',
     Phone: library.Phone || '',
@@ -184,6 +198,26 @@ export function LibraryProfileSection({ library, onSave }) {
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const [adminForm, setAdminForm] = useState({
+    name: adminUser?.name || 'Hannah Okafor',
+    phone: adminUser?.phone || '(555) 284-2210',
+    address: adminUser?.address || '214 Elmwood Ave, Suite 2B',
+    city: adminUser?.city || 'Oakwood',
+  });
+  const [adminError, setAdminError] = useState('');
+  const [adminSuccess, setAdminSuccess] = useState('');
+  const [savingAdmin, setSavingAdmin] = useState(false);
+
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -200,67 +234,413 @@ export function LibraryProfileSection({ library, onSave }) {
     }
   };
 
+  const handleAdminSubmit = async (e) => {
+    e.preventDefault();
+    if (!adminForm.name.trim()) {
+      setAdminError('Name is required.');
+      setAdminSuccess('');
+      return;
+    }
+    setAdminError('');
+    setAdminSuccess('');
+    setSavingAdmin(true);
+    try {
+      await onSaveAdmin?.({
+        name: adminForm.name.trim(),
+        phone: adminForm.phone.trim(),
+        address: adminForm.address.trim(),
+        city: adminForm.city.trim(),
+      });
+      setAdminSuccess('Administrator details saved.');
+    } catch (err) {
+      setAdminError(err.message || 'Could not save administrator details.');
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const handlePasswordCancel = () => {
+    setPwOpen(false);
+    setPwError('');
+    setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!pwForm.currentPassword || !pwForm.newPassword || !pwForm.confirmPassword) {
+      setPwError('All password fields are required.');
+      setPwSuccess('');
+      return;
+    }
+    if (pwForm.newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters.');
+      setPwSuccess('');
+      return;
+    }
+    if (pwForm.confirmPassword !== pwForm.newPassword) {
+      setPwError('New password and confirmation do not match.');
+      setPwSuccess('');
+      return;
+    }
+    setPwError('');
+    setPwSuccess('');
+    setSavingPw(true);
+    try {
+      await onChangePassword?.({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      });
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPwOpen(false);
+      setPwSuccess('Password updated successfully.');
+    } catch (err) {
+      setPwError(err.message || 'Could not update password.');
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
+  const adminEmail = adminUser?.email || 'library.admin@area.library';
+  const adminUsername =
+    adminUser?.username || adminEmail.split('@')[0] || 'hannah.okafor';
+  const registrationDate = adminUser?.readerCard?.joinDate || 'January 15, 2025';
+  const accountStatus = adminUser?.readerCard?.status || 'Active';
+
+  const readOnlyInputStyle = {
+    background: 'var(--surface-2)',
+    color: 'var(--text-muted)',
+    cursor: 'not-allowed',
+  };
+
   return (
     <div className={styles.pageStack}>
+      <style>{`
+        .lib-profile-cards-stack {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.25rem;
+          width: 100%;
+        }
+        .lib-profile-grid-2 {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          column-gap: 1.25rem;
+          row-gap: 1.25rem;
+        }
+        .lib-profile-pw-collapse {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          transition: grid-template-rows 240ms ease, opacity 200ms ease;
+        }
+        .lib-profile-pw-collapse[data-open="true"] {
+          grid-template-rows: 1fr;
+          opacity: 1;
+        }
+        .lib-profile-pw-inner {
+          overflow: hidden;
+        }
+        @media (max-width: 767px) {
+          .lib-profile-grid-2 {
+            grid-template-columns: minmax(0, 1fr);
+          }
+        }
+      `}</style>
+
       <div>
         <h1 className={styles.pageTitle}>Library Profile</h1>
         <p className={styles.pageSub}>
-          Entity: <code>Library ({library.Library_ID})</code> — update public branch details.
+          Update your library&apos;s public details and manage your administrator account.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className={styles.card} style={{ maxWidth: '42rem', display: 'grid', gap: '1rem' }}>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Library Name *</span>
-          <input
-            type="text"
-            value={form.Name}
-            onChange={(e) => setForm({ ...form, Name: e.target.value })}
-            className={styles.fieldControl}
-            required
-          />
-        </label>
+      <div className="lib-profile-cards-stack">
+        <form
+          onSubmit={handleSubmit}
+          className={styles.card}
+          style={{ display: 'grid', gap: '1.25rem', width: '100%' }}
+        >
+          <h2 className={styles.cardTitle}>Library Details</h2>
 
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Phone *</span>
-          <input
-            type="text"
-            value={form.Phone}
-            onChange={(e) => setForm({ ...form, Phone: e.target.value })}
-            className={styles.fieldControl}
-            required
-          />
-        </label>
+          <div className="lib-profile-grid-2">
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Library Name *</span>
+              <input
+                type="text"
+                value={form.Name}
+                onChange={(e) => setForm({ ...form, Name: e.target.value })}
+                className={styles.fieldControl}
+                required
+              />
+            </label>
 
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Library_Location *</span>
-          <input
-            type="text"
-            value={form.Library_Location}
-            onChange={(e) => setForm({ ...form, Library_Location: e.target.value })}
-            className={styles.fieldControl}
-            required
-          />
-        </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Phone *</span>
+              <input
+                type="text"
+                value={form.Phone}
+                onChange={(e) => setForm({ ...form, Phone: e.target.value })}
+                className={styles.fieldControl}
+                required
+              />
+            </label>
 
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Opening Hours</span>
-          <input
-            type="text"
-            value={form.Opening_Hours}
-            onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
-            className={styles.fieldControl}
-          />
-        </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Library_Location *</span>
+              <input
+                type="text"
+                value={form.Library_Location}
+                onChange={(e) => setForm({ ...form, Library_Location: e.target.value })}
+                className={styles.fieldControl}
+                required
+              />
+            </label>
 
-        {error && <p className={styles.fieldError} role="alert">{error}</p>}
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Opening Hours</span>
+              <input
+                type="text"
+                value={form.Opening_Hours}
+                onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
+                className={styles.fieldControl}
+              />
+            </label>
+          </div>
 
-        <div>
-          <button type="submit" disabled={saving} className={styles.btnPrimary}>
-            {saving ? 'Saving…' : 'Save Library Profile'}
-          </button>
-        </div>
-      </form>
+          {error && <p className={styles.fieldError} role="alert">{error}</p>}
+
+          <div>
+            <button type="submit" disabled={saving} className={styles.btnPrimary}>
+              {saving ? 'Saving…' : 'Save Library Profile'}
+            </button>
+          </div>
+        </form>
+
+        <section
+          className={styles.card}
+          style={{ display: 'grid', gap: '1.25rem', width: '100%' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <h2 className={styles.cardTitle}>Administrator Details</h2>
+            <StatusBadge label={accountStatus} />
+          </div>
+
+          <form
+            id="lib-admin-details-form"
+            onSubmit={handleAdminSubmit}
+            style={{ display: 'grid', gap: '1.25rem' }}
+          >
+            <div className="lib-profile-grid-2">
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Name *</span>
+                <input
+                  type="text"
+                  value={adminForm.name}
+                  onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
+                  className={styles.fieldControl}
+                  required
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Phone</span>
+                <input
+                  type="text"
+                  value={adminForm.phone}
+                  onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
+                  className={styles.fieldControl}
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Address</span>
+                <input
+                  type="text"
+                  value={adminForm.address}
+                  onChange={(e) => setAdminForm({ ...adminForm, address: e.target.value })}
+                  className={styles.fieldControl}
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>City</span>
+                <input
+                  type="text"
+                  value={adminForm.city}
+                  onChange={(e) => setAdminForm({ ...adminForm, city: e.target.value })}
+                  className={styles.fieldControl}
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Email</span>
+                <input
+                  type="email"
+                  value={adminEmail}
+                  disabled
+                  className={styles.fieldControl}
+                  style={readOnlyInputStyle}
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Username</span>
+                <input
+                  type="text"
+                  value={adminUsername}
+                  disabled
+                  className={styles.fieldControl}
+                  style={readOnlyInputStyle}
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Registration Date</span>
+                <input
+                  type="text"
+                  value={registrationDate}
+                  disabled
+                  className={styles.fieldControl}
+                  style={readOnlyInputStyle}
+                />
+              </label>
+
+              <div className={styles.field}>
+                <span className={styles.fieldLabel}>Account Status</span>
+                <div style={{ display: 'flex', alignItems: 'center', minHeight: '44px' }}>
+                  <StatusBadge label={accountStatus} />
+                </div>
+              </div>
+            </div>
+
+            {adminError && <p className={styles.fieldError} role="alert">{adminError}</p>}
+            {adminSuccess && (
+              <p role="status" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--area-sage-dark)' }}>
+                {adminSuccess}
+              </p>
+            )}
+          </form>
+
+          <div
+            className="lib-profile-pw-collapse"
+            data-open={pwOpen ? 'true' : 'false'}
+            aria-hidden={!pwOpen}
+          >
+            <div className="lib-profile-pw-inner">
+              <form
+                onSubmit={handlePasswordSubmit}
+                noValidate
+                style={{
+                  display: 'grid',
+                  gap: '1rem',
+                  padding: '1.15rem',
+                  borderRadius: '14px',
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg)',
+                }}
+              >
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)' }}>
+                  Change Password
+                </h3>
+
+                <label className={styles.field}>
+                  <span className={styles.fieldLabel}>Current Password</span>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    tabIndex={pwOpen ? 0 : -1}
+                    value={pwForm.currentPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                    className={styles.fieldControl}
+                    style={{ background: 'var(--surface)' }}
+                  />
+                </label>
+
+                <div className="lib-profile-grid-2">
+                  <label className={styles.field}>
+                    <span className={styles.fieldLabel}>New Password</span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      tabIndex={pwOpen ? 0 : -1}
+                      value={pwForm.newPassword}
+                      onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                      className={styles.fieldControl}
+                      style={{ background: 'var(--surface)' }}
+                    />
+                  </label>
+
+                  <label className={styles.field}>
+                    <span className={styles.fieldLabel}>Confirm New Password</span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      tabIndex={pwOpen ? 0 : -1}
+                      value={pwForm.confirmPassword}
+                      onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                      className={styles.fieldControl}
+                      style={{ background: 'var(--surface)' }}
+                    />
+                  </label>
+                </div>
+
+                {pwError && <p className={styles.fieldError} role="alert">{pwError}</p>}
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    tabIndex={pwOpen ? 0 : -1}
+                    onClick={handlePasswordCancel}
+                    className={styles.btnSecondary}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    tabIndex={pwOpen ? 0 : -1}
+                    disabled={savingPw}
+                    className={styles.btnPrimary}
+                  >
+                    {savingPw ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          {pwSuccess && (
+            <p role="status" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--area-sage-dark)' }}>
+              {pwSuccess}
+            </p>
+          )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+            <button
+              type="submit"
+              form="lib-admin-details-form"
+              disabled={savingAdmin}
+              className={styles.btnPrimary}
+            >
+              {savingAdmin ? 'Saving…' : 'Save Administrator Details'}
+            </button>
+            <button
+              type="button"
+              disabled={pwOpen}
+              aria-expanded={pwOpen}
+              onClick={() => {
+                setPwError('');
+                setPwSuccess('');
+                setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                setPwOpen(true);
+              }}
+              className={styles.btnSecondary}
+            >
+              <Lock size={14} aria-hidden="true" />
+              <span>Change Password</span>
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
@@ -959,117 +1339,6 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           setDeleteTarget(null);
         }}
       />
-    </div>
-  );
-}
-
-/* 6. Digital Access */
-export function DigitalAccessSection({ books, listings, onUpdateAccess }) {
-  const digitalBooks = books.filter(
-    (b) => b.Digital_or_Physical === 'Digital' || b.Digital_or_Physical === 'Both'
-  );
-  const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ URL: '', Digital_Access_Status: 'Active' });
-
-  const enriched = digitalBooks.map((b) => ({
-    ...b,
-    Digital_Access_Status:
-      listings.find((l) => l.Book_ID === b.Book_ID)?.Digital_Access_Status || 'Active',
-  }));
-
-  return (
-    <div className={styles.pageStack}>
-      <div>
-        <h1 className={styles.pageTitle}>Digital Access</h1>
-        <p className={styles.pageSub}>
-          Manage hosted digital reader URLs and member streaming permissions.
-        </p>
-      </div>
-
-      <DataTable
-        rowKey={(b) => b.Book_ID}
-        rows={enriched}
-        emptyIcon={Globe}
-        columns={[
-          { key: 'Title', header: 'Book', render: (b) => <strong>{b.Title}</strong> },
-          {
-            key: 'URL',
-            header: 'Reader URL',
-            render: (b) => (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', wordBreak: 'break-all' }}>
-                <code>{b.URL || 'Not configured'}</code>
-                {b.URL && <ExternalLink size={12} aria-hidden="true" />}
-              </span>
-            ),
-          },
-          {
-            key: 'Digital_Access_Status',
-            header: 'Access Status',
-            render: (b) => <StatusBadge label={b.Digital_Access_Status} />,
-          },
-        ]}
-        renderActions={(b) => (
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(b);
-              setForm({
-                URL: b.URL || '',
-                Digital_Access_Status: b.Digital_Access_Status || 'Active',
-              });
-            }}
-            className={`${styles.btnSecondary} ${styles.btnSm}`}
-          >
-            <Pencil size={13} aria-hidden="true" />
-            <span>Configure</span>
-          </button>
-        )}
-      />
-
-      <FormDrawer
-        open={Boolean(editing)}
-        title={`Digital Access · ${editing?.Title}`}
-        onClose={() => setEditing(null)}
-        footer={
-          <>
-            <button type="button" onClick={() => setEditing(null)} className={styles.btnSecondary}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await onUpdateAccess(editing.Book_ID, form);
-                setEditing(null);
-              }}
-              className={styles.btnPrimary}
-            >
-              Save Access
-            </button>
-          </>
-        }
-      >
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Digital URL</span>
-          <input
-            type="url"
-            value={form.URL}
-            onChange={(e) => setForm({ ...form, URL: e.target.value })}
-            className={styles.fieldControl}
-          />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Access Status</span>
-          <select
-            value={form.Digital_Access_Status}
-            onChange={(e) => setForm({ ...form, Digital_Access_Status: e.target.value })}
-            className={styles.fieldControl}
-          >
-            <option value="Active">Active</option>
-            <option value="Paused">Paused</option>
-            <option value="Revoked">Revoked</option>
-          </select>
-        </label>
-      </FormDrawer>
     </div>
   );
 }

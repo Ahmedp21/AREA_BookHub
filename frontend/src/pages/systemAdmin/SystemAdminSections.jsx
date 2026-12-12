@@ -1392,8 +1392,14 @@ export function VerificationCenterSection({ verifications, onDecision }) {
               <div>
                 <h3 className={styles.cardTitle}>{v.name}</h3>
                 <p style={{ fontSize: '0.75rem', color: 'var(--adm-muted-fg)' }}>
-                  Applicant: {v.applicant} · Submitted {v.submittedAt}
+                  Applicant: {v.applicant}
+                  {v.applicantEmail ? ` (${v.applicantEmail})` : ''} · Submitted {v.submittedAt}
                 </p>
+                {(v.location || v.openingHours || v.phone) && (
+                  <p style={{ fontSize: '0.74rem', color: 'var(--adm-muted-fg)', marginTop: '0.2rem' }}>
+                    {[v.location, v.openingHours, v.phone].filter(Boolean).join(' · ')}
+                  </p>
+                )}
               </div>
               <StatusBadge label={v.status} />
             </div>

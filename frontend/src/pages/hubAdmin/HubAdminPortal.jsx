@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BadgeCheck,
   BarChart3,
   Boxes,
   Building2,
@@ -8,6 +9,7 @@ import {
   DoorOpen,
   Layers,
   LayoutDashboard,
+  X,
 } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
@@ -16,6 +18,7 @@ import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
+import { accountService } from '../../services/accountService';
 import { hubAdminService } from '../../services/hubAdminService';
 import {
   HubCategoriesSection,
@@ -51,6 +54,7 @@ export default function HubAdminPortal() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [approvalDismissed, setApprovalDismissed] = useState(false);
 
   useEffect(() => {
     setSection(sectionFromPath(pathname));
@@ -97,6 +101,14 @@ export default function HubAdminPortal() {
     loadData();
   }, [loadData]);
 
+  const isReadingSpace = data?.hub?.Hub_Type === 'Reading_Space_Hub';
+
+  useEffect(() => {
+    if (isReadingSpace && (section === 'equipment' || section === 'categories')) {
+      handleSelectSection('overview');
+    }
+  }, [isReadingSpace, section, handleSelectSection]);
+
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
     notify('Read-only oversight mode: changes are disabled.', 'error');
@@ -132,11 +144,15 @@ export default function HubAdminPortal() {
     { id: 'profile', label: 'Hub Profile', icon: Building2 },
     {
       id: 'rooms',
-      label: data.hub.Hub_Type === 'Reading_Space_Hub' ? 'Reading Space Settings' : 'Rooms',
+      label: isReadingSpace ? 'Reading Space Settings' : 'Rooms',
       icon: DoorOpen,
     },
-    { id: 'categories', label: 'Hobby Categories', icon: Layers },
-    { id: 'equipment', label: 'Equipment Inventory', icon: Boxes },
+    ...(!isReadingSpace
+      ? [
+          { id: 'categories', label: 'Hobby Categories', icon: Layers },
+          { id: 'equipment', label: 'Equipment Inventory', icon: Boxes },
+        ]
+      : []),
     { id: 'schedules', label: 'Booking Schedules', icon: CalendarClock },
     {
       id: 'reservations',
@@ -148,6 +164,30 @@ export default function HubAdminPortal() {
   ];
 
   const activeNav = navItems.find((n) => n.id === section) || navItems[0];
+  const approvalNotif =
+    !isReadOnlyOversight &&
+    user?.adminApprovalNotification &&
+    !user.adminApprovalNotification.read &&
+    !approvalDismissed
+      ? {
+          id: user.adminApprovalNotification.id,
+          title: user.adminApprovalNotification.title,
+          detail: user.adminApprovalNotification.detail,
+          time: user.adminApprovalNotification.approvedAt || 'Just now',
+          read: false,
+        }
+      : null;
+
+  const mergedNotifications = approvalNotif
+    ? [approvalNotif, ...(data.notifications || [])]
+    : data.notifications || [];
+
+  const handleDismissApproval = () => {
+    setApprovalDismissed(true);
+    if (user?.email) {
+      accountService.markAdminApprovalNoticeRead(user.email);
+    }
+  };
 
   return (
     <AdminLayout
@@ -159,15 +199,62 @@ export default function HubAdminPortal() {
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
-      notifications={data.notifications}
+      notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = hubAdminService.markAllNotificationsRead();
+        const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.Hub_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
+        handleDismissApproval();
         notify('Notifications marked read');
       }}
       onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('rooms')}
     >
+      {approvalNotif && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            marginBottom: '1.15rem',
+            padding: '0.85rem 1rem',
+            borderRadius: '16px',
+            border: '1px solid var(--area-status-confirmed-border)',
+            background: 'var(--area-status-confirmed-bg)',
+            color: 'var(--area-status-confirmed-text)',
+            fontSize: '0.86rem',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+            <BadgeCheck size={17} aria-hidden="true" />
+            <span>{approvalNotif.detail}</span>
+          </span>
+          <button
+            type="button"
+            onClick={handleDismissApproval}
+            aria-label="Dismiss approval notification"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.32rem 0.75rem',
+              borderRadius: '999px',
+              border: '1px solid currentColor',
+              background: 'transparent',
+              color: 'inherit',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <X size={13} aria-hidden="true" />
+            <span>Dismiss</span>
+          </button>
+        </div>
+      )}
+
       {data.assignedHubs.length > 1 && (
         <div
           style={{
@@ -249,7 +336,7 @@ export default function HubAdminPortal() {
         />
       )}
 
-      {section === 'categories' && (
+      {section === 'categories' && !isReadingSpace && (
         <HubCategoriesSection
           hub={data.hub}
           categories={data.hobbyCategories}
@@ -268,7 +355,7 @@ export default function HubAdminPortal() {
         />
       )}
 
-      {section === 'equipment' && (
+      {section === 'equipment' && !isReadingSpace && (
         <HubEquipmentSection
           hub={data.hub}
           equipmentCatalog={data.equipmentCatalog}
@@ -313,12 +400,25 @@ export default function HubAdminPortal() {
 
       {section === 'reservations' && (
         <HubReservationsSection
+          isReadingSpace={isReadingSpace}
           bookings={data.bookings}
           onUpdateStatus={async (bookingId, status) => {
             if (blockIfReadOnly()) return false;
             try {
               await hubAdminService.updateBookingStatus(bookingId, status);
               notify(`Booking ${bookingId} marked ${status}`);
+              await loadData();
+              return true;
+            } catch (err) {
+              notify(err.message, 'error');
+              return false;
+            }
+          }}
+          onUndoStatus={async (bookingId) => {
+            if (blockIfReadOnly()) return false;
+            try {
+              const res = await hubAdminService.undoBookingStatus(bookingId);
+              notify(`Restored booking ${bookingId} to ${res.restoredStatus}`);
               await loadData();
               return true;
             } catch (err) {

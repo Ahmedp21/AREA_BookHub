@@ -97,7 +97,9 @@ export default function HomePage() {
             {isAuthenticated && (
               <p className={styles.heroWelcome}>Welcome, {firstName}</p>
             )}
-            <p className={styles.heroSubtitle}>Read · Learn · Grow</p>
+            <p className={styles.heroSubtitle}>
+              Activities · Reading · Entertainment · Aspire
+            </p>
             <p className={styles.heroDesc}>
               Between the pages and beyond the shelves. A cozy space for books,
               ideas, and the things that make you, you.

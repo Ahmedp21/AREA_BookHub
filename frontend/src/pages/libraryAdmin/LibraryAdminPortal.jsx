@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BadgeCheck,
   BarChart3,
   BookOpen,
   Building2,
   CalendarClock,
-  Globe,
   LayoutDashboard,
   ListChecks,
   ShoppingBag,
   Tags,
+  X,
 } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
@@ -17,11 +18,11 @@ import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
+import { accountService } from '../../services/accountService';
 import { libraryAdminService } from '../../services/libraryAdminService';
 import {
   BookCatalogSection,
   BookCategoriesSection,
-  DigitalAccessSection,
   LibraryOverviewSection,
   LibraryProfileSection,
   ListingsSection,
@@ -40,7 +41,7 @@ function sectionFromPath(pathname) {
 }
 
 export default function LibraryAdminPortal() {
-  const { user } = useAuth();
+  const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
   const { pathname, searchParams, navigate } = useRouter();
   const venueIdParam = searchParams.get('venueId');
@@ -50,6 +51,7 @@ export default function LibraryAdminPortal() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [approvalDismissed, setApprovalDismissed] = useState(false);
 
   useEffect(() => {
     setSection(sectionFromPath(pathname));
@@ -123,7 +125,6 @@ export default function LibraryAdminPortal() {
     { id: 'catalog', label: 'Book Catalog', icon: BookOpen },
     { id: 'listings', label: 'Listings', icon: ListChecks },
     { id: 'categories', label: 'Categories', icon: Tags },
-    { id: 'digital', label: 'Digital Access', icon: Globe },
     {
       id: 'borrowing',
       label: 'Borrowing & Rentals',
@@ -135,6 +136,30 @@ export default function LibraryAdminPortal() {
   ];
 
   const activeNav = navItems.find((n) => n.id === section) || navItems[0];
+  const approvalNotif =
+    !isReadOnlyOversight &&
+    user?.adminApprovalNotification &&
+    !user.adminApprovalNotification.read &&
+    !approvalDismissed
+      ? {
+          id: user.adminApprovalNotification.id,
+          title: user.adminApprovalNotification.title,
+          detail: user.adminApprovalNotification.detail,
+          time: user.adminApprovalNotification.approvedAt || 'Just now',
+          read: false,
+        }
+      : null;
+
+  const mergedNotifications = approvalNotif
+    ? [approvalNotif, ...(data.notifications || [])]
+    : data.notifications || [];
+
+  const handleDismissApproval = () => {
+    setApprovalDismissed(true);
+    if (user?.email) {
+      accountService.markAdminApprovalNoticeRead(user.email);
+    }
+  };
 
   return (
     <AdminLayout
@@ -146,15 +171,62 @@ export default function LibraryAdminPortal() {
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
-      notifications={data.notifications}
+      notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = libraryAdminService.markAllNotificationsRead();
+        const nextNotifs = libraryAdminService.markAllNotificationsRead(data.library.Library_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
+        handleDismissApproval();
         notify('Notifications marked read');
       }}
       onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('profile')}
     >
+      {approvalNotif && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            marginBottom: '1.15rem',
+            padding: '0.85rem 1rem',
+            borderRadius: '16px',
+            border: '1px solid var(--area-status-confirmed-border)',
+            background: 'var(--area-status-confirmed-bg)',
+            color: 'var(--area-status-confirmed-text)',
+            fontSize: '0.86rem',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+            <BadgeCheck size={17} aria-hidden="true" />
+            <span>{approvalNotif.detail}</span>
+          </span>
+          <button
+            type="button"
+            onClick={handleDismissApproval}
+            aria-label="Dismiss approval notification"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.32rem 0.75rem',
+              borderRadius: '999px',
+              border: '1px solid currentColor',
+              background: 'transparent',
+              color: 'inherit',
+              fontSize: '0.76rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <X size={13} aria-hidden="true" />
+            <span>Dismiss</span>
+          </button>
+        </div>
+      )}
+
       {section === 'overview' && (
         <LibraryOverviewSection data={data} onNavigate={handleSelectSection} />
       )}
@@ -162,11 +234,22 @@ export default function LibraryAdminPortal() {
       {section === 'profile' && (
         <LibraryProfileSection
           library={data.library}
+          adminUser={user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
             await libraryAdminService.updateLibraryProfile(data.library.Library_ID, updates);
             notify('Library profile updated');
             await loadData();
+          }}
+          onSaveAdmin={async (updates) => {
+            if (blockIfReadOnly()) return;
+            await updateProfile(updates);
+            notify('Administrator details updated');
+          }}
+          onChangePassword={async (payload) => {
+            if (blockIfReadOnly()) return;
+            await changePassword(payload);
+            notify('Password updated');
           }}
         />
       )}
@@ -178,7 +261,7 @@ export default function LibraryAdminPortal() {
           listings={data.listings}
           onSaveBook={async (payload, existingId) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.saveBook(payload, existingId);
+            await libraryAdminService.saveBook(payload, existingId, data.library.Library_ID);
             notify(existingId ? 'Book updated' : 'Book added to catalog');
             await loadData();
           }}
@@ -229,19 +312,6 @@ export default function LibraryAdminPortal() {
         />
       )}
 
-      {section === 'digital' && (
-        <DigitalAccessSection
-          books={data.books}
-          listings={data.listings}
-          onUpdateAccess={async (bookId, payload) => {
-            if (blockIfReadOnly()) return;
-            await libraryAdminService.updateDigitalAccess(bookId, payload);
-            notify('Digital access settings saved');
-            await loadData();
-          }}
-        />
-      )}
-
       {section === 'borrowing' && (
         <BorrowingRentalsSection
           rents={data.rents}
@@ -259,7 +329,7 @@ export default function LibraryAdminPortal() {
           }}
           onCreateRent={async (payload) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.createRentRecord(payload);
+            await libraryAdminService.createRentRecord(payload, data.library.Library_ID);
             notify('Rental created');
             await loadData();
           }}

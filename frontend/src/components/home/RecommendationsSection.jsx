@@ -10,8 +10,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '../../context/RouterContext';
-import { BOOKS, READING_SPACES } from '../../data/catalog';
-import { HOBBY_CATEGORIES, HOBBY_HUBS } from '../../data/hobbyData';
+import { BOOKS, getReadingSpaces } from '../../data/catalog';
+import { HOBBY_CATEGORIES } from '../../data/hobbyData';
+import { hobbyService } from '../../services/hobbyService';
 import styles from './RecommendationsSection.module.css';
 
 const FILTER_TABS = [
@@ -34,8 +35,8 @@ export default function RecommendationsSection() {
       BOOKS[3], // Light in Timber Rooms
     ].filter(Boolean);
 
-    const featuredSpaces = READING_SPACES.slice(0, 3);
-    const featuredHubs = HOBBY_HUBS.slice(0, 3);
+    const featuredSpaces = getReadingSpaces().slice(0, 3);
+    const featuredHubs = hobbyService.getHubs().slice(0, 3);
 
     const bookCards = featuredBooks.map((book) => ({
       id: `rec-book-${book.id}`,
