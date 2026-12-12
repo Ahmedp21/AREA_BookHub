@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { StatCard, StatusBadge } from '../../components/systemAdmin/DashboardShell';
 import { useRouter } from '../../context/RouterContext';
+import { HUB_TYPES } from '../../config/roles';
 import { systemAdminService } from '../../services/systemAdminService';
 import styles from './SystemAdmin.module.css';
 
@@ -25,6 +26,16 @@ const ROLE_DISPLAY_LABELS = {
   hub_admin: 'Hub Admin',
   client: 'Client',
 };
+
+function getUserRoleLabel(user) {
+  const role = user?.role || user?.userType || '';
+  if (role === 'hub_admin') {
+    return user.hubAdminType === HUB_TYPES.READING_SPACE
+      ? 'Reading Space Admin'
+      : 'Hobby Hub Admin';
+  }
+  return ROLE_DISPLAY_LABELS[role] || role;
+}
 
 export function SectionHeading({ title, subtitle, action }) {
   return (
@@ -600,6 +611,7 @@ export function UsersManagementSection({
     userType: 'client',
     assignedLibraryId: libraries[0]?.id || 'lib-oakwood',
     assignedHubId: hubs[0]?.id || 'hub-willow',
+    hubAdminType: HUB_TYPES.HOBBY,
   });
 
   const filtered = users.filter((u) => {
@@ -638,6 +650,7 @@ export function UsersManagementSection({
         userType: 'client',
         assignedLibraryId: libraries[0]?.id || 'lib-oakwood',
         assignedHubId: hubs[0]?.id || 'hub-willow',
+        hubAdminType: HUB_TYPES.HOBBY,
       });
       setShowAdd(false);
     }
@@ -715,18 +728,40 @@ export function UsersManagementSection({
             </select>
           )}
           {form.userType === 'hub_admin' && (
-            <select
-              aria-label="Assigned Hub"
-              value={form.assignedHubId}
-              onChange={(e) => setForm({ ...form, assignedHubId: e.target.value })}
-              className={styles.select}
-            >
-              {hubs.map((hub) => (
-                <option key={hub.id} value={hub.id}>
-                  Hub: {hub.name}
-                </option>
-              ))}
-            </select>
+            <>
+              <select
+                aria-label="Admin Portal Type"
+                value={form.hubAdminType}
+                onChange={(e) => {
+                  const hubAdminType = e.target.value;
+                  const firstHub = hubs.find((hub) => hub.hubType === hubAdminType);
+                  setForm({
+                    ...form,
+                    hubAdminType,
+                    assignedHubId: firstHub?.id || '',
+                  });
+                }}
+                className={styles.select}
+              >
+                <option value={HUB_TYPES.HOBBY}>Hobby Hub Admin</option>
+                <option value={HUB_TYPES.READING_SPACE}>Reading Space Admin</option>
+              </select>
+              <select
+                aria-label="Assigned Hub"
+                value={form.assignedHubId}
+                onChange={(e) => setForm({ ...form, assignedHubId: e.target.value })}
+                className={styles.select}
+                required
+              >
+                {hubs
+                  .filter((hub) => hub.hubType === form.hubAdminType)
+                  .map((hub) => (
+                    <option key={hub.id} value={hub.id}>
+                      Hub: {hub.name}
+                    </option>
+                  ))}
+              </select>
+            </>
           )}
           <button type="submit" className={styles.primaryBtn} style={{ justifyContent: 'center' }}>
             Save User
@@ -829,7 +864,7 @@ export function UsersManagementSection({
                       <p style={{ color: 'var(--adm-muted-fg)' }}>{u.email}</p>
                     </button>
                   </td>
-                  <td>{ROLE_DISPLAY_LABELS[role] || role}</td>
+                  <td>{getUserRoleLabel(u)}</td>
                   <td>{u.readerCard?.joinDate || '—'}</td>
                   <td>
                     <StatusBadge label={status} />
@@ -893,7 +928,7 @@ export function UsersManagementSection({
                 <strong>Email:</strong> {selectedUser.email}
               </p>
               <p>
-                <strong>Role:</strong> {ROLE_DISPLAY_LABELS[selectedUser.role || selectedUser.userType] || (selectedUser.role || selectedUser.userType)}
+                <strong>Role:</strong> {getUserRoleLabel(selectedUser)}
               </p>
               <p>
                 <strong>Reader Card:</strong> {selectedUser.readerCard?.memberId}
@@ -1057,11 +1092,6 @@ export function RolesPermissionsSection({ users, onReassignRole }) {
   );
 }
 
-const ADMIN_ROLE_LABELS = {
-  library_admin: 'Library Administrator',
-  hub_admin: 'Hobby Space Administrator',
-};
-
 function resolveAdminVenueId(adminUser, orgs) {
   if (adminUser.assignedLibraryId && orgs.some((o) => o.id === adminUser.assignedLibraryId)) {
     return adminUser.assignedLibraryId;
@@ -1110,6 +1140,9 @@ export function DirectorySection({
               homeBranch: selectedOrg.name,
               assignedLibraryId: selectedOrg.kind === 'Library' ? selectedOrg.id : '',
               assignedHubIds: selectedOrg.kind === 'Hobby Hub' ? [selectedOrg.id] : [],
+              ...(selectedOrg.kind === 'Hobby Hub'
+                ? { hubAdminType: selectedOrg.hubType || HUB_TYPES.HOBBY }
+                : {}),
             }
           : {
               homeBranch: 'Unassigned',
@@ -1163,7 +1196,7 @@ export function DirectorySection({
               Administrators Management
             </h1>
             <p className={styles.sectionSub}>
-              Assign Library and Hobby Space Administrators to venues and manage their status.
+              Assign Library, Hobby Hub, and Reading Space Administrators to venues and manage their status.
             </p>
           </div>
         </div>
@@ -1178,14 +1211,13 @@ export function DirectorySection({
           <div className={styles.card} style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
             <p style={{ fontWeight: 600 }}>No administrators found.</p>
             <p style={{ fontSize: '0.82rem', color: 'var(--adm-muted-fg)', marginTop: '0.25rem' }}>
-              Library and Hobby Space Administrators added via User Management will appear here.
+              Library, Hobby Hub, and Reading Space Administrators added via User Management will appear here.
             </p>
           </div>
         ) : (
           <div className={styles.adminGrid2}>
             {admins.map((u) => {
-              const role = u.role || u.userType;
-              const roleLabel = ADMIN_ROLE_LABELS[role] || role;
+              const roleLabel = getUserRoleLabel(u);
               const status = u.readerCard?.status || 'Active';
               const isRowBusy = Boolean(inFlightByEmail[u.email]);
               const currentVenueId =
@@ -1325,7 +1357,7 @@ export function DirectorySection({
                 <div>
                   <p style={{ fontWeight: 600 }}>{u.name}</p>
                   <p style={{ fontSize: '0.75rem', color: 'var(--adm-muted-fg)' }}>
-                    {u.email} · {ROLE_DISPLAY_LABELS[role] || role}
+                    {u.email} · {getUserRoleLabel(u)}
                   </p>
                 </div>
                 <StatusBadge label={status} />
@@ -1363,24 +1395,28 @@ export function DirectorySection({
 export function VerificationCenterSection({ verifications, onDecision }) {
   const [tab, setTab] = useState('Library');
   const [reasons, setReasons] = useState({});
-  const filtered = verifications.filter((v) => v.type === tab);
+  const getVerificationType = (item) =>
+    item.type === 'Hobby Hub' && item.hubType === HUB_TYPES.READING_SPACE
+      ? 'Reading Space'
+      : item.type;
+  const filtered = verifications.filter((item) => getVerificationType(item) === tab);
 
   return (
     <div className={styles.stackMd}>
       <SectionHeading
         title="Verification Center"
-        subtitle="Approve, reject, or request more info for Libraries, Hobby Hubs, and Sellers."
+        subtitle="Approve, reject, or request more info for Libraries, Hobby Hubs, Reading Spaces, and Sellers."
       />
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-        {['Library', 'Hobby Hub', 'Seller'].map((type) => (
+        {['Library', 'Hobby Hub', 'Reading Space', 'Seller'].map((type) => (
           <button
             key={type}
             type="button"
             onClick={() => setTab(type)}
             className={`${styles.pillBtn} ${tab === type ? styles.pillBtnActive : ''}`}
           >
-            {type}s ({verifications.filter((v) => v.type === type).length})
+            {type}s ({verifications.filter((item) => getVerificationType(item) === type).length})
           </button>
         ))}
       </div>
@@ -1397,7 +1433,13 @@ export function VerificationCenterSection({ verifications, onDecision }) {
                 </p>
                 {(v.location || v.openingHours || v.phone) && (
                   <p style={{ fontSize: '0.74rem', color: 'var(--adm-muted-fg)', marginTop: '0.2rem' }}>
-                    {[v.location, v.openingHours, v.phone].filter(Boolean).join(' · ')}
+                    {[
+                      v.locations?.length ? v.locations.join(', ') : v.location,
+                      v.openingHours,
+                      v.phone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 )}
               </div>
@@ -1496,7 +1538,12 @@ export function OrgsOversightSection({ orgs, users = [], loading = false, onTogg
   };
 
   const handleViewAsAdmin = (org, assignedAdmin) => {
-    const baseRoute = org.kind === 'Library' ? '/library-admin' : '/hub-admin';
+    const baseRoute =
+      org.kind === 'Library'
+        ? '/library-admin'
+        : org.hubType === 'Reading_Space_Hub'
+          ? '/reading-space-admin'
+          : '/hobby-hub-admin';
     const params = new URLSearchParams({
       venueId: org.id,
       oversight: 'readonly',

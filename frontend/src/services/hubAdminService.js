@@ -263,19 +263,36 @@ function saveDb(db) {
 }
 
 export const hubAdminService = {
-  async loadDashboard(assignedHubIds = ['hub-willow', 'hub-riverside'], activeHubId = null, { simulateError = false } = {}) {
+  getHubs() {
+    return Object.values(loadDb().hubs);
+  },
+
+  async loadDashboard(
+    assignedHubIds = ['hub-willow', 'hub-riverside'],
+    activeHubId = null,
+    { simulateError = false, requiredHubType = '' } = {}
+  ) {
     await delay(180);
     if (simulateError) {
       throw new Error('Could not reach Hub management service.');
     }
     const db = loadDb();
-    const allowedIds = Array.isArray(assignedHubIds) && assignedHubIds.length > 0
+    const allowedIds = Array.isArray(assignedHubIds)
       ? assignedHubIds
-      : ['hub-willow'];
+      : requiredHubType
+        ? []
+        : ['hub-willow'];
     const assignedHubs = allowedIds
       .map((id) => db.hubs[id])
       .filter(Boolean);
-    const fallbackHubs = assignedHubs.length > 0 ? assignedHubs : Object.values(db.hubs);
+    const scopedHubs = requiredHubType
+      ? assignedHubs.filter((assignedHub) => assignedHub.Hub_Type === requiredHubType)
+      : assignedHubs;
+    if (requiredHubType && scopedHubs.length === 0) {
+      throw new Error('No assigned hubs are available for this administrator portal.');
+    }
+    const fallbackHubs =
+      scopedHubs.length > 0 ? scopedHubs : Object.values(db.hubs);
     const hub =
       fallbackHubs.find((h) => h.Hub_ID === activeHubId) || fallbackHubs[0];
 
@@ -338,6 +355,12 @@ export const hubAdminService = {
     const existing = db.hubs[id];
     const capacity = Number(payload.Capacity ?? existing?.Capacity ?? 16) || 16;
     const price = Number(payload.Price_per_Hour ?? existing?.Price_per_Hour ?? 14) || 14;
+    const primaryLocation = String(
+      payload.Location || existing?.Location || 'Oakwood District'
+    ).trim();
+    const locations = Array.isArray(payload.Locations)
+      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : existing?.Locations || [primaryLocation];
     const nextHub = {
       Hub_ID: id,
       Hub_Name: String(payload.Hub_Name || existing?.Hub_Name || 'Neighborhood Hobby Hub').trim(),
@@ -345,7 +368,8 @@ export const hubAdminService = {
       Opening_Hours: String(
         payload.Opening_Hours || existing?.Opening_Hours || '9:00 AM – 8:00 PM'
       ).trim(),
-      Location: String(payload.Location || existing?.Location || 'Oakwood District').trim(),
+      Location: primaryLocation,
+      Locations: locations.length ? locations : [primaryLocation],
       Hub_Type: payload.Hub_Type || existing?.Hub_Type || 'Hobby_Hub',
       Summary: String(
         payload.Summary ||
@@ -411,12 +435,21 @@ export const hubAdminService = {
     await delay(140);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
+    const location = String(updates.Location || '').trim();
+    const submittedLocations = Array.isArray(updates.Locations)
+      ? updates.Locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+      : (db.hubs[hubId].Locations || []).slice(1);
+    const locations = [
+      location,
+      ...submittedLocations.filter((entry) => entry !== location),
+    ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
     db.hubs[hubId] = {
       ...db.hubs[hubId],
       Hub_Name: String(updates.Hub_Name || '').trim(),
       Phone: String(updates.Phone || '').trim(),
       Opening_Hours: String(updates.Opening_Hours || '').trim(),
-      Location: String(updates.Location || '').trim(),
+      Location: location,
+      Locations: locations,
       Price_per_Hour: Number(updates.Price_per_Hour ?? db.hubs[hubId].Price_per_Hour),
       Capacity: Number(updates.Capacity ?? db.hubs[hubId].Capacity),
     };
@@ -551,23 +584,35 @@ export const hubAdminService = {
     await delay(130);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
-    if (!db.rooms.some((room) => room.Room_ID === payload.Room_ID && room.Hub_ID === hubId)) {
+    const room = db.rooms.find(
+      (item) => item.Room_ID === payload.Room_ID && item.Hub_ID === hubId
+    );
+    if (!room) {
       throw new Error('Select a room or space that belongs to the selected hub.');
     }
+    const slotPayload =
+      db.hubs[hubId].Hub_Type === 'Hobby_Hub'
+        ? {
+            ...payload,
+            Available_Places: Number(room.Capacity),
+            Capacity: Number(room.Capacity),
+            Price: Number(room.Price_per_hour),
+          }
+        : payload;
 
     if (existingId) {
       if (!db.listedBookings.some((slot) => slot.Listing_ID === existingId)) {
         throw new Error('Booking slot not found.');
       }
       db.listedBookings = db.listedBookings.map((s) =>
-        s.Listing_ID === existingId ? { ...s, ...payload, Hub_ID: hubId } : s
+        s.Listing_ID === existingId ? { ...s, ...slotPayload, Hub_ID: hubId } : s
       );
     } else {
       db.listedBookings = [
         {
           Listing_ID: `LB-${Math.floor(400 + Math.random() * 599)}`,
           Hub_ID: hubId,
-          ...payload,
+          ...slotPayload,
         },
         ...db.listedBookings,
       ];
@@ -580,9 +625,18 @@ export const hubAdminService = {
     await delay(160);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
-    if (!db.rooms.some((room) => room.Room_ID === Room_ID && room.Hub_ID === hubId)) {
+    const room = db.rooms.find(
+      (item) => item.Room_ID === Room_ID && item.Hub_ID === hubId
+    );
+    if (!room) {
       throw new Error('Select a room or space that belongs to the selected hub.');
     }
+    const isHobbyHub = db.hubs[hubId].Hub_Type === 'Hobby_Hub';
+    const slotCapacity = Number(isHobbyHub ? room.Capacity : Capacity);
+    const slotPrice = Number(isHobbyHub ? room.Price_per_hour : Price);
+    const slotAvailablePlaces = Number(
+      isHobbyHub ? room.Capacity : (Available_Places ?? Capacity)
+    );
     const base = new Date(`${startDate}T12:00:00`);
     const created = [];
     for (let i = 0; i < daysCount; i += 1) {
@@ -596,9 +650,9 @@ export const hubAdminService = {
         Date: d.toISOString().slice(0, 10),
         Start_Time,
         End_Time,
-        Available_Places: Number(Available_Places ?? Capacity),
-        Capacity: Number(Capacity),
-        Price: Number(Price),
+        Available_Places: slotAvailablePlaces,
+        Capacity: slotCapacity,
+        Price: slotPrice,
         Status: 'Open',
       });
     }

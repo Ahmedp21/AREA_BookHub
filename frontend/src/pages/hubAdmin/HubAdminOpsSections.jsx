@@ -49,38 +49,55 @@ function defaultSlotType(hubType) {
 
 function createSlotForm(hub, rooms, slot = null) {
   const hubType = hub?.Hub_Type || 'Hobby_Hub';
+  const isReadingSpace = hubType === 'Reading_Space_Hub';
+  const roomId =
+    slot?.Room_ID ||
+    (isReadingSpace
+      ? rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || ''
+      : '');
+  const room = rooms.find((item) => item.Room_ID === roomId);
+  const capacity = isReadingSpace
+    ? slot?.Capacity ?? 6
+    : room?.Capacity ?? '';
   return {
     Hub_Type: hubType,
     Hub_ID: hub?.Hub_ID || slot?.Hub_ID || '',
-    Room_ID:
-      slot?.Room_ID ||
-      rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID ||
-      '',
+    Room_ID: roomId,
     Type: slot?.Type || defaultSlotType(hubType),
     Date: slot?.Date || new Date().toISOString().slice(0, 10),
     Start_Time: slot?.Start_Time || '10:00',
     End_Time: slot?.End_Time || '12:00',
-    Available_Places: slot?.Available_Places ?? 6,
-    Capacity: slot?.Capacity ?? 6,
-    Price: slot?.Price ?? 14,
+    Available_Places: isReadingSpace
+      ? slot?.Available_Places ?? 6
+      : capacity,
+    Capacity: capacity,
+    Price: isReadingSpace
+      ? slot?.Price ?? 14
+      : room?.Price_per_hour ?? '',
     Status: slot?.Status || 'Open',
   };
 }
 
 function createBulkForm(hub, rooms) {
   const hubType = hub?.Hub_Type || 'Hobby_Hub';
+  const isReadingSpace = hubType === 'Reading_Space_Hub';
+  const roomId = isReadingSpace
+    ? rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || ''
+    : '';
+  const room = rooms.find((item) => item.Room_ID === roomId);
+  const capacity = isReadingSpace ? 6 : room?.Capacity ?? '';
   return {
     Hub_Type: hubType,
     Hub_ID: hub?.Hub_ID || '',
-    Room_ID: rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || '',
+    Room_ID: roomId,
     Type: defaultSlotType(hubType),
     startDate: new Date().toISOString().slice(0, 10),
     daysCount: 5,
     Start_Time: '10:00',
     End_Time: '12:00',
-    Available_Places: 6,
-    Capacity: 6,
-    Price: 15,
+    Available_Places: capacity,
+    Capacity: capacity,
+    Price: isReadingSpace ? 15 : room?.Price_per_hour ?? '',
   };
 }
 
@@ -101,20 +118,15 @@ export function HubSchedulesSection({
   const [dateFilter, setDateFilter] = useState('');
   const [placesFilter, setPlacesFilter] = useState('');
   const initialHub = hubs.find((hub) => hub.Hub_ID === initialHubId) || hubs[0];
-  const hubTypeOptions = HUB_TYPE_OPTIONS.filter((type) =>
-    hubs.some((hub) => hub.Hub_Type === type.value)
-  );
+  const isReadingSpace = initialHub?.Hub_Type === 'Reading_Space_Hub';
   const [form, setForm] = useState(() => createSlotForm(initialHub, rooms));
   const [bulkForm, setBulkForm] = useState(() => createBulkForm(initialHub, rooms));
   const formIsReadingSpace = form.Hub_Type === 'Reading_Space_Hub';
   const bulkIsReadingSpace = bulkForm.Hub_Type === 'Reading_Space_Hub';
-  const formHubs = hubs.filter((hub) => hub.Hub_Type === form.Hub_Type);
-  const bulkHubs = hubs.filter((hub) => hub.Hub_Type === bulkForm.Hub_Type);
   const formRooms = rooms.filter((room) => room.Hub_ID === form.Hub_ID);
   const bulkRooms = rooms.filter((room) => room.Hub_ID === bulkForm.Hub_ID);
 
   const getRoomName = (id) => rooms.find((r) => r.Room_ID === id)?.Name || 'Studio Desk';
-  const getHubName = (id) => hubs.find((hub) => hub.Hub_ID === id)?.Hub_Name || 'Hub';
   const getHubTypeName = (hubType) =>
     HUB_TYPE_OPTIONS.find((type) => type.value === hubType)?.label || 'Hub';
   const priceOptions = useMemo(
@@ -130,30 +142,28 @@ export function HubSchedulesSection({
   );
   const placesOptions = useMemo(
     () =>
-      [...new Set(listedBookings.map((slot) => String(slot.Available_Places ?? '')))]
+      [...new Set(listedBookings.map((slot) => String(
+        isReadingSpace ? slot.Available_Places ?? '' : slot.Capacity ?? ''
+      )))]
         .filter(Boolean)
         .sort((a, b) => Number(a) - Number(b)),
-    [listedBookings]
+    [isReadingSpace, listedBookings]
   );
   const filteredSlots = useMemo(() => {
     const query = scheduleSearch.trim().toLowerCase();
-    const resolveHubName = (id) =>
-      hubs.find((hub) => hub.Hub_ID === id)?.Hub_Name || 'Hub';
     const resolveRoomName = (id) =>
       rooms.find((room) => room.Room_ID === id)?.Name || 'Studio Desk';
     return listedBookings.filter((slot) => {
-      const availabilityLabel =
-        slot.Hub_Type === 'Reading_Space_Hub' ? 'Places Free' : 'Available Places';
+      const countLabel = isReadingSpace ? 'Places Free' : 'Capacity';
+      const countValue = isReadingSpace ? slot.Available_Places : slot.Capacity;
       const values = [
         HUB_TYPE_OPTIONS.find((type) => type.value === slot.Hub_Type)?.label || 'Hub',
-        slot.Hub_Name || resolveHubName(slot.Hub_ID),
         resolveRoomName(slot.Room_ID),
         slot.Type,
         slot.Listing_ID,
         slot.Date,
-        `${slot.Start_Time}–${slot.End_Time}`,
-        availabilityLabel,
-        slot.Available_Places,
+        countLabel,
+        countValue,
         slot.Price,
         `$${slot.Price}/hr`,
       ];
@@ -163,32 +173,12 @@ export function HubSchedulesSection({
         matchesSearch &&
         (!priceFilter || String(slot.Price ?? '') === priceFilter) &&
         (!dateFilter || slot.Date === dateFilter) &&
-        (!placesFilter || String(slot.Available_Places ?? '') === placesFilter)
+        (!placesFilter ||
+          String(isReadingSpace ? slot.Available_Places ?? '' : slot.Capacity ?? '') ===
+            placesFilter)
       );
     });
-  }, [dateFilter, hubs, listedBookings, placesFilter, priceFilter, rooms, scheduleSearch]);
-
-  const changeFormHubType = (hubType) => {
-    const nextHub = hubs.find((hub) => hub.Hub_Type === hubType);
-    setForm((current) => ({
-      ...current,
-      Hub_Type: hubType,
-      Hub_ID: nextHub?.Hub_ID || '',
-      Room_ID: rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
-      Type: defaultSlotType(hubType),
-    }));
-  };
-
-  const changeBulkHubType = (hubType) => {
-    const nextHub = hubs.find((hub) => hub.Hub_Type === hubType);
-    setBulkForm((current) => ({
-      ...current,
-      Hub_Type: hubType,
-      Hub_ID: nextHub?.Hub_ID || '',
-      Room_ID: rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
-      Type: defaultSlotType(hubType),
-    }));
-  };
+  }, [dateFilter, isReadingSpace, listedBookings, placesFilter, priceFilter, rooms, scheduleSearch]);
 
   return (
     <div className={styles.pageStack}>
@@ -196,7 +186,7 @@ export function HubSchedulesSection({
         <div>
           <h1 className={styles.pageTitle}>Booking Schedules</h1>
           <p className={styles.pageSub}>
-            Manage slots across your assigned reading spaces and hobby hubs.
+            Manage schedule slots for your hub.
           </p>
         </div>
 
@@ -232,7 +222,15 @@ export function HubSchedulesSection({
       <FilterBar
         searchValue={scheduleSearch}
         onSearchChange={setScheduleSearch}
-        searchPlaceholder="Search type, hub, room, date, time, places, or price..."
+        searchPlaceholder={`Search type, room, date, ${
+          isReadingSpace ? 'places' : 'capacity'
+        }, or price...`}
+        onReset={() => {
+          setScheduleSearch('');
+          setPriceFilter('');
+          setDateFilter('');
+          setPlacesFilter('');
+        }}
         filters={[
           {
             key: 'price',
@@ -259,11 +257,11 @@ export function HubSchedulesSection({
           },
           {
             key: 'places',
-            label: 'Available Places',
+            label: isReadingSpace ? 'Available Places' : 'Capacity',
             value: placesFilter,
             onChange: setPlacesFilter,
             options: [
-              { value: '', label: 'Places' },
+              { value: '', label: isReadingSpace ? 'Places' : 'Capacity' },
               ...placesOptions.map((places) => ({
                 value: places,
                 label: places,
@@ -284,38 +282,38 @@ export function HubSchedulesSection({
             render: (s) => getHubTypeName(s.Hub_Type),
           },
           {
-            key: 'Hub_Name',
-            header: 'Hub',
-            render: (s) => s.Hub_Name || getHubName(s.Hub_ID),
-          },
-          {
             key: 'Room_ID',
-            header: 'Room / Space',
+            header: isReadingSpace ? 'Room / Space' : 'Room',
             render: (s) => (
               <div>
                 <strong>{getRoomName(s.Room_ID)}</strong>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  {s.Type} · <code>{s.Listing_ID}</code>
-                </p>
+                {isReadingSpace && (
+                  <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    {s.Type} · <code>{s.Listing_ID}</code>
+                  </p>
+                )}
               </div>
             ),
           },
           { key: 'Date', header: 'Date', render: (s) => s.Date },
-          { key: 'Time', header: 'Time', render: (s) => `${s.Start_Time}–${s.End_Time}` },
-          {
-            key: 'Available_Places',
-            header: 'Availability',
-            render: (s) => (
-              <div>
-                <strong>
-                  {s.Hub_Type === 'Reading_Space_Hub' ? 'Places Free' : 'Available Places'}
-                </strong>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  {s.Available_Places}
-                </p>
-              </div>
-            ),
-          },
+          isReadingSpace
+            ? {
+                key: 'Available_Places',
+                header: 'Availability',
+                render: (s) => (
+                  <div>
+                    <strong>Places Free</strong>
+                    <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      {s.Available_Places}
+                    </p>
+                  </div>
+                ),
+              }
+            : {
+                key: 'Capacity',
+                header: 'Capacity',
+                render: (s) => `${s.Capacity ?? rooms.find((room) => room.Room_ID === s.Room_ID)?.Capacity ?? 0} places`,
+              },
           { key: 'Price', header: 'Price', render: (s) => `$${s.Price}/hr` },
         ]}
         renderActions={(s) => (
@@ -355,6 +353,7 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
+              disabled={!form.Room_ID}
               onClick={async () => {
                 const {
                   Hub_ID: hubId,
@@ -365,7 +364,11 @@ export function HubSchedulesSection({
                   hubId,
                   {
                     ...slotData,
-                    Available_Places: Number(slotData.Available_Places),
+                    Available_Places: Number(
+                      formIsReadingSpace
+                        ? slotData.Available_Places
+                        : slotData.Capacity
+                    ),
                     Capacity: Number(slotData.Capacity),
                     Price: Number(slotData.Price),
                   },
@@ -381,48 +384,30 @@ export function HubSchedulesSection({
         }
       >
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Type</span>
-          <select
-            value={form.Hub_Type}
-            onChange={(e) => changeFormHubType(e.target.value)}
-            className={styles.fieldControl}
-          >
-            {hubTypeOptions.map((type) => (
-              <option key={type.value} value={type.value}>{type.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Hub</span>
-          <select
-            value={form.Hub_ID}
-            onChange={(e) => {
-              const nextHub = formHubs.find((hub) => hub.Hub_ID === e.target.value);
-              setForm((current) => ({
-                ...current,
-                Hub_ID: nextHub?.Hub_ID || '',
-                Room_ID:
-                  rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
-                Type:
-                  current.Hub_Type === nextHub?.Hub_Type
-                    ? current.Type
-                    : defaultSlotType(nextHub?.Hub_Type),
-              }));
-            }}
-            className={styles.fieldControl}
-          >
-            {formHubs.map((hub) => (
-              <option key={hub.Hub_ID} value={hub.Hub_ID}>{hub.Hub_Name}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
           <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Space' : 'Room'}</span>
           <select
             value={form.Room_ID}
-            onChange={(e) => setForm({ ...form, Room_ID: e.target.value })}
+            onChange={(e) => {
+              const Room_ID = e.target.value;
+              const selectedRoom = formRooms.find((room) => room.Room_ID === Room_ID);
+              setForm((current) => ({
+                ...current,
+                Room_ID,
+                ...(formIsReadingSpace
+                  ? {}
+                  : {
+                      Available_Places: selectedRoom?.Capacity ?? current.Available_Places,
+                      Capacity: selectedRoom?.Capacity ?? current.Capacity,
+                      Price: selectedRoom?.Price_per_hour ?? current.Price,
+                    }),
+              }));
+            }}
             className={styles.fieldControl}
+            required
           >
+            <option value="" disabled>
+              Select a {formIsReadingSpace ? 'space' : 'room'} first
+            </option>
             {formRooms.map((r) => (
               <option key={r.Room_ID} value={r.Room_ID}>
                 {r.Name}
@@ -439,58 +424,65 @@ export function HubSchedulesSection({
             className={styles.fieldControl}
           />
         </label>
-        <div className={styles.twoCol}>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>Start_Time</span>
-            <input
-              type="time"
-              value={form.Start_Time}
-              onChange={(e) => setForm({ ...form, Start_Time: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>End_Time</span>
-            <input
-              type="time"
-              value={form.End_Time}
-              onChange={(e) => setForm({ ...form, End_Time: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-        </div>
-        <div className={styles.twoCol}>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Places Free' : 'Available Places'}</span>
-            <input
-              type="number"
-              min="0"
-              value={form.Available_Places}
-              onChange={(e) => setForm({ ...form, Available_Places: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Space Capacity' : 'Room Capacity'}</span>
-            <input
-              type="number"
-              min="1"
-              value={form.Capacity}
-              onChange={(e) => setForm({ ...form, Capacity: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-        </div>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Price ($/hr)</span>
-          <input
-            type="number"
-            min="1"
-            value={form.Price}
-            onChange={(e) => setForm({ ...form, Price: e.target.value })}
-            className={styles.fieldControl}
-          />
-        </label>
+        {formIsReadingSpace ? (
+          <>
+            <div className={styles.twoCol}>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Places Free</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.Available_Places}
+                  onChange={(e) =>
+                    setForm({ ...form, Available_Places: e.target.value })
+                  }
+                  className={styles.fieldControl}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Space Capacity</span>
+                <input
+                  type="number"
+                  min="1"
+                  value={form.Capacity}
+                  onChange={(e) => setForm({ ...form, Capacity: e.target.value })}
+                  className={styles.fieldControl}
+                />
+              </label>
+            </div>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Price ($/hr)</span>
+              <input
+                type="number"
+                min="1"
+                value={form.Price}
+                onChange={(e) => setForm({ ...form, Price: e.target.value })}
+                className={styles.fieldControl}
+              />
+            </label>
+          </>
+        ) : (
+          <div className={styles.twoCol}>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Room Capacity</span>
+              <input
+                type="number"
+                value={form.Capacity}
+                readOnly
+                className={styles.fieldControl}
+              />
+            </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Price per Hour ($)</span>
+              <input
+                type="number"
+                value={form.Price}
+                readOnly
+                className={styles.fieldControl}
+              />
+            </label>
+          </div>
+        )}
       </FormDrawer>
 
       {/* Bulk recurring slots drawer */}
@@ -505,6 +497,7 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
+              disabled={!bulkForm.Room_ID}
               onClick={async () => {
                 const {
                   Hub_ID: hubId,
@@ -514,7 +507,11 @@ export function HubSchedulesSection({
                 await onBulkCreate(hubId, {
                   ...slotData,
                   daysCount: Math.max(1, Math.min(14, Number(bulkForm.daysCount))),
-                  Available_Places: Number(bulkForm.Available_Places),
+                  Available_Places: Number(
+                    bulkIsReadingSpace
+                      ? bulkForm.Available_Places
+                      : bulkForm.Capacity
+                  ),
                   Capacity: Number(bulkForm.Capacity),
                   Price: Number(bulkForm.Price),
                 });
@@ -528,48 +525,30 @@ export function HubSchedulesSection({
         }
       >
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>Type</span>
-          <select
-            value={bulkForm.Hub_Type}
-            onChange={(e) => changeBulkHubType(e.target.value)}
-            className={styles.fieldControl}
-          >
-            {hubTypeOptions.map((type) => (
-              <option key={type.value} value={type.value}>{type.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Hub</span>
-          <select
-            value={bulkForm.Hub_ID}
-            onChange={(e) => {
-              const nextHub = bulkHubs.find((hub) => hub.Hub_ID === e.target.value);
-              setBulkForm((current) => ({
-                ...current,
-                Hub_ID: nextHub?.Hub_ID || '',
-                Room_ID:
-                  rooms.find((room) => room.Hub_ID === nextHub?.Hub_ID)?.Room_ID || '',
-                Type:
-                  current.Hub_Type === nextHub?.Hub_Type
-                    ? current.Type
-                    : defaultSlotType(nextHub?.Hub_Type),
-              }));
-            }}
-            className={styles.fieldControl}
-          >
-            {bulkHubs.map((hub) => (
-              <option key={hub.Hub_ID} value={hub.Hub_ID}>{hub.Hub_Name}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
           <span className={styles.fieldLabel}>{bulkIsReadingSpace ? 'Space' : 'Room'}</span>
           <select
             value={bulkForm.Room_ID}
-            onChange={(e) => setBulkForm({ ...bulkForm, Room_ID: e.target.value })}
+            onChange={(e) => {
+              const Room_ID = e.target.value;
+              const selectedRoom = bulkRooms.find((room) => room.Room_ID === Room_ID);
+              setBulkForm((current) => ({
+                ...current,
+                Room_ID,
+                ...(bulkIsReadingSpace
+                  ? {}
+                  : {
+                      Available_Places: selectedRoom?.Capacity ?? current.Available_Places,
+                      Capacity: selectedRoom?.Capacity ?? current.Capacity,
+                      Price: selectedRoom?.Price_per_hour ?? current.Price,
+                    }),
+              }));
+            }}
             className={styles.fieldControl}
+            required
           >
+            <option value="" disabled>
+              Select a {bulkIsReadingSpace ? 'space' : 'room'} first
+            </option>
             {bulkRooms.map((r) => (
               <option key={r.Room_ID} value={r.Room_ID}>
                 {r.Name}
@@ -599,62 +578,65 @@ export function HubSchedulesSection({
             />
           </label>
         </div>
-        <div className={styles.twoCol}>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>Start_Time</span>
-            <input
-              type="time"
-              value={bulkForm.Start_Time}
-              onChange={(e) => setBulkForm({ ...bulkForm, Start_Time: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>End_Time</span>
-            <input
-              type="time"
-              value={bulkForm.End_Time}
-              onChange={(e) => setBulkForm({ ...bulkForm, End_Time: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-        </div>
-        <div className={styles.twoCol}>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>
-              {bulkIsReadingSpace ? 'Places Free' : 'Available Places'}
-            </span>
-            <input
-              type="number"
-              min="0"
-              value={bulkForm.Available_Places}
-              onChange={(e) => setBulkForm({ ...bulkForm, Available_Places: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>
-              {bulkIsReadingSpace ? 'Space Capacity' : 'Room Capacity'}
-            </span>
-            <input
-              type="number"
-              min="1"
-              value={bulkForm.Capacity}
-              onChange={(e) => setBulkForm({ ...bulkForm, Capacity: e.target.value })}
-              className={styles.fieldControl}
-            />
-          </label>
-        </div>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Price ($/hr)</span>
-          <input
-            type="number"
-            min="1"
-            value={bulkForm.Price}
-            onChange={(e) => setBulkForm({ ...bulkForm, Price: e.target.value })}
-            className={styles.fieldControl}
-          />
-        </label>
+        {bulkIsReadingSpace ? (
+          <>
+            <div className={styles.twoCol}>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Places Free</span>
+                <input
+                  type="number"
+                  min="0"
+                  value={bulkForm.Available_Places}
+                  onChange={(e) =>
+                    setBulkForm({ ...bulkForm, Available_Places: e.target.value })
+                  }
+                  className={styles.fieldControl}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Space Capacity</span>
+                <input
+                  type="number"
+                  min="1"
+                  value={bulkForm.Capacity}
+                  onChange={(e) => setBulkForm({ ...bulkForm, Capacity: e.target.value })}
+                  className={styles.fieldControl}
+                />
+              </label>
+            </div>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Price ($/hr)</span>
+              <input
+                type="number"
+                min="1"
+                value={bulkForm.Price}
+                onChange={(e) => setBulkForm({ ...bulkForm, Price: e.target.value })}
+                className={styles.fieldControl}
+              />
+            </label>
+          </>
+        ) : (
+          <div className={styles.twoCol}>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Room Capacity</span>
+              <input
+                type="number"
+                value={bulkForm.Capacity}
+                readOnly
+                className={styles.fieldControl}
+              />
+            </label>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Price per Hour ($)</span>
+              <input
+                type="number"
+                value={bulkForm.Price}
+                readOnly
+                className={styles.fieldControl}
+              />
+            </label>
+          </div>
+        )}
       </FormDrawer>
     </div>
   );

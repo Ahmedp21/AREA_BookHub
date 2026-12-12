@@ -5,7 +5,6 @@ import { useRouter } from '../context/RouterContext';
 import {
   canRoleAccessPath,
   getDashboardPathForRole,
-  normalizeRole,
 } from '../config/roles';
 import styles from './AuthForms.module.css';
 
@@ -57,15 +56,14 @@ export default function SignInForm({ onSwitchToSignUp }) {
     try {
       const account = await signIn({ email: email.trim(), password });
       notify(`Welcome back, ${account.name}`);
-      const role = normalizeRole(account);
-      const defaultTarget = getDashboardPathForRole(role);
+      const defaultTarget = getDashboardPathForRole(account);
       const rawRedirect = searchParams.get('redirect');
       const safeRedirect =
         rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
           ? rawRedirect
           : '';
       const target =
-        safeRedirect && canRoleAccessPath(role, safeRedirect)
+        safeRedirect && canRoleAccessPath(account, safeRedirect)
           ? safeRedirect
           : defaultTarget;
       navigate(target);

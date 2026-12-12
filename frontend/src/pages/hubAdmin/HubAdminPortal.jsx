@@ -14,7 +14,7 @@ import {
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
-import { normalizeRole, ROLES } from '../../config/roles';
+import { getHubAdminType, HUB_TYPES, normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -33,49 +33,45 @@ import {
   HubSchedulesSection,
 } from './HubAdminOpsSections';
 
-function sectionFromPath(pathname) {
-  if (!pathname || pathname === '/hub-admin' || pathname === '/hub-admin/') {
+function sectionFromPath(pathname, basePath) {
+  if (!pathname || pathname === basePath || pathname === `${basePath}/`) {
     return 'overview';
   }
-  return pathname.replace(/^\/hub-admin\//, '').split('/')[0] || 'overview';
+  return pathname.replace(`${basePath}/`, '').split('/')[0] || 'overview';
 }
 
-export default function HubAdminPortal() {
-  const { user } = useAuth();
+export default function HubAdminPortal({
+  hubType = HUB_TYPES.HOBBY,
+  basePath = '/hobby-hub-admin',
+}) {
+  const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
   const { pathname, searchParams, navigate } = useRouter();
   const venueIdParam = searchParams.get('venueId');
   const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
+  const isReadingSpace = hubType === HUB_TYPES.READING_SPACE;
+  const defaultHubId = isReadingSpace ? 'hub-riverside' : 'hub-willow';
 
-  const [section, setSection] = useState(() => sectionFromPath(pathname));
-  const [selectedHubId, setSelectedHubId] = useState(
-    () => venueIdParam || user?.assignedHubIds?.[0] || 'hub-willow'
-  );
+  const [section, setSection] = useState(() => sectionFromPath(pathname, basePath));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [approvalDismissed, setApprovalDismissed] = useState(false);
 
   useEffect(() => {
-    setSection(sectionFromPath(pathname));
-  }, [pathname]);
-
-  useEffect(() => {
-    if (venueIdParam) {
-      setSelectedHubId(venueIdParam);
-    }
-  }, [venueIdParam]);
+    setSection(sectionFromPath(pathname, basePath));
+  }, [pathname, basePath]);
 
   const handleSelectSection = useCallback(
     (id) => {
       setSection(id);
-      const next = id === 'overview' ? '/hub-admin' : `/hub-admin/${id}`;
+      const next = id === 'overview' ? basePath : `${basePath}/${id}`;
       const suffix = venueIdParam
         ? `?venueId=${encodeURIComponent(venueIdParam)}&oversight=readonly`
         : '';
       if (pathname !== next) navigate(`${next}${suffix}`, { scrollToTop: false });
     },
-    [pathname, venueIdParam, navigate]
+    [basePath, pathname, venueIdParam, navigate]
   );
 
   const loadData = useCallback(async () => {
@@ -84,10 +80,11 @@ export default function HubAdminPortal() {
     try {
       const assignedIds = venueIdParam
         ? [venueIdParam]
-        : user?.assignedHubIds || ['hub-willow', 'hub-riverside'];
+        : (user?.assignedHubIds || []).slice(0, 1);
       const res = await hubAdminService.loadDashboard(
         assignedIds,
-        venueIdParam || selectedHubId
+        venueIdParam || assignedIds[0] || defaultHubId,
+        { requiredHubType: hubType }
       );
       setData(res);
     } catch (err) {
@@ -95,19 +92,19 @@ export default function HubAdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [venueIdParam, user?.assignedHubIds, selectedHubId]);
+  }, [defaultHubId, hubType, venueIdParam, user?.assignedHubIds]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const isReadingSpace = data?.hub?.Hub_Type === 'Reading_Space_Hub';
+  const dataHubType = data?.hub?.Hub_Type || getHubAdminType(user);
 
   useEffect(() => {
-    if (isReadingSpace && (section === 'equipment' || section === 'categories')) {
+    if (dataHubType === HUB_TYPES.READING_SPACE && (section === 'equipment' || section === 'categories')) {
       handleSelectSection('overview');
     }
-  }, [isReadingSpace, section, handleSelectSection]);
+  }, [dataHubType, section, handleSelectSection]);
 
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
@@ -191,11 +188,11 @@ export default function HubAdminPortal() {
 
   return (
     <AdminLayout
-      roleBadge="Hub Admin"
-      roleTitle="Hub Administrator"
+      roleBadge={isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'}
+      roleTitle={isReadingSpace ? 'Reading Space Administrator' : 'Hobby Hub Administrator'}
       scopeLabel={data.hub.Hub_Name}
       pageTitle={activeNav.label}
-      breadcrumb={`Hub Admin / ${data.hub.Hub_Name} / ${activeNav.label}`}
+      breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.Hub_Name} / ${activeNav.label}`}
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
@@ -255,43 +252,6 @@ export default function HubAdminPortal() {
         </div>
       )}
 
-      {data.assignedHubs.length > 1 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            marginBottom: '1.25rem',
-            padding: '0.75rem 1rem',
-            borderRadius: '16px',
-            border: '1px solid var(--border)',
-            background: 'var(--surface)',
-          }}
-        >
-          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            Assigned Hubs ({data.assignedHubs.length})
-          </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-            {data.assignedHubs.map((h) => (
-              <button
-                key={h.Hub_ID}
-                type="button"
-                onClick={() => setSelectedHubId(h.Hub_ID)}
-                className={
-                  h.Hub_ID === data.hub.Hub_ID
-                    ? `${styles.btnPrimary} ${styles.btnSm}`
-                    : `${styles.btnSecondary} ${styles.btnSm}`
-                }
-              >
-                {h.Hub_Name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {section === 'overview' && (
         <HubOverviewSection data={data} onNavigate={handleSelectSection} />
       )}
@@ -299,11 +259,22 @@ export default function HubAdminPortal() {
       {section === 'profile' && (
         <HubProfileSection
           hub={data.hub}
+          adminUser={user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
             await hubAdminService.updateHubProfile(data.hub.Hub_ID, updates);
             notify('Hub profile updated');
             await loadData();
+          }}
+          onSaveAdmin={async (updates) => {
+            if (blockIfReadOnly()) return;
+            await updateProfile(updates);
+            notify('Administrator details updated');
+          }}
+          onChangePassword={async (payload) => {
+            if (blockIfReadOnly()) return;
+            await changePassword(payload);
+            notify('Password updated');
           }}
         />
       )}

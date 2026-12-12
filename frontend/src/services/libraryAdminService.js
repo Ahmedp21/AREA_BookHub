@@ -346,13 +346,18 @@ export const libraryAdminService = {
       'loc-riverside',
     ].includes(id);
     const existing = db.libraries[id];
+    const primaryLocation = String(
+      payload.Library_Location || existing?.Library_Location || 'Main Street'
+    ).trim();
+    const locations = Array.isArray(payload.Locations)
+      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : existing?.Locations || [primaryLocation];
     const nextLib = {
       Library_ID: id,
       Name: String(payload.Name || existing?.Name || 'Neighborhood Library').trim(),
       Phone: String(payload.Phone || existing?.Phone || '(555) 284-1000').trim(),
-      Library_Location: String(
-        payload.Library_Location || existing?.Library_Location || 'Main Street'
-      ).trim(),
+      Library_Location: primaryLocation,
+      Locations: locations.length ? locations : [primaryLocation],
       Opening_Hours: String(
         payload.Opening_Hours || existing?.Opening_Hours || 'Mon–Sat · 9:00 AM – 8:00 PM'
       ).trim(),
@@ -397,11 +402,20 @@ export const libraryAdminService = {
     await delay(140);
     const db = loadDb();
     const targetId = db.libraries[libraryId] ? libraryId : 'lib-oakwood';
+    const location = String(updates.Library_Location || '').trim();
+    const submittedLocations = Array.isArray(updates.Locations)
+      ? updates.Locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+      : (db.libraries[targetId].Locations || []).slice(1);
+    const locations = [
+      location,
+      ...submittedLocations.filter((entry) => entry !== location),
+    ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
     db.libraries[targetId] = {
       ...db.libraries[targetId],
       Name: String(updates.Name || '').trim(),
       Phone: String(updates.Phone || '').trim(),
-      Library_Location: String(updates.Library_Location || '').trim(),
+      Library_Location: location,
+      Locations: locations,
       Opening_Hours: String(updates.Opening_Hours || '').trim(),
     };
     db.activity = [
