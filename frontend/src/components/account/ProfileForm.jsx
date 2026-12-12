@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Bell, Lock, LogOut, Save, ShieldAlert, UserCheck } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import ConfirmDialog from './ConfirmDialog';
+import StatusBadge from './StatusBadge';
 import styles from './ProfileForm.module.css';
 
 const AVATAR_TONES = [
@@ -29,6 +30,7 @@ export default function ProfileForm({
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [address, setAddress] = useState(user?.address || '');
   const [avatarColor, setAvatarColor] = useState(user?.avatarColor || 'sage');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
   const [profileError, setProfileError] = useState('');
@@ -58,6 +60,7 @@ export default function ProfileForm({
     setName(user.name || '');
     setEmail(user.email || '');
     setPhone(user.phone || '');
+    setAddress(user.address || '');
     setAvatarColor(user.avatarColor || 'sage');
     setAvatarUrl(user.avatarUrl || '');
     if (user.preferences) setPrefs(user.preferences);
@@ -77,7 +80,7 @@ export default function ProfileForm({
 
     setSavingProfile(true);
     try {
-      await onSaveProfile({ name, email, phone, avatarColor, avatarUrl });
+      await onSaveProfile({ name, email, phone, address, avatarColor, avatarUrl });
       notify('Profile updated');
     } catch (err) {
       setProfileError(err.message || 'Could not update profile.');
@@ -139,15 +142,20 @@ export default function ProfileForm({
     }
   };
 
+  const accountStatus = user?.Account_Status || user?.readerCard?.status || 'Active';
+
   return (
     <div className={styles.stack}>
       {/* Profile Details Card */}
       <form onSubmit={handleProfileSubmit} className={styles.card}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.heading}>
-            <UserCheck size={18} aria-hidden="true" />
-            <span>Profile Details</span>
-          </h2>
+          <div className={styles.cardHeaderTop}>
+            <h2 className={styles.heading}>
+              <UserCheck size={18} aria-hidden="true" />
+              <span>Profile Details</span>
+            </h2>
+            <StatusBadge status={accountStatus} />
+          </div>
           <p className={styles.subheading}>
             Keep your reader contact details and avatar up to date.
           </p>
@@ -229,6 +237,15 @@ export default function ProfileForm({
             />
           </label>
           <label className={styles.field}>
+            <span>Address</span>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Street, building, apartment"
+            />
+          </label>
+          <label className={`${styles.field} ${styles.fieldFull}`}>
             <span>Avatar image URL (optional)</span>
             <input
               type="url"

@@ -10,6 +10,7 @@ import { HUB_TYPES, ROLES } from '../config/roles';
 import { useArea } from '../context/AreaContext';
 import { accountService } from '../services/accountService';
 import { systemAdminService } from '../services/systemAdminService';
+import formStyles from './AuthForms.module.css';
 import styles from './AdminPortalAuthSection.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -169,6 +170,21 @@ export default function AdminPortalAuthSection({
 
   return (
     <div className={`${styles.root} ${isCard ? styles.cardVariant : styles.vellumVariant}`}>
+      <label className={styles.field} style={{ marginBottom: '0.15rem' }}>
+        <span className={styles.label}>Admin Portal *</span>
+        <select
+          value={adminPortalValue}
+          onChange={(e) => handleAdminPortalChange(e.target.value)}
+          className={styles.input}
+          aria-label="Administrator type"
+          required
+        >
+          <option value="library">Library Admin</option>
+          <option value="hobby-hub">Hobby Hub Admin</option>
+          <option value="reading-space">Reading Space Admin</option>
+        </select>
+      </label>
+
       <h2 className={styles.formTitle}>{venueLabel} Admin Application</h2>
       <div className={styles.introBanner}>
         <ShieldCheck size={16} className={styles.bannerIcon} aria-hidden="true" />
@@ -364,40 +380,23 @@ export default function AdminPortalAuthSection({
             </label>
           </div>
 
-          <div className={styles.twoCol}>
-            <label className={styles.field}>
-              <span className={styles.label}>Opening Hours *</span>
-              <input
-                type="text"
-                value={openingHours}
-                onChange={(e) => {
-                  setOpeningHours(e.target.value);
-                  setApplyErrors((p) => ({ ...p, openingHours: '' }));
-                }}
-                placeholder="9:00 AM – 8:00 PM"
-                className={styles.input}
-                required
-              />
-              {applyErrors.openingHours && (
-                <span className={styles.fieldError}>{applyErrors.openingHours}</span>
-              )}
-            </label>
-
-            <label className={styles.field}>
-              <span className={styles.label}>Admin Portal *</span>
-              <select
-                value={adminPortalValue}
-                onChange={(e) => handleAdminPortalChange(e.target.value)}
-                className={styles.input}
-                aria-label="Administrator type"
-                required
-              >
-                <option value="library">Library Admin</option>
-                <option value="hobby-hub">Hobby Hub Admin</option>
-                <option value="reading-space">Reading Space Admin</option>
-              </select>
-            </label>
-          </div>
+          <label className={styles.field}>
+            <span className={styles.label}>Opening Hours *</span>
+            <input
+              type="text"
+              value={openingHours}
+              onChange={(e) => {
+                setOpeningHours(e.target.value);
+                setApplyErrors((p) => ({ ...p, openingHours: '' }));
+              }}
+              placeholder="9:00 AM – 8:00 PM"
+              className={styles.input}
+              required
+            />
+            {applyErrors.openingHours && (
+              <span className={styles.fieldError}>{applyErrors.openingHours}</span>
+            )}
+          </label>
 
           <label className={styles.field}>
             <span className={styles.label}>Verification Credentials &amp; Notes *</span>
@@ -434,6 +433,19 @@ export default function AdminPortalAuthSection({
               {applyBusy ? 'Sending to System Admin…' : 'Send Verification Request'}
             </span>
           </button>
+
+          {onSwitchToSignIn && (
+            <p className={formStyles.switchRow}>
+              <span>Already have an account?</span>
+              <button
+                type="button"
+                className={formStyles.secondaryActionBtn}
+                onClick={onSwitchToSignIn}
+              >
+                Sign in
+              </button>
+            </p>
+          )}
         </form>
       )}
     </div>

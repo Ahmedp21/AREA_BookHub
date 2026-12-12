@@ -81,6 +81,7 @@ export function LibraryOverviewSection({ data, onNavigate }) {
           data={monthlyTrend}
           dataKey="rentals"
           color="var(--area-sage)"
+          variant="line"
         />
         <ChartCard
           title="Monthly Orders"
@@ -88,6 +89,7 @@ export function LibraryOverviewSection({ data, onNavigate }) {
           data={monthlyTrend}
           dataKey="orders"
           color="var(--area-amber)"
+          variant="line"
         />
       </div>
 
@@ -680,6 +682,12 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
     URL: '',
     Category_IDs: [],
   });
+  const [listingForm, setListingForm] = useState({
+    Price: '',
+    Quantity: '',
+    Rent_Capability: false,
+    Rent_Price_Per_Week: '',
+  });
 
   const getListingStatus = (bookId) =>
     listings.find((l) => l.Book_ID === bookId)?.Status || 'Active';
@@ -723,6 +731,12 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
       URL: '',
       Category_IDs: categories[0] ? [categories[0].Category_ID] : [],
     });
+    setListingForm({
+      Price: '',
+      Quantity: '',
+      Rent_Capability: false,
+      Rent_Price_Per_Week: '',
+    });
     setDrawerOpen(true);
   };
 
@@ -764,6 +778,51 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
       setFormError('Please provide a digital reader URL for Digital/Both books.');
       return;
     }
+
+    if (!editingBook) {
+      if (
+        listingForm.Price === '' ||
+        Number.isNaN(Number(listingForm.Price)) ||
+        Number(listingForm.Price) < 0
+      ) {
+        setFormError('Please enter a valid Price (0 or greater).');
+        return;
+      }
+      if (form.Digital_or_Physical !== 'Digital') {
+        const qty = Number(listingForm.Quantity);
+        if (
+          listingForm.Quantity === '' ||
+          !Number.isInteger(qty) ||
+          qty < 0
+        ) {
+          setFormError('Please enter a valid whole number Quantity (0 or greater).');
+          return;
+        }
+      }
+      if (
+        listingForm.Rent_Capability &&
+        (listingForm.Rent_Price_Per_Week === '' ||
+          Number.isNaN(Number(listingForm.Rent_Price_Per_Week)) ||
+          Number(listingForm.Rent_Price_Per_Week) < 0)
+      ) {
+        setFormError('Please enter a valid Rent Price Per Week (0 or greater).');
+        return;
+      }
+
+      const isDigitalOnly = form.Digital_or_Physical === 'Digital';
+      const listingPayload = {
+        Price: Number(listingForm.Price),
+        Quantity: isDigitalOnly ? null : Number(listingForm.Quantity),
+        Rent_Capability: Boolean(listingForm.Rent_Capability),
+        Rent_Price_Per_Week: listingForm.Rent_Capability
+          ? Number(listingForm.Rent_Price_Per_Week)
+          : null,
+      };
+      await onSaveBook(form, null, listingPayload);
+      setDrawerOpen(false);
+      return;
+    }
+
     await onSaveBook(form, editingBook?.Book_ID || null);
     setDrawerOpen(false);
   };
@@ -983,6 +1042,132 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
             })}
           </div>
         </div>
+        {!editingBook && (
+          <div
+            style={{
+              display: 'grid',
+              gap: '0.85rem',
+              paddingTop: '0.85rem',
+              marginTop: '0.25rem',
+              borderTop: '1px solid var(--border)',
+            }}
+          >
+            <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text)' }}>
+              Listing Details
+            </h3>
+
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Price *</span>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '0.85rem',
+                    color: 'var(--text-muted)',
+                    fontWeight: 600,
+                    pointerEvents: 'none',
+                  }}
+                >
+                  $
+                </span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  placeholder="0.00"
+                  value={listingForm.Price}
+                  onChange={(e) =>
+                    setListingForm((prev) => ({ ...prev, Price: e.target.value }))
+                  }
+                  className={styles.fieldControl}
+                  style={{ paddingLeft: '1.7rem' }}
+                />
+              </div>
+            </label>
+
+            {form.Digital_or_Physical !== 'Digital' && (
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Quantity *</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  placeholder="0"
+                  value={listingForm.Quantity}
+                  onChange={(e) =>
+                    setListingForm((prev) => ({ ...prev, Quantity: e.target.value }))
+                  }
+                  className={styles.fieldControl}
+                />
+              </label>
+            )}
+
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                fontSize: '0.86rem',
+                fontWeight: 600,
+                color: 'var(--text)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={listingForm.Rent_Capability}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setListingForm((prev) => ({
+                    ...prev,
+                    Rent_Capability: checked,
+                    Rent_Price_Per_Week: checked ? prev.Rent_Price_Per_Week : '',
+                  }));
+                }}
+              />
+              <span>Available for rent</span>
+            </label>
+
+            {listingForm.Rent_Capability && (
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Rent Price Per Week *</span>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '0.85rem',
+                      color: 'var(--text-muted)',
+                      fontWeight: 600,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    $
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    placeholder="0.00"
+                    value={listingForm.Rent_Price_Per_Week}
+                    onChange={(e) =>
+                      setListingForm((prev) => ({
+                        ...prev,
+                        Rent_Price_Per_Week: e.target.value,
+                      }))
+                    }
+                    className={styles.fieldControl}
+                    style={{ paddingLeft: '1.7rem' }}
+                  />
+                </div>
+              </label>
+            )}
+          </div>
+        )}
         {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
       </FormDrawer>
 
@@ -1013,10 +1198,14 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
     Rent_Price_Per_Week: 4,
   });
 
-  const enriched = listings.map((l) => ({
-    ...l,
-    Book_Title: books.find((b) => b.Book_ID === l.Book_ID)?.Title || l.Book_ID,
-  }));
+  const enriched = listings.map((l) => {
+    const book = books.find((b) => b.Book_ID === l.Book_ID);
+    return {
+      ...l,
+      Book_Title: book?.Title || l.Book_ID,
+      Digital_or_Physical: book?.Digital_or_Physical || 'Physical',
+    };
+  });
 
   const toggleSelect = (id) => {
     setSelectedIds((prev) =>
@@ -1113,12 +1302,19 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
           {
             key: 'Quantity',
             header: 'Quantity',
-            render: (r) =>
-              r.Quantity === 0 ? (
+            render: (r) => {
+              const isDigital =
+                r.Digital_or_Physical === 'Digital' ||
+                r.Quantity === null ||
+                r.Quantity === undefined ||
+                r.Quantity === '';
+              if (isDigital) return <span>—</span>;
+              return Number(r.Quantity) === 0 ? (
                 <StatusBadge label="Out of Stock" tone="danger" />
               ) : (
                 <span>{r.Quantity}</span>
-              ),
+              );
+            },
           },
           {
             key: 'Rent_Capability',
@@ -1129,7 +1325,15 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
           {
             key: 'Status',
             header: 'Status',
-            render: (r) => <StatusBadge label={r.Status} />,
+            render: (r) => (
+              <StatusBadge
+                label={
+                  r.Digital_or_Physical === 'Digital' && r.Status === 'Out of Stock'
+                    ? 'Active'
+                    : r.Status
+                }
+              />
+            ),
           },
         ]}
         renderActions={(r) => (
@@ -1211,11 +1415,11 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             checked={form.Rent_Capability}
             onChange={(e) => setForm({ ...form, Rent_Capability: e.target.checked })}
           />
-          <span>Rent_Capability enabled</span>
+          <span>Available for rent</span>
         </label>
         {form.Rent_Capability && (
           <label className={styles.field}>
-            <span className={styles.fieldLabel}>Rent_Price_Per_Week ($)</span>
+            <span className={styles.fieldLabel}>Rent Price Per Week ($)</span>
             <input
               type="number"
               min="1"

@@ -4,7 +4,6 @@ import {
   BookOpen,
   CalendarCheck,
   ChevronDown,
-  LayoutGrid,
   LogOut,
   Menu,
   Moon,
@@ -348,15 +347,6 @@ export default function Navbar() {
                   >
                     <CalendarCheck size={15} aria-hidden="true" />
                     <span>My Bookings</span>
-                  </Link>
-                  <Link
-                    to="/account/rooms"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className={styles.dropdownItem}
-                  >
-                    <LayoutGrid size={15} aria-hidden="true" />
-                    <span>My Room Bookings</span>
                   </Link>
                   <Link
                     to="/account/orders"

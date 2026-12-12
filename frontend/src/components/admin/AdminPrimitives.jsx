@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -114,9 +114,277 @@ export function Skeleton({ count = 4 }) {
   );
 }
 
-export function ChartCard({ title, subtitle, data = [], dataKey = 'value', color = 'var(--area-amber)', prefix = '' }) {
+function buildSmoothSvgPath(points) {
+  if (!points.length) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+  }
+  return d;
+}
+
+export function ChartCard({
+  title,
+  subtitle,
+  data = [],
+  dataKey = 'value',
+  color = 'var(--area-amber)',
+  prefix = '',
+  variant = 'bar',
+}) {
   const [hovered, setHovered] = useState(null);
+  const rawId = useId();
+  const safeId = rawId.replace(/:/g, '');
   const maxVal = Math.max(1, ...data.map((d) => Number(d[dataKey] || 0)));
+
+  if (variant === 'line') {
+    const svgW = 600;
+    const svgH = 160;
+    const padY = 10;
+    const usableH = svgH - padY;
+
+    const points = data.map((item, idx) => {
+      const val = Number(item[dataKey] || 0);
+      const x =
+        data.length === 1
+          ? svgW / 2
+          : ((idx + 0.5) / data.length) * svgW;
+      const y = padY + (1 - Math.min(1, Math.max(0, val / maxVal))) * usableH;
+      return {
+        x,
+        y,
+        xPct: ((idx + 0.5) / Math.max(1, data.length)) * 100,
+        yPct: (y / svgH) * 100,
+        name: item.name,
+        val,
+      };
+    });
+
+    const linePath = buildSmoothSvgPath(points);
+    const areaPath =
+      points.length > 0
+        ? `${linePath} L ${points[points.length - 1].x.toFixed(2)} ${svgH} L ${points[0].x.toFixed(2)} ${svgH} Z`
+        : '';
+    const hoveredPt = hovered !== null ? points[hovered] : null;
+    const gradientId = `areaLineGrad-${safeId}`;
+    const clipId = `areaLineClip-${safeId}`;
+
+    return (
+      <section className={styles.card} aria-label={title}>
+        <style>{`
+          @keyframes areaGrowthReveal {
+            from { transform: scaleX(0); }
+            to { transform: scaleX(1); }
+          }
+          .area-growth-reveal-clip {
+            transform-origin: left center;
+            animation: areaGrowthReveal 1200ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .area-growth-reveal-clip {
+              animation: none;
+            }
+          }
+        `}</style>
+        <div>
+          <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 700, color: 'var(--text)' }}>
+            {title}
+          </h3>
+          {subtitle && (
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        <div className={styles.chartBox} style={{ position: 'relative', paddingTop: '1.25rem' }}>
+          <div
+            style={{
+              position: 'absolute',
+              inset: '1.25rem 0 1.75rem 2.4rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              pointerEvents: 'none',
+            }}
+          >
+            {[1, 0.5, 0].map((ratio) => (
+              <div
+                key={ratio}
+                style={{
+                  borderBottom: '1px dashed var(--border)',
+                  position: 'relative',
+                }}
+              >
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: '-2.4rem',
+                    top: '-0.55rem',
+                    fontSize: '11px',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  {prefix}
+                  {Math.round(maxVal * ratio)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              inset: '1.25rem 0 1.75rem 2.4rem',
+            }}
+          >
+            <svg
+              viewBox={`0 0 ${svgW} ${svgH}`}
+              preserveAspectRatio="none"
+              style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={color} stopOpacity="0.25" />
+                  <stop offset="100%" stopColor={color} stopOpacity="0" />
+                </linearGradient>
+                <clipPath id={clipId}>
+                  <rect
+                    className="area-growth-reveal-clip"
+                    x="0"
+                    y="-12"
+                    width={svgW}
+                    height={svgH + 24}
+                  />
+                </clipPath>
+              </defs>
+              <path
+                d={areaPath}
+                fill={`url(#${gradientId})`}
+                clipPath={`url(#${clipId})`}
+              />
+              <path
+                d={linePath}
+                fill="none"
+                stroke={color}
+                strokeWidth="2"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                clipPath={`url(#${clipId})`}
+              />
+            </svg>
+
+            {hoveredPt && (
+              <>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: `${hoveredPt.xPct}%`,
+                    width: '1px',
+                    backgroundColor: 'var(--border)',
+                    pointerEvents: 'none',
+                    transition: 'left 150ms ease',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: `${hoveredPt.xPct}%`,
+                    top: `${hoveredPt.yPct}%`,
+                    width: '10px',
+                    height: '10px',
+                    borderRadius: '9999px',
+                    backgroundColor: 'var(--surface)',
+                    border: `2.5px solid ${color}`,
+                    transform: 'translate(-50%, -50%)',
+                    pointerEvents: 'none',
+                    transition: 'left 150ms ease, top 150ms ease',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: `${hoveredPt.xPct}%`,
+                    top: `${Math.max(8, hoveredPt.yPct - 14)}%`,
+                    transform: 'translate(-50%, -100%)',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '0.75rem',
+                    padding: '0.3rem 0.55rem',
+                    fontSize: '11px',
+                    lineHeight: 1.35,
+                    boxShadow: 'var(--area-shadow-card)',
+                    whiteSpace: 'nowrap',
+                    pointerEvents: 'none',
+                    zIndex: 5,
+                    transition: 'left 150ms ease, top 150ms ease',
+                  }}
+                >
+                  <div style={{ fontWeight: 600, color: 'var(--text)' }}>{hoveredPt.name}</div>
+                  <div style={{ color: 'var(--text-muted)' }}>
+                    {prefix}
+                    {hoveredPt.val}
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'grid',
+                gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))`,
+              }}
+            >
+              {points.map((pt, idx) => (
+                <div
+                  key={pt.name}
+                  onMouseEnter={() => setHovered(idx)}
+                  onMouseLeave={() => setHovered(null)}
+                  style={{ height: '100%' }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              left: '2.4rem',
+              right: 0,
+              bottom: 0,
+              height: '1.5rem',
+              display: 'grid',
+              gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))`,
+              alignItems: 'end',
+            }}
+          >
+            {data.map((item) => (
+              <span
+                key={item.name}
+                style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}
+              >
+                {item.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={styles.card} aria-label={title}>

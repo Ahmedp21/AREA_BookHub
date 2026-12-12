@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, QrCode, ScanBarcode, ShieldCheck } from 'lucide-react';
-import areaLogo from '../../assets/area-logo.png';
 import { useArea } from '../../context/AreaContext';
 import StatusBadge from './StatusBadge';
 import styles from './ReaderCard.module.css';
@@ -49,6 +48,13 @@ export default function ReaderCard({ user, expanded = false }) {
 
   const bars = useMemo(() => buildBarcodeBars(card.memberId), [card.memberId]);
   const qrCells = useMemo(() => buildQrCells(card.memberId), [card.memberId]);
+  const initials = useMemo(() => {
+    const parts = String(user?.name || 'AREA Reader').trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return String(user?.name || 'AR').slice(0, 2).toUpperCase();
+  }, [user?.name]);
 
   const handleCopyId = async () => {
     try {
@@ -70,11 +76,17 @@ export default function ReaderCard({ user, expanded = false }) {
 
       <div className={styles.topRow}>
         <div className={styles.brandGroup}>
-          <img
-            src={areaLogo}
-            alt="AREA emblem"
-            className={styles.emblem}
-          />
+          {user?.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={user.name || 'Reader avatar'}
+              className={styles.avatarImg}
+            />
+          ) : (
+            <div className={styles.avatarCircle} aria-hidden="true">
+              {initials}
+            </div>
+          )}
           <div>
             <p className={styles.kicker}>AREA · Reader&apos;s Card</p>
             <p className={styles.tier}>{card.tier}</p>

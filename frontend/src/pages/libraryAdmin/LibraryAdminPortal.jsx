@@ -259,9 +259,14 @@ export default function LibraryAdminPortal() {
           books={data.books}
           categories={data.categories}
           listings={data.listings}
-          onSaveBook={async (payload, existingId) => {
+          onSaveBook={async (payload, existingId, listingPayload) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.saveBook(payload, existingId, data.library.Library_ID);
+            await libraryAdminService.saveBook(
+              payload,
+              existingId,
+              data.library.Library_ID,
+              listingPayload
+            );
             notify(existingId ? 'Book updated' : 'Book added to catalog');
             await loadData();
           }}
@@ -317,11 +322,11 @@ export default function LibraryAdminPortal() {
           rents={data.rents}
           listings={data.listings}
           books={data.books}
-          onUpdateRentStatus={async (rentId, nextStatus) => {
+          onUpdateRentStatus={async (rentRecord, nextStatus) => {
             if (blockIfReadOnly()) return;
             try {
-              await libraryAdminService.updateRentStatus(rentId, nextStatus);
-              notify(`Rental ${rentId} marked ${nextStatus}`);
+              await libraryAdminService.updateRentStatus(rentRecord, nextStatus);
+              notify(`Rental for "${rentRecord.Book_Title}" marked ${nextStatus}`);
               await loadData();
             } catch (err) {
               notify(err.message, 'error');
