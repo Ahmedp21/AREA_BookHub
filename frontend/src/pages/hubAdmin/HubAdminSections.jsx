@@ -4,7 +4,6 @@ import {
   Boxes,
   CalendarClock,
   Check,
-  Clock,
   DollarSign,
   DoorOpen,
   Layers,
@@ -68,7 +67,6 @@ export function HubOverviewSection({ data, onNavigate }) {
         {!isReadingSpace && (
           <StatCard label="Equipment in Use" value={equipInUse} sublabel="Booked_Quantity total" icon={<Boxes size={16} />} />
         )}
-        <StatCard label="Pending Requests" value={pendingCount} sublabel="Awaiting approval" icon={<Clock size={16} />} />
       </div>
 
       <div className={styles.twoCol}>
@@ -176,7 +174,7 @@ export function HubOverviewSection({ data, onNavigate }) {
                 }}
               >
                 <AlertTriangle size={16} aria-hidden="true" />
-                <span>{pendingCount} pending reservation(s) — check for overlap conflicts before approving.</span>
+                <span>{pendingCount} pending reservation(s) — check for room and time conflicts.</span>
               </div>
             ) : (
               isReadingSpace && (

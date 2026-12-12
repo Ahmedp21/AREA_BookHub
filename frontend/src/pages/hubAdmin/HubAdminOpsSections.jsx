@@ -650,6 +650,8 @@ export function HubReservationsSection({
 }) {
   const [viewMode, setViewMode] = useState('table');
   const [search, setSearch] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+  const [timeFilter, setTimeFilter] = useState('');
   const [selected, setSelected] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(null);
 
@@ -657,19 +659,38 @@ export function HubReservationsSection({
     return onCancelBooking(booking.Booking_ID);
   };
 
+  const reservationDates = useMemo(
+    () => [...new Set(bookings.map((booking) => booking.Date).filter(Boolean))].sort(),
+    [bookings]
+  );
+  const reservationTimes = useMemo(
+    () =>
+      [
+        ...new Set(
+          bookings
+            .filter((booking) => booking.Start_Time || booking.End_Time)
+            .map((booking) => `${booking.Start_Time ?? ''}–${booking.End_Time ?? ''}`)
+        ),
+      ].sort(),
+    [bookings]
+  );
+
   const filtered = useMemo(() => {
     return bookings.filter((b) => {
-      if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        return (
-          b.Booking_ID.toLowerCase().includes(q) ||
-          b.Client_Name.toLowerCase().includes(q) ||
-          b.Room_Name.toLowerCase().includes(q)
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        [b.Booking_ID, b.Client_Name, b.Room_Name].some((value) =>
+          String(value ?? '').toLowerCase().includes(q)
         );
-      }
-      return true;
+      const time = `${b.Start_Time ?? ''}–${b.End_Time ?? ''}`;
+      return (
+        matchesSearch &&
+        (isReadingSpace || !dateFilter || b.Date === dateFilter) &&
+        (isReadingSpace || !timeFilter || time === timeFilter)
+      );
     });
-  }, [bookings, search]);
+  }, [bookings, dateFilter, isReadingSpace, search, timeFilter]);
 
   return (
     <div className={styles.pageStack}>
@@ -705,6 +726,41 @@ export function HubReservationsSection({
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search booking ID, client, or room..."
+        onReset={
+          isReadingSpace
+            ? undefined
+            : () => {
+                setSearch('');
+                setDateFilter('');
+                setTimeFilter('');
+              }
+        }
+        filters={
+          isReadingSpace
+            ? []
+            : [
+                {
+                  key: 'date',
+                  label: 'Date',
+                  value: dateFilter,
+                  onChange: setDateFilter,
+                  options: [
+                    { value: '', label: 'All dates' },
+                    ...reservationDates.map((date) => ({ value: date, label: date })),
+                  ],
+                },
+                {
+                  key: 'time',
+                  label: 'Time',
+                  value: timeFilter,
+                  onChange: setTimeFilter,
+                  options: [
+                    { value: '', label: 'All times' },
+                    ...reservationTimes.map((time) => ({ value: time, label: time })),
+                  ],
+                },
+              ]
+        }
       />
 
       {viewMode === 'calendar' ? (

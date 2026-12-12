@@ -78,9 +78,14 @@ export default function HubAdminPortal({
     setLoading(true);
     setError('');
     try {
+      const assignedHubIds = Array.isArray(user?.assignedHubIds)
+        ? user.assignedHubIds
+        : [];
       const assignedIds = venueIdParam
         ? [venueIdParam]
-        : (user?.assignedHubIds || []).slice(0, 1);
+        : assignedHubIds.length > 0
+          ? assignedHubIds.slice(0, 1)
+          : [defaultHubId];
       const res = await hubAdminService.loadDashboard(
         assignedIds,
         venueIdParam || assignedIds[0] || defaultHubId,
@@ -134,8 +139,6 @@ export default function HubAdminPortal({
     );
   }
 
-  const pendingCount = data.bookings.filter((b) => b.Status === 'Pending').length;
-
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'profile', label: 'Hub Profile', icon: Building2 },
@@ -155,7 +158,6 @@ export default function HubAdminPortal({
       id: 'reservations',
       label: 'Reservations',
       icon: CalendarDays,
-      badge: pendingCount,
     },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
   ];
