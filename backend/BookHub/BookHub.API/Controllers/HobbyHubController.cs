@@ -45,13 +45,17 @@ namespace BookHub.API.Controllers
         [HttpPost("rooms/reserve")]
         [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
         public async Task<IActionResult> ReserveRoom(
-        RoomBookingRequestDTO request)
+        [FromBody] RoomBookingRequestDTO request)
         {
             try
             {
                 var bookingId = await _HobbyHubService.ReserveRoomAsync(request);
 
-                return Ok(new { BookingId = bookingId });
+                return StatusCode(201, new
+                {
+                    Message = "Reservation made successfully.",
+                    BookingId = bookingId
+                });
             }
             catch (ArgumentException ex)
             {

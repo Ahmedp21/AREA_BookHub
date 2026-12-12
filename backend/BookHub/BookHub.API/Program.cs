@@ -106,10 +106,12 @@ namespace BookHub.API
 
             builder.Services.AddScoped<IHobbyHubRepository, HobbyHubRepository>();
             builder.Services.AddScoped<IHobbyBookingRepository, HobbyBookingRepository>();
+            builder.Services.AddScoped<ISellBookRepository, SellBookRepository>();
 
             builder.Services.AddScoped<IBookRepository, BookRepository>();
             builder.Services.AddScoped<IBookService, BookService>();
             builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
+            builder.Services.AddScoped<ISellBookService, SellBookService>();
 
             var app = builder.Build();
 
