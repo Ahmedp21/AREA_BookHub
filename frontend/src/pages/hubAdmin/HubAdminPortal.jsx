@@ -18,7 +18,8 @@ import { getHubAdminType, HUB_TYPES, normalizeRole, ROLES } from '../../config/r
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
-import { accountService } from '../../services/accountService';
+import { useAdminApprovalNotice } from '../../hooks/useAdminApprovalNotice';
+import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { hubAdminService } from '../../services/hubAdminService';
 import {
   HubCategoriesSection,
@@ -33,13 +34,6 @@ import {
   HubSchedulesSection,
 } from './HubAdminOpsSections';
 
-function sectionFromPath(pathname, basePath) {
-  if (!pathname || pathname === basePath || pathname === `${basePath}/`) {
-    return 'overview';
-  }
-  return pathname.replace(`${basePath}/`, '').split('/')[0] || 'overview';
-}
-
 export default function HubAdminPortal({
   hubType = HUB_TYPES.HOBBY,
   basePath = '/hobby-hub-admin',
@@ -52,14 +46,17 @@ export default function HubAdminPortal({
   const isReadingSpace = hubType === HUB_TYPES.READING_SPACE;
   const defaultHubId = isReadingSpace ? 'hub-riverside' : 'hub-willow';
 
-  const [section, setSection] = useState(() => sectionFromPath(pathname, basePath));
+  const [section, setSection] = useState(() => getAdminSectionFromPath(pathname, basePath));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [approvalDismissed, setApprovalDismissed] = useState(false);
+  const { approvalNotice, dismissApprovalNotice } = useAdminApprovalNotice(
+    user,
+    isReadOnlyOversight
+  );
 
   useEffect(() => {
-    setSection(sectionFromPath(pathname, basePath));
+    setSection(getAdminSectionFromPath(pathname, basePath));
   }, [pathname, basePath]);
 
   const handleSelectSection = useCallback(
@@ -163,30 +160,9 @@ export default function HubAdminPortal({
   ];
 
   const activeNav = navItems.find((n) => n.id === section) || navItems[0];
-  const approvalNotif =
-    !isReadOnlyOversight &&
-    user?.adminApprovalNotification &&
-    !user.adminApprovalNotification.read &&
-    !approvalDismissed
-      ? {
-          id: user.adminApprovalNotification.id,
-          title: user.adminApprovalNotification.title,
-          detail: user.adminApprovalNotification.detail,
-          time: user.adminApprovalNotification.approvedAt || 'Just now',
-          read: false,
-        }
-      : null;
-
-  const mergedNotifications = approvalNotif
-    ? [approvalNotif, ...(data.notifications || [])]
+  const mergedNotifications = approvalNotice
+    ? [approvalNotice, ...(data.notifications || [])]
     : data.notifications || [];
-
-  const handleDismissApproval = () => {
-    setApprovalDismissed(true);
-    if (user?.email) {
-      accountService.markAdminApprovalNoticeRead(user.email);
-    }
-  };
 
   return (
     <AdminLayout
@@ -202,13 +178,13 @@ export default function HubAdminPortal({
       onMarkAllRead={() => {
         const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.Hub_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
-        handleDismissApproval();
+        dismissApprovalNotice();
         notify('Notifications marked read');
       }}
       onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('rooms')}
     >
-      {approvalNotif && (
+      {approvalNotice && (
         <div
           role="status"
           style={{
@@ -228,11 +204,11 @@ export default function HubAdminPortal({
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
             <BadgeCheck size={17} aria-hidden="true" />
-            <span>{approvalNotif.detail}</span>
+            <span>{approvalNotice.detail}</span>
           </span>
           <button
             type="button"
-            onClick={handleDismissApproval}
+            onClick={dismissApprovalNotice}
             aria-label="Dismiss approval notification"
             style={{
               display: 'inline-flex',

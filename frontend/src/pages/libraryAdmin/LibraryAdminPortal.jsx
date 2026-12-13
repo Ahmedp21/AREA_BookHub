@@ -18,7 +18,8 @@ import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
-import { accountService } from '../../services/accountService';
+import { useAdminApprovalNotice } from '../../hooks/useAdminApprovalNotice';
+import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { libraryAdminService } from '../../services/libraryAdminService';
 import {
   BookCatalogSection,
@@ -33,13 +34,6 @@ import {
   OrdersTransactionsSection,
 } from './LibraryAdminOpsSections';
 
-function sectionFromPath(pathname) {
-  if (!pathname || pathname === '/library-admin' || pathname === '/library-admin/') {
-    return 'overview';
-  }
-  return pathname.replace(/^\/library-admin\//, '').split('/')[0] || 'overview';
-}
-
 export default function LibraryAdminPortal() {
   const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
@@ -47,14 +41,19 @@ export default function LibraryAdminPortal() {
   const venueIdParam = searchParams.get('venueId');
   const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
 
-  const [section, setSection] = useState(() => sectionFromPath(pathname));
+  const [section, setSection] = useState(() =>
+    getAdminSectionFromPath(pathname, '/library-admin')
+  );
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [approvalDismissed, setApprovalDismissed] = useState(false);
+  const { approvalNotice, dismissApprovalNotice } = useAdminApprovalNotice(
+    user,
+    isReadOnlyOversight
+  );
 
   useEffect(() => {
-    setSection(sectionFromPath(pathname));
+    setSection(getAdminSectionFromPath(pathname, '/library-admin'));
   }, [pathname]);
 
   const handleSelectSection = useCallback(
@@ -136,30 +135,9 @@ export default function LibraryAdminPortal() {
   ];
 
   const activeNav = navItems.find((n) => n.id === section) || navItems[0];
-  const approvalNotif =
-    !isReadOnlyOversight &&
-    user?.adminApprovalNotification &&
-    !user.adminApprovalNotification.read &&
-    !approvalDismissed
-      ? {
-          id: user.adminApprovalNotification.id,
-          title: user.adminApprovalNotification.title,
-          detail: user.adminApprovalNotification.detail,
-          time: user.adminApprovalNotification.approvedAt || 'Just now',
-          read: false,
-        }
-      : null;
-
-  const mergedNotifications = approvalNotif
-    ? [approvalNotif, ...(data.notifications || [])]
+  const mergedNotifications = approvalNotice
+    ? [approvalNotice, ...(data.notifications || [])]
     : data.notifications || [];
-
-  const handleDismissApproval = () => {
-    setApprovalDismissed(true);
-    if (user?.email) {
-      accountService.markAdminApprovalNoticeRead(user.email);
-    }
-  };
 
   return (
     <AdminLayout
@@ -175,13 +153,13 @@ export default function LibraryAdminPortal() {
       onMarkAllRead={() => {
         const nextNotifs = libraryAdminService.markAllNotificationsRead(data.library.Library_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
-        handleDismissApproval();
+        dismissApprovalNotice();
         notify('Notifications marked read');
       }}
       onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('profile')}
     >
-      {approvalNotif && (
+      {approvalNotice && (
         <div
           role="status"
           style={{
@@ -201,11 +179,11 @@ export default function LibraryAdminPortal() {
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
             <BadgeCheck size={17} aria-hidden="true" />
-            <span>{approvalNotif.detail}</span>
+            <span>{approvalNotice.detail}</span>
           </span>
           <button
             type="button"
-            onClick={handleDismissApproval}
+            onClick={dismissApprovalNotice}
             aria-label="Dismiss approval notification"
             style={{
               display: 'inline-flex',

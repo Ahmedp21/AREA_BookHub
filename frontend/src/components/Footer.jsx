@@ -24,12 +24,12 @@ export default function Footer() {
           <Link to="/" className={styles.brandRow}>
             <img
               src={areaLogo}
-              alt="AREA — Online Library & Hobby Hub"
+              alt="AREA logo"
               loading="lazy"
               className={styles.logoImg}
             />
             <div>
-              <p className={styles.brandTitle}>Online Library &amp; Hobby Hub</p>
+              <p className={styles.brandTitle}>Your area to discover yourself</p>
               <p className={styles.brandDesc}>
                 A neighborhood home for books, quiet tables, and creative hands.
               </p>

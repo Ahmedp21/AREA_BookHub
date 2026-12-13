@@ -140,15 +140,9 @@ export default function Navbar() {
         <Link to="/" className={styles.brand}>
           <img
             src={areaLogo}
-            alt="AREA — Online Library & Hobby Hub"
+            alt="AREA logo"
             className={`${styles.logoImg} ${transparent ? styles.logoImgLight : ''}`}
           />
-          <span
-            className={`${styles.brandTagline} ${transparent ? styles.brandTaglineLight : ''
-              }`}
-          >
-            Online Library &amp; Hobby Hub
-          </span>
         </Link>
 
         <nav className={styles.desktopNav} aria-label="Main navigation">

@@ -72,7 +72,6 @@
 @media (prefers-reduced-motion: reduce) {
   .header,
   .logoImg,
-  .brandTagline,
   .navLink {
     transition: none !important;
   }
@@ -82,28 +81,6 @@
   .logoImg {
     height: 44px;
     max-width: 162px;
-  }
-}
-
-.brandTagline {
-  display: none;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--area-text-medium);
-  border-left: 1px solid var(--area-border);
-  padding-left: 10px;
-  white-space: nowrap;
-  transition: color 0.24s ease, border-color 0.24s ease;
-}
-
-.brandTaglineLight {
-  color: var(--area-hero-ink-soft);
-  border-left-color: var(--area-header-glass-border);
-}
-
-@media (min-width: 1024px) {
-  .brandTagline {
-    display: inline-block;
   }
 }
 
