@@ -15,6 +15,7 @@ namespace BookHub.Infrastructure.Repositories
     public class HubAdminRepository :IHubAdminRepository
     {
         private readonly BookHubDbContext _context;
+        private const int LowEquipmentThreshold = 3;
 
         public HubAdminRepository(BookHubDbContext context)
         {
@@ -32,27 +33,46 @@ namespace BookHub.Infrastructure.Repositories
                 })
                 .ToListAsync();
         }
-        public async Task<HubProfileDTO> GetHubProfileAsync(int hubId, Guid userId)
+        public async Task<HubProfileDTO> GetHubProfileAsync(
+    int hubId,
+    Guid userId)
         {
             var hub = await _context.Hubs
-                .Where(h => h.HubId == hubId && h.HubAdminId == userId)
-                .Select(h => new HubProfileDTO
-                {
-                    HubId = h.HubId,
-                    HubName = h.HubName,
-                    Phone = h.Phone,
-                    OpeningHours = h.OpeningHours,
-
-                    Locations = h.HubLocations
-                        .Select(l => l.Location)
-                        .ToList()
-                })
-                .FirstOrDefaultAsync();
+                .Include(h => h.HubLocations)
+                .Include(h => h.HubAdmin)
+                    .ThenInclude(ha => ha.User)
+                .FirstOrDefaultAsync(h =>
+                    h.HubId == hubId &&
+                    h.HubAdminId == userId);
 
             if (hub == null)
-                throw new Exception("Hub not found or you do not have permission to access it.");
+                throw new Exception("Hub not found or you don't have access to it.");
 
-            return hub;
+            var admin = hub.HubAdmin.User;
+
+            return new HubProfileDTO
+            {
+                HubId = hub.HubId,
+                HubName = hub.HubName,
+                Phone = hub.Phone,
+                OpeningHours = hub.OpeningHours,
+
+                Locations = hub.HubLocations
+                    .Select(l => l.Location)
+                    .ToList(),
+
+                AdministratorDetails = new HubAdministratorDetailsDTO
+                {
+                    Name = $"{admin.Fname} {admin.Lname}",
+                    Phone = admin.PhoneNumber,
+                    Address = admin.Street,
+                    City = admin.City,
+                    Email = admin.Email,
+                    Username = admin.UserName,
+                    RegistrationDate = admin.RegistrationDate,
+                    AccountStatus = admin.AccountStatus
+                }
+            };
         }
 
         public async Task UpdateHubProfileAsync(
@@ -1036,6 +1056,211 @@ namespace BookHub.Infrastructure.Repositories
 
             await _context.SaveChangesAsync();
         }
+        public async Task<HobbyHubOverviewDTO> GetHobbyHubOverviewAsync(
+            int hubId,
+            Guid userId)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
 
+            // =========================
+            // 1. Verify Hub Ownership
+            // =========================
+
+            var hubExists = await _context.Hubs.AnyAsync(h =>
+                h.HubId == hubId &&
+                h.HubAdminId == userId);
+
+            if (!hubExists)
+                throw new Exception("Hub not found or you don't have access to it.");
+
+            // =========================
+            // 2. Calculate Current Week
+            // =========================
+
+            int daysFromMonday = ((int)today.DayOfWeek + 6) % 7;
+
+            var weekStart = today.AddDays(-daysFromMonday);
+            var weekEnd = weekStart.AddDays(6);
+
+            // =========================
+            // 3. Get Weekly Bookings
+            // =========================
+
+            var weeklyBookings = await _context.Bookings
+                .Where(b =>
+                    b.Listing.HubId == hubId &&
+                    b.status == "Confirmed" &&
+                    b.HobbyBooking != null &&
+                    b.Date >= weekStart &&
+                    b.Date <= weekEnd)
+                .Select(b => new
+                {
+                    b.Date,
+                    b.TotalPrice
+                })
+                .ToListAsync();
+
+            var dailyGroups = weeklyBookings
+                .GroupBy(b => b.Date)
+                .ToDictionary(g => g.Key, g => new
+                {
+                    BookingsCount = g.Count(),
+                    Revenue = g.Sum(b => b.TotalPrice)
+                });
+
+            var weeklyBookingsDTO = Enumerable.Range(0, 7)
+                .Select(i =>
+                {
+                    var date = weekStart.AddDays(i);
+
+                    return new WeeklyHubBookingsDTO
+                    {
+                        Date = date,
+                        BookingsCount = dailyGroups.ContainsKey(date)
+                            ? dailyGroups[date].BookingsCount
+                            : 0
+                    };
+                })
+                .ToList();
+
+            var weeklyRevenueDTO = Enumerable.Range(0, 7)
+                .Select(i =>
+                {
+                    var date = weekStart.AddDays(i);
+
+                    return new WeeklyHubRevenueDTO
+                    {
+                        Date = date,
+                        Revenue = dailyGroups.ContainsKey(date)
+                            ? dailyGroups[date].Revenue
+                            : 0
+                    };
+                })
+                .ToList();
+
+            // =========================
+            // 4. Today's Statistics
+            // =========================
+
+            var todayBookings = weeklyBookings
+                .Where(b => b.Date == today)
+                .ToList();
+
+            int todaysBookingsCount = todayBookings.Count;
+
+            decimal todaysRevenue = todayBookings.Sum(b => b.TotalPrice);
+
+            // =========================
+            // 5. Upcoming Bookings Count
+            // =========================
+
+            int upcomingBookingsCount = await _context.Bookings
+                .CountAsync(b =>
+                    b.Listing.HubId == hubId &&
+                    b.status == "Confirmed" &&
+                    b.HobbyBooking != null &&
+                    b.Date > today);
+
+            // =========================
+            // 6. Calendar Strip
+            // =========================
+
+            var calendarBookings = await _context.Bookings
+                .Where(b =>
+                    b.Listing.HubId == hubId &&
+                    b.status == "Confirmed" &&
+                    b.HobbyBooking != null &&
+                    b.Date >= today)
+                .OrderBy(b => b.Date)
+                .ThenBy(b => b.StartTime)
+                .Take(10)
+                .Select(b => new OverviewBookingDTO
+                {
+                    BookingId = b.BookingId,
+                    RoomName = b.Listing.RoomName ?? string.Empty,
+                    ClientName = b.Client.ClientNavigation.Fname + " " +
+                                 b.Client.ClientNavigation.Lname,
+                    Date = b.Date,
+                    StartTime = b.StartTime,
+                    EndTime = b.EndTime
+                })
+                .ToListAsync();
+
+            // =========================
+            // 7. Equipment in Use
+            // =========================
+
+            var bookedEquipment = await _context.BookingIncludes
+                .Where(bi =>
+                    bi.Booking.Booking.Listing.HubId == hubId &&
+                    bi.Booking.Booking.status == "Confirmed" &&
+                    bi.Booking.Booking.Date == today)
+                .GroupBy(bi => bi.AvailableEquipmentId)
+                .Select(g => new
+                {
+                    AvailableEquipmentId = g.Key,
+                    BookedQuantity = g.Sum(bi => bi.BookedQuantity)
+                })
+                .ToListAsync();
+
+            var bookedEquipmentDictionary = bookedEquipment
+                .ToDictionary(
+                    e => e.AvailableEquipmentId,
+                    e => e.BookedQuantity);
+
+            int equipmentInUse = bookedEquipment.Sum(e => e.BookedQuantity);
+
+            // =========================
+            // 8. Low Equipment Alerts
+            // =========================
+
+            var availableEquipments = await _context.AvailableEquipments
+                .Where(ae => ae.HubId == hubId)
+                .Select(ae => new
+                {
+                    ae.AvailableEquipmentId,
+                    EquipmentName = ae.Equipment.Name,
+                    ae.Quantity
+                })
+                .ToListAsync();
+
+            var lowEquipments = availableEquipments
+                .Select(ae =>
+                {
+                    int bookedQuantity = bookedEquipmentDictionary
+                        .GetValueOrDefault(ae.AvailableEquipmentId, 0);
+
+                    return new LowEquipmentDTO
+                    {
+                        AvailableEquipmentId = ae.AvailableEquipmentId,
+                        EquipmentName = ae.EquipmentName,
+                        RemainingQuantity = Math.Max(
+                            0,
+                            ae.Quantity - bookedQuantity)
+                    };
+                })
+                .Where(e => e.RemainingQuantity <= LowEquipmentThreshold)
+                .OrderBy(e => e.RemainingQuantity)
+                .ToList();
+
+            // =========================
+            // 9. Return Overview
+            // =========================
+
+            return new HobbyHubOverviewDTO
+            {
+                TodaysBookings = todaysBookingsCount,
+                UpcomingBookings = upcomingBookingsCount,
+                TodaysRevenue = todaysRevenue,
+                EquipmentInUse = equipmentInUse,
+
+                WeeklyBookings = weeklyBookingsDTO,
+                WeeklyRevenue = weeklyRevenueDTO,
+
+                UpcomingCalendarBookings = calendarBookings,
+
+                LowEquipments = lowEquipments
+            };
+        }
     }
 }

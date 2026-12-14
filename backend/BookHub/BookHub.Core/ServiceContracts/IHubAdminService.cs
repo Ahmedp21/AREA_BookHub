@@ -117,5 +117,19 @@ namespace BookHub.Core.Interfaces
             Guid userId);
 
         Task CancelReservationAsync(int bookingId, Guid userId);
+
+        /////////////////////////////////////////
+
+        Task UpdateAdministratorDetailsAsync(
+    Guid userId,
+    UpdateAdministratorDetailsDTO request);
+
+        Task ChangePasswordAsync(
+            Guid userId,
+            ChangePasswordDTO request);
+
+        Task<HobbyHubOverviewDTO> GetHobbyHubOverviewAsync(
+    int hubId,
+    Guid userId);
     }
 }
