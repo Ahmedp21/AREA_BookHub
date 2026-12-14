@@ -10,7 +10,7 @@ namespace BookHub.Core.DTOs.HobbyHub
     {
         public HobbyHubStatisticsDTO Statistics { get; set; }
 
-        public List<HobbyCategoryDTO> Categories { get; set; }
+        public List<HobbyCategoryNameDTO> Categories { get; set; }
 
         public List<HobbyHubDTO> Hubs { get; set; }
     }

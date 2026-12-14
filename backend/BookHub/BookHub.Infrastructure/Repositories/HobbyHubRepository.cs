@@ -21,10 +21,10 @@ namespace BookHub.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<List<HobbyCategoryDTO>> GetAllHobbyCategoryAsync()
+        public async Task<List<HobbyCategoryNameDTO>> GetAllHobbyCategoryAsync()
         {
             var query = await _context.Database
-                .SqlQuery<HobbyCategoryDTO>($@"select name as CategoryName from hobby_category")
+                .SqlQuery<HobbyCategoryNameDTO>($@"select name as CategoryName from hobby_category")
                 .ToListAsync();
 
             return query;
@@ -107,7 +107,8 @@ namespace BookHub.Infrastructure.Repositories
                 bl.Available_Places as AvailablePlaces
                 from Booking_Listed bl join Room r on bl.Hub_ID = r.Hub_ID and bl.Room_Name = r.Name
                 join Hub hh on hh.Hub_ID = r.Hub_ID
-                where hh.hub_id = {hubid}"
+                where hh.hub_id = {hubid}
+                and bl.isClosed != 0"
                 )
                 .ToListAsync();
 

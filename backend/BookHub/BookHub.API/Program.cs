@@ -1,10 +1,12 @@
 
 using BookHub.Core.Domain.Entities;
 using BookHub.Core.Domain.RepositoryContracts;
+using BookHub.Core.Interfaces;
 using BookHub.Core.ServiceContracts;
 using BookHub.Core.Services;
 using BookHub.Infrastructure.Persistence;
 using BookHub.Infrastructure.Repositories;
+using BookHub.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -107,9 +109,12 @@ namespace BookHub.API
             builder.Services.AddScoped<IHobbyHubRepository, HobbyHubRepository>();
             builder.Services.AddScoped<IHobbyBookingRepository, HobbyBookingRepository>();
             builder.Services.AddScoped<ISellBookRepository, SellBookRepository>();
+            builder.Services.AddScoped<IHubAdminRepository, HubAdminRepository>();
 
             builder.Services.AddScoped<IBookRepository, BookRepository>();
             builder.Services.AddScoped<IBookService, BookService>();
+            builder.Services.AddScoped<IHubAdminService, HubAdminService>();
+
 
             builder.Services.AddScoped<IReadingSpaceRepository, ReadingSpaceRepository>();
             builder.Services.AddScoped<IReadingSpaceService, ReadingSpaceService>();

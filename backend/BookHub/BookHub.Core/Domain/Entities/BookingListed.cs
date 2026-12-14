@@ -12,6 +12,8 @@ public partial class BookingListed
     public string Type { get; set; } = null!;
 
     public int AvailablePlaces { get; set; }
+    public bool IsClosed { get; set; } = false;
+    public DateOnly Date { get; set; }
 
     public virtual ICollection<Booking> Bookings { get; set; } = new List<Booking>();
 

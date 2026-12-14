@@ -10,6 +10,6 @@ namespace BookHub.Core.DTOs.HobbyHub
     {
         public int AvailableEquipmentId { get; set; }
         public int Quantity { get; set; }
-        public int PricePerHour { get; set; }
+        public decimal PricePerHour { get; set; }
     }
 }
