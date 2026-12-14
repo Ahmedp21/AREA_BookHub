@@ -19,15 +19,6 @@ const DEFAULT_OVERSIGHT = {
       notes: 'Studio safety & kiln ventilation certificate attached.',
     },
     {
-      id: 'ver-2',
-      name: 'Maple Street Rare Folios',
-      type: 'Seller',
-      applicant: 'Tomasz Kowalski',
-      submittedAt: '3 days ago',
-      status: 'Pending',
-      notes: 'Requesting verified second-hand bookshop badge.',
-    },
-    {
       id: 'ver-3',
       name: 'Northgate Quiet Reading Annex',
       type: 'Library',
@@ -192,6 +183,10 @@ function readOversight() {
     return {
       ...DEFAULT_OVERSIGHT,
       ...parsed,
+      verifications: (Array.isArray(parsed.verifications)
+        ? parsed.verifications
+        : DEFAULT_OVERSIGHT.verifications
+      ).filter((v) => v.type !== 'Seller'),
       categories: hasSeededGlobalCats
         ? parsed.categories
         : DEFAULT_OVERSIGHT.categories,
@@ -552,28 +547,6 @@ export const systemAdminService = {
       `Marked verification ${status}`,
       targetItem?.name || id
     );
-    return readOversight();
-  },
-
-  toggleOrgStatus(actorEmail, actorName, orgId) {
-    accountService.requireSystemAdmin(actorEmail);
-    const current = readOversight();
-    let targetName = orgId;
-    let nextStatus = 'Active';
-    const next = {
-      ...current,
-      orgs: current.orgs.map((o) => {
-        if (o.id !== orgId) return o;
-        targetName = o.name;
-        nextStatus = o.status === 'Active' ? 'Suspended' : 'Active';
-        return { ...o, status: nextStatus };
-      }),
-    };
-    saveOversight(next);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('area:complaints-updated'));
-    }
-    this.logActivity(actorEmail, actorName, `${nextStatus} venue`, targetName);
     return readOversight();
   },
 
