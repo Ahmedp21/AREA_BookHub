@@ -174,3 +174,8 @@
   background: var(--area-status-danger-bg);
   color: var(--area-status-danger-text);
 }
+
+.dangerBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

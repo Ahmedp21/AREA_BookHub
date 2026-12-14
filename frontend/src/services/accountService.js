@@ -12,6 +12,7 @@ import {
   getTodayIso,
   offsetIso,
 } from '../utils/clock.js';
+import { getBookingCancellationMessage } from '../utils/bookingCancellation.js';
 import { hashPassword, verifyPasswordHash } from '../utils/crypto.js';
 
 export function makeRentCompositeKey(clientEmail, listingId, startDate) {
@@ -766,6 +767,16 @@ function loadDatabase() {
       delete db['clara@area.library'].wishlist;
       mutated = true;
     }
+    for (const [email, record] of Object.entries(db)) {
+      if (email === 'clara@area.library' || !record || !Array.isArray(record.bookings)) continue;
+      const bookings = record.bookings.filter(
+        (booking) => !['bk-demo-101', 'bk-demo-102'].includes(booking.id)
+      );
+      if (bookings.length !== record.bookings.length) {
+        record.bookings = bookings;
+        mutated = true;
+      }
+    }
     if (seedSystemAdmin(db)) {
       mutated = true;
     }
@@ -920,26 +931,17 @@ export const accountService = {
       ) {
         throw new Error('Administrator account credentials could not be verified.');
       }
-      // Create a welcoming seeded profile for any new reader email signing in directly
-      const seed = createDemoAccountData();
       const friendlyName = formatReadableNameFromEmail(email.trim());
       const { salt, hash } = hashPassword(password);
-      record = {
-        ...seed,
-        account: {
-          ...seed.account,
-          id: `usr-${Date.now()}`,
-          name: friendlyName,
-          email: email.trim(),
-          readerCard: {
-            ...seed.account.readerCard,
-            memberId: `AREA-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-          },
-        },
-        passwordSalt: salt,
-        passwordHash: hash,
-      };
+      record = buildFreshAccountRecord({
+        name: friendlyName,
+        email: email.trim(),
+        password: '',
+        userType: ROLES.CLIENT,
+      });
       delete record.password;
+      record.passwordSalt = salt;
+      record.passwordHash = hash;
       db[key] = record;
       saveDatabase(db);
     }
@@ -1559,6 +1561,15 @@ export const accountService = {
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
+
+    const booking = (record.bookings || []).find((item) => item.id === bookingId);
+    if (booking) {
+      const cancellationMessage = getBookingCancellationMessage(
+        booking.dateStr,
+        booking.startHour
+      );
+      if (cancellationMessage) throw new Error(cancellationMessage);
+    }
 
     const nextBookings = (record.bookings || []).filter((b) => b.id !== bookingId);
     db[key] = { ...record, bookings: nextBookings };

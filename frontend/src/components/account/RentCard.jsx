@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
-import { Link } from '../../context/RouterContext';
+import { Link, useRouter } from '../../context/RouterContext';
 import { daysBetween } from '../../utils/clock';
 import StatusBadge from './StatusBadge';
 import styles from './OrderItem.module.css';
@@ -31,6 +31,7 @@ function getInitials(title) {
 export default function RentCard({ rent, compact = false }) {
   const { todayIso, checkRenewalEligibility, renewRent, cancelPendingRent } = useAuth();
   const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
+  const { navigate } = useRouter();
 
   const [renewOpen, setRenewOpen] = useState(false);
   const [weeks, setWeeks] = useState(1);
@@ -161,6 +162,12 @@ export default function RentCard({ rent, compact = false }) {
               <button
                 type="button"
                 onClick={() => {
+                  if (!isExpired) {
+                    navigate(
+                      `/books?tab=borrow&search=${encodeURIComponent(rent.Title)}&listing=${encodeURIComponent(rent.Listing_ID)}`
+                    );
+                    return;
+                  }
                   setRenewError('');
                   setWeeks(1);
                   setRenewOpen(true);

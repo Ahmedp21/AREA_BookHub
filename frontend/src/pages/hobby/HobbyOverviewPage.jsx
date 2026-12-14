@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   Building2,
   Check,
   Clock,
@@ -16,14 +15,10 @@ import {
   HobbyErrorState,
   HobbySkeletonGrid,
 } from '../../components/hobby/HobbySkeleton';
-import HubHero from '../../components/hobby/HubHero';
+import HobbyBookingDrawer from '../../components/hobby/HobbyBookingDrawer';
 import { useHobby } from '../../context/HobbyContext';
-import { Link } from '../../context/RouterContext';
-import { BOOKS } from '../../data/catalog';
-import {
-  AVAILABLE_EQUIPMENT,
-  BOOK_LOVERS_PICKS,
-} from '../../data/hobbyData';
+import { useRouter } from '../../context/RouterContext';
+import { AVAILABLE_EQUIPMENT } from '../../data/hobbyData';
 import HobbyHubLayout from './HobbyHubLayout';
 import styles from './HobbyOverviewPage.module.css';
 
@@ -41,10 +36,27 @@ export default function HobbyOverviewPage() {
     error,
     refreshHobbyHub,
   } = useHobby();
+  const { navigate, searchParams } = useRouter();
 
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [selectedHubId, setSelectedHubId] = useState(null);
+  const [selectedCategory, setSelectedCategory] = useState(
+    () => searchParams.get('category') || 'All'
+  );
+  const [selectedHubId, setSelectedHubId] = useState(() => {
+    const listingId = searchParams.get('listing');
+    const listing = listedBookings.find((item) => item.Listing_ID === listingId);
+    return listing?.Hub_ID || searchParams.get('hub') || null;
+  });
+  const [bookingTarget, setBookingTarget] = useState(() => {
+    const listingId = searchParams.get('listing');
+    return listedBookings.find((item) => item.Listing_ID === listingId) || null;
+  });
   const roomsSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (searchParams.has('listing')) {
+      navigate('/hobby-hub', { replace: true, scrollToTop: false });
+    }
+  }, [navigate, searchParams]);
 
   const filteredHubs = useMemo(() => {
     if (selectedCategory === 'All') return hubs;
@@ -79,20 +91,13 @@ export default function HobbyOverviewPage() {
     });
   };
 
-  const picksWithBooks = BOOK_LOVERS_PICKS.map((pick) => ({
-    ...pick,
-    book: BOOKS.find((b) => b.id === pick.bookId) || BOOKS[0],
-  }));
+  const handleCloseBooking = useCallback(() => {
+    setBookingTarget(null);
+  }, []);
 
   return (
     <HobbyHubLayout>
       <div className={styles.stack}>
-        <HubHero
-          hubCount={hubs.length}
-          roomCount={rooms.length}
-          equipmentCount={AVAILABLE_EQUIPMENT.length}
-        />
-
         {/* Hobby_Category Chips */}
         <section className={styles.section} aria-label="Filter by Hobby Category">
           <div className={styles.sectionHeader}>
@@ -270,99 +275,27 @@ export default function HobbyOverviewPage() {
                       <strong>{lb.Available_Places}</strong> places ·{' '}
                       <strong>${lb.Price_per_hour}/hr</strong>
                     </span>
-                    <Link
-                      to={`/hobby-hub/rooms?hub=${encodeURIComponent(lb.Hub_ID)}&listing=${encodeURIComponent(lb.Listing_ID)}`}
+                    <button
+                      type="button"
+                      onClick={() => setBookingTarget(lb)}
                       className={styles.bannerBtn}
                     >
                       <span>Reserve Room</span>
                       <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
+                    </button>
                   </div>
                 </article>
               ))}
             </div>
           )}
         </section>
-
-        {/* Book Lovers' Studio Picks */}
-        <section className={styles.section} aria-label="Book lovers picks">
-          <div className={styles.sectionHeader}>
-            <div>
-              <h2 className={styles.sectionTitle}>Book Lovers&apos; Studio Picks</h2>
-              <p className={styles.sectionSub}>
-                Pair studio sessions with craft and reference titles from our library catalog.
-              </p>
-            </div>
-            <Link to="/books" className={styles.seeAllLink}>
-              <span>Open Books Catalog</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className={styles.picksGrid}>
-            {picksWithBooks.map((pick) => (
-              <article key={pick.hobbyId} className={styles.pickCard}>
-                <div
-                  className={styles.bookSpine}
-                  style={{
-                    backgroundColor: pick.book.coverTone,
-                    color: pick.book.coverAccent,
-                  }}
-                >
-                  <span className={styles.bookTag}>{pick.hobbyLabel}</span>
-                  <h3 className={styles.bookTitle}>{pick.book.title}</h3>
-                  <span className={styles.bookAuthor}>{pick.book.author}</span>
-                </div>
-
-                <div className={styles.pickBody}>
-                  <div>
-                    <p className={styles.pickSummary}>{pick.book.summary}</p>
-                    <p className={styles.pickNote}>
-                      <BookOpen size={14} aria-hidden="true" />
-                      <span>{pick.note}</span>
-                    </p>
-                  </div>
-
-                  <div className={styles.pickLinks}>
-                    <Link
-                      to={`/books?tab=borrow&search=${encodeURIComponent(pick.book.title)}`}
-                      className={styles.bookLink}
-                    >
-                      View in Books
-                    </Link>
-                    <Link
-                      to={`/hobby-hub/rooms?category=${encodeURIComponent(pick.hobbyId)}`}
-                      className={styles.wsLink}
-                    >
-                      Reserve Hobby Room
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {/* Final AREA Signature Banner */}
-        <section className={styles.signatureBanner} aria-label="Reserve hobby room CTA">
-          <div className={styles.signatureCopy}>
-            <span className={styles.signatureKicker}>AREA HOBBY HUB</span>
-            <h2 className={styles.signatureTitle}>Ready for quiet studio hours?</h2>
-            <p className={styles.signatureSub}>
-              Pick a room, reserve hourly places, and add easels, watercolors, or calligraphy
-              tools straight from our shared studio inventory.
-            </p>
-          </div>
-          <div className={styles.signatureActions}>
-            <Link to="/hobby-hub/rooms" className={styles.signaturePrimary}>
-              Reserve Hobby Room
-            </Link>
-            <Link to="/books" className={styles.signatureSecondary}>
-              Browse Books
-            </Link>
-          </div>
-        </section>
       </div>
+      {bookingTarget && (
+        <HobbyBookingDrawer
+          listing={bookingTarget}
+          onClose={handleCloseBooking}
+        />
+      )}
     </HobbyHubLayout>
   );
 }

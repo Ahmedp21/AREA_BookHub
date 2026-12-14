@@ -11,6 +11,23 @@
   }
 }
 
+.drawerLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.drawerLayout .mainCol > .panel:nth-child(-n + 2) {
+  display: none;
+}
+
+.drawerLayout .summaryCol {
+  position: static;
+}
+
+.drawerLayout .panel,
+.drawerLayout .summaryCard {
+  padding: 16px;
+}
+
 .mainCol {
   display: flex;
   flex-direction: column;

@@ -609,5 +609,84 @@ namespace BookHub.API.Controllers
                 return BadRequest(new { message = ex.Message });
             }
         }
+
+        // =========================
+        // 7. Administrator Account Management
+        // =========================
+
+        [HttpPut("administrator-details")]
+        public async Task<IActionResult> UpdateAdministratorDetails(
+            [FromBody] UpdateAdministratorDetailsDTO request)
+        {
+            try
+            {
+                var userId = GetUserId();
+
+                await _hubAdminService.UpdateAdministratorDetailsAsync(
+                    userId, request);
+
+                return Ok(new
+                {
+                    message = "Administrator details updated successfully."
+                });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("change-password")]
+        public async Task<IActionResult> ChangePassword(
+    [FromBody] ChangePasswordDTO request)
+        {
+            try
+            {
+                var userId = GetUserId();
+
+                await _hubAdminService.ChangePasswordAsync(
+                    userId, request);
+
+                return Ok(new
+                {
+                    message = "Password changed successfully."
+                });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("{hubId}/overview")]
+        public async Task<IActionResult> GetHobbyHubOverview(int hubId)
+        {
+            try
+            {
+                var userId = GetUserId();
+
+                var result = await _hubAdminService.GetHobbyHubOverviewAsync(
+                    hubId,
+                    userId);
+
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
 }

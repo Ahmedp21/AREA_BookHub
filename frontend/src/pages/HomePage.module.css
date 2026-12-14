@@ -333,10 +333,34 @@
   max-width: var(--container-max, 1200px);
   margin: 0 auto;
   padding: var(--section-py, clamp(48px, 8vw, 96px)) var(--container-px, clamp(16px, 4vw, 40px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.65fr);
+  align-items: center;
+  gap: clamp(32px, 7vw, 96px);
 }
 
 .aboutIntro {
   max-width: 60ch;
+}
+
+.aboutLogo {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  justify-self: end;
+  object-fit: contain;
+}
+
+@media (max-width: 700px) {
+  .aboutInner {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .aboutLogo {
+    width: min(80%, 320px);
+    justify-self: center;
+  }
 }
 
 .aboutTitle {

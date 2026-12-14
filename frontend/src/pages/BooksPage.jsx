@@ -35,6 +35,7 @@ export default function BooksPage() {
 
   const tabParam = searchParams.get('tab');
   const queryParam = searchParams.get('search') || '';
+  const listingParam = searchParams.get('listing') || '';
   const initialTab =
     tabParam === 'buy' || tabParam === 'borrow' || tabParam === 'read'
       ? tabParam
@@ -88,6 +89,21 @@ export default function BooksPage() {
   };
 
   const catalogBooks = useMemo(() => getCatalogBooks(), []);
+
+  useEffect(() => {
+    if (!listingParam) return;
+    const sourceBook = catalogBooks.find((book) =>
+      getSourcesForBook(book.Book_ID).some(
+        (source) => source.Listing_ID === listingParam
+      )
+    );
+    if (!sourceBook) return;
+
+    setMode('borrow');
+    setQuery(sourceBook.Title);
+    setSourcesBook(sourceBook);
+    setSourcesSort('price');
+  }, [catalogBooks, listingParam]);
 
   const filteredBooks = useMemo(() => {
     return catalogBooks.filter((book) => {

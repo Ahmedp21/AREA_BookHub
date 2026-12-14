@@ -41,15 +41,19 @@ function toDateStr(date) {
  * Selects Listed_Booking (Room + Hobby_Hub), Date, Start_Time, End_Time,
  * Booked_Places (capped by Available_Places), and Available_Equipment quantities (Booked_Quantity).
  */
-export default function TableBookingForm() {
+export default function TableBookingForm({
+  drawer = false,
+  initialHubId = '',
+  initialListingId = '',
+}) {
   const { user, isAuthenticated } = useAuth();
   const { addToCart, notify } = useArea();
   const { hubs, rooms, listedBookings, createHobbyBooking } = useHobby();
   const { pathname, search, searchParams, navigate } = useRouter();
 
   const initialCat = searchParams.get('category') || 'All';
-  const hubParam = searchParams.get('hub') || '';
-  const listingParam = searchParams.get('listing') || '';
+  const hubParam = initialHubId || searchParams.get('hub') || '';
+  const listingParam = initialListingId || searchParams.get('listing') || '';
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
 
   const visibleHubs = useMemo(() => {
@@ -275,7 +279,13 @@ export default function TableBookingForm() {
     if (!validate()) return;
     if (!isAuthenticated) {
       notify('Please sign in to confirm your Hobby Booking', 'info');
-      navigate(`/auth?mode=signin&redirect=${encodeURIComponent(pathname + search)}`);
+      const returnPath = drawer
+        ? `/hobby-hub?${new URLSearchParams({
+            hub: selectedHubId || '',
+            listing: selectedListingId || '',
+          }).toString()}`
+        : pathname + search;
+      navigate(`/auth?mode=signin&redirect=${encodeURIComponent(returnPath)}`);
       return;
     }
     setSubmitting(true);
@@ -420,7 +430,7 @@ export default function TableBookingForm() {
   }
 
   return (
-    <div className={styles.layout}>
+    <div className={`${styles.layout} ${drawer ? styles.drawerLayout : ''}`}>
       <div className={styles.mainCol}>
         {/* Step 1: Choose Available Place (Hobby Hub) */}
         <section className={styles.panel}>

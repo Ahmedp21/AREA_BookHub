@@ -32,6 +32,7 @@ import {
   getDashboardPathForRole,
 } from '../config/roles';
 import { systemAdminService } from '../services/systemAdminService';
+import { getBookingCancellationMessage } from '../utils/bookingCancellation';
 import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
 
@@ -210,6 +211,14 @@ function SignedOutAccountView() {
                       <button
                         type="button"
                         onClick={() => {
+                          const cancellationMessage = getBookingCancellationMessage(
+                            b.dateStr,
+                            b.startHour
+                          );
+                          if (cancellationMessage) {
+                            notify(cancellationMessage, 'info');
+                            return;
+                          }
                           cancelBooking(b.id);
                           notify('Booking cancelled');
                         }}
@@ -276,7 +285,6 @@ export function AccountOverviewPage() {
     dashboardError,
     refreshDashboard,
     cancelBooking,
-    rescheduleBooking,
     cancelOrder,
     loadSampleActivity,
   } = useAuth();
@@ -509,10 +517,6 @@ export function AccountOverviewPage() {
                 onCancel={async (id) => {
                   await cancelBooking(id);
                 }}
-                onReschedule={async (id, updates) => {
-                  await rescheduleBooking(id, updates);
-                  notify('Booking rescheduled');
-                }}
               />
             ))}
           </div>
@@ -609,7 +613,6 @@ export function AccountBookingsPage() {
     dashboardError,
     refreshDashboard,
     cancelBooking,
-    rescheduleBooking,
   } = useAuth();
   const { tableBookings } = useHobby();
   const { notify } = useArea();
@@ -639,7 +642,7 @@ export function AccountBookingsPage() {
       }
       headerAction={
         tab === 'rooms' ? (
-          <Link to="/hobby-hub/rooms" className={styles.primaryCta}>
+          <Link to="/hobby-hub" className={styles.primaryCta}>
             <Plus size={15} aria-hidden="true" />
             <span>Reserve a Room</span>
           </Link>
@@ -704,10 +707,6 @@ export function AccountBookingsPage() {
                     booking={booking}
                     onCancel={async (id) => {
                       await cancelBooking(id);
-                    }}
-                    onReschedule={async (id, updates) => {
-                      await rescheduleBooking(id, updates);
-                      notify('Booking rescheduled');
                     }}
                   />
                 ))}

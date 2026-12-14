@@ -443,7 +443,7 @@ export const hubAdminService = {
       location,
       ...submittedLocations.filter((entry) => entry !== location),
     ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
-    db.hubs[hubId] = {
+    const updatedHub = {
       ...db.hubs[hubId],
       Hub_Name: String(updates.Hub_Name || '').trim(),
       Phone: String(updates.Phone || '').trim(),
@@ -453,9 +453,25 @@ export const hubAdminService = {
       Price_per_Hour: Number(updates.Price_per_Hour ?? db.hubs[hubId].Price_per_Hour),
       Capacity: Number(updates.Capacity ?? db.hubs[hubId].Capacity),
     };
+    db.hubs[hubId] = updatedHub;
+    if (updatedHub.Hub_Type === 'Reading_Space_Hub') {
+      db.listedBookings = db.listedBookings.map((slot) => {
+        if (slot.Hub_ID !== hubId) return slot;
+        const capacity = updatedHub.Capacity;
+        return {
+          ...slot,
+          Capacity: capacity,
+          Price: updatedHub.Price_per_Hour,
+          Available_Places: Math.max(
+            0,
+            Math.min(Number(slot.Available_Places ?? capacity), capacity)
+          ),
+        };
+      });
+    }
     saveDb(db);
-    venueRegistry.upsertApprovedHub(db.hubs[hubId]);
-    return db.hubs[hubId];
+    venueRegistry.upsertApprovedHub(updatedHub);
+    return updatedHub;
   },
 
   async saveRoom(hubId, payload, existingRoomId = null) {
@@ -590,15 +606,27 @@ export const hubAdminService = {
     if (!room) {
       throw new Error('Select a room or space that belongs to the selected hub.');
     }
+    const hub = db.hubs[hubId];
     const slotPayload =
-      db.hubs[hubId].Hub_Type === 'Hobby_Hub'
+      hub.Hub_Type === 'Hobby_Hub'
         ? {
             ...payload,
             Available_Places: Number(room.Capacity),
             Capacity: Number(room.Capacity),
             Price: Number(room.Price_per_hour),
           }
-        : payload;
+        : {
+            ...payload,
+            Available_Places: Math.max(
+              0,
+              Math.min(
+                Number(payload.Available_Places ?? hub.Capacity),
+                Number(hub.Capacity)
+              )
+            ),
+            Capacity: Number(hub.Capacity),
+            Price: Number(hub.Price_per_Hour),
+          };
 
     if (existingId) {
       if (!db.listedBookings.some((slot) => slot.Listing_ID === existingId)) {
@@ -631,11 +659,14 @@ export const hubAdminService = {
     if (!room) {
       throw new Error('Select a room or space that belongs to the selected hub.');
     }
-    const isHobbyHub = db.hubs[hubId].Hub_Type === 'Hobby_Hub';
-    const slotCapacity = Number(isHobbyHub ? room.Capacity : Capacity);
-    const slotPrice = Number(isHobbyHub ? room.Price_per_hour : Price);
+    const hub = db.hubs[hubId];
+    const isHobbyHub = hub.Hub_Type === 'Hobby_Hub';
+    const slotCapacity = Number(isHobbyHub ? room.Capacity : hub.Capacity ?? Capacity);
+    const slotPrice = Number(isHobbyHub ? room.Price_per_hour : hub.Price_per_Hour ?? Price);
     const slotAvailablePlaces = Number(
-      isHobbyHub ? room.Capacity : (Available_Places ?? Capacity)
+      isHobbyHub
+        ? room.Capacity
+        : Math.max(0, Math.min(Number(Available_Places ?? slotCapacity), slotCapacity))
     );
     const base = new Date(`${startDate}T12:00:00`);
     const created = [];

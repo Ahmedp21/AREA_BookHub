@@ -30,7 +30,6 @@ import { SellLandingPage, SellWizardPage } from './pages/SellPages';
 import { CartPage } from './pages/SecondaryPages';
 
 const HobbyOverviewPage = lazy(() => import('./pages/hobby/HobbyOverviewPage'));
-const TablesSuppliesPage = lazy(() => import('./pages/hobby/TablesSuppliesPage'));
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const SystemAdminPortal = lazy(() => import('./pages/systemAdmin/SystemAdminPortal'));
 const LibraryAdminPortal = lazy(() => import('./pages/libraryAdmin/LibraryAdminPortal'));
@@ -173,12 +172,6 @@ function AppRoutes() {
     content = (
       <Suspense fallback={<HobbyRouteFallback />}>
         <HobbyOverviewPage />
-      </Suspense>
-    );
-  } else if (routePath === '/hobby-hub/tables' || routePath === '/hobby-hub/rooms') {
-    content = (
-      <Suspense fallback={<HobbyRouteFallback />}>
-        <TablesSuppliesPage />
       </Suspense>
     );
   } else if (routePath.startsWith('/read/')) {

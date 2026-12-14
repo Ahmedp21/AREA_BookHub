@@ -1,4 +1,3 @@
-
 using BookHub.Core.Domain.Entities;
 using BookHub.Core.Domain.RepositoryContracts;
 using BookHub.Core.Interfaces;
@@ -108,12 +107,18 @@ namespace BookHub.API
 
             builder.Services.AddScoped<IHobbyHubRepository, HobbyHubRepository>();
             builder.Services.AddScoped<IHobbyBookingRepository, HobbyBookingRepository>();
+
             builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
 
+            builder.Services.AddScoped<ISystemAdminRepository, SystemAdminRepository>();
+            builder.Services.AddScoped<IClientAccountRepository, ClientAccountRepository>();
+
+            builder.Services.AddScoped<IClientAccountService, ClientAccountService>();
+            builder.Services.AddScoped<ISystemAdminService, SystemAdminService>();
+            builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
             builder.Services.AddScoped<ISellBookRepository, SellBookRepository>();
             builder.Services.AddScoped<IHubAdminRepository, HubAdminRepository>();
 
-            // nasser
             builder.Services.AddScoped<IBookRepository, BookRepository>();
             builder.Services.AddScoped<IBookService, BookService>();
             builder.Services.AddScoped<IHubAdminService, HubAdminService>();

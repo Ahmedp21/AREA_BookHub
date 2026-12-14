@@ -52,13 +52,13 @@
   text-decoration: none;
   color: inherit;
   flex-shrink: 0;
-  min-height: 44px;
+  min-height: 56px;
 }
 
 .logoImg {
-  height: 36px;
+  height: 56px;
   width: auto;
-  max-width: 132px;
+  max-width: 152px;
   object-fit: contain;
   display: block;
   flex-shrink: 0;
@@ -79,8 +79,8 @@
 
 @media (min-width: 640px) {
   .logoImg {
-    height: 44px;
-    max-width: 162px;
+    height: 64px;
+    max-width: 176px;
   }
 }
 

@@ -73,10 +73,6 @@ export default function ProfileForm({
       setProfileError('Display name is required.');
       return;
     }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setProfileError('Please enter a valid email address.');
-      return;
-    }
 
     setSavingProfile(true);
     try {
@@ -223,8 +219,10 @@ export default function ProfileForm({
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+              readOnly
+              aria-readonly="true"
+              title="Email address cannot be changed"
+              className={styles.readonlyField}
             />
           </label>
           <label className={styles.field}>
