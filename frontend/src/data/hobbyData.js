@@ -183,14 +183,6 @@ export const HOBBY_LISTED_BOOKINGS = [
   },
 ];
 
-/** Book Picks linking Hobby Categories to existing Books in /books (Book.Book_ID) */
-export const BOOK_LOVERS_PICKS = [
-  { hobbyId: 'hc-watercolor', hobbyLabel: 'Painting & Watercolor', bookId: 'book-watercolor', note: 'Pair open studio easel time with botanical pigment exercises.' },
-  { hobbyId: 'hc-calligraphy', hobbyLabel: 'Calligraphy & Journaling', bookId: 'book-craft-q14', note: 'Japanese stab binding & studio paper-folding guides.' },
-  { hobbyId: 'hc-textiles', hobbyLabel: 'Knitting & Embroidery', bookId: 'book-stitch', note: 'Heirloom linen motifs and neighborhood craft stories.' },
-  { hobbyId: 'hc-writing', hobbyLabel: 'Writing & Reading', bookId: 'book-novelist', note: 'Quiet epistolary reflections for late-afternoon table hours.' },
-];
-
 /** Default seeded Booking hours/dates helper (computed from clock) */
 export function getSeedBookingDates() {
   return {

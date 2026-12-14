@@ -14,7 +14,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import areaLogo from '../assets/area-logo.png';
+import areaLogo from '../assets/AREA_logo_transparent.png';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';

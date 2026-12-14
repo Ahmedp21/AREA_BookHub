@@ -69,7 +69,7 @@ export function HobbyRoomsBookingsTab() {
             title="No hobby room bookings yet"
             description="Reserve an easel studio, craft room, or community maker hall by the hour."
             actionLabel="Reserve a Hobby Room"
-            actionTo="/hobby-hub/rooms"
+            actionTo="/hobby-hub"
           />
         ) : (
           <div className={styles.listStack}>
@@ -128,7 +128,7 @@ export function HobbyRoomsBookingsTab() {
                           hub: tb.Hub_ID || '',
                           listing: tb.Listing_ID || '',
                         });
-                        navigate(`/hobby-hub/rooms?${params.toString()}`);
+                        navigate(`/hobby-hub?${params.toString()}`);
                       }}
                       className={styles.secondaryBtn}
                     >

@@ -642,7 +642,7 @@ export function AccountBookingsPage() {
       }
       headerAction={
         tab === 'rooms' ? (
-          <Link to="/hobby-hub/rooms" className={styles.primaryCta}>
+          <Link to="/hobby-hub" className={styles.primaryCta}>
             <Plus size={15} aria-hidden="true" />
             <span>Reserve a Room</span>
           </Link>

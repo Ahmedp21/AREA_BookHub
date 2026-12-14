@@ -57,7 +57,7 @@ function createSlotForm(hub, rooms, slot = null) {
       : '');
   const room = rooms.find((item) => item.Room_ID === roomId);
   const capacity = isReadingSpace
-    ? slot?.Capacity ?? 6
+    ? hub?.Capacity ?? 0
     : room?.Capacity ?? '';
   return {
     Hub_Type: hubType,
@@ -68,11 +68,11 @@ function createSlotForm(hub, rooms, slot = null) {
     Start_Time: slot?.Start_Time || '10:00',
     End_Time: slot?.End_Time || '12:00',
     Available_Places: isReadingSpace
-      ? slot?.Available_Places ?? 6
+      ? slot?.Available_Places ?? capacity
       : capacity,
     Capacity: capacity,
     Price: isReadingSpace
-      ? slot?.Price ?? 14
+      ? hub?.Price_per_Hour ?? 0
       : room?.Price_per_hour ?? '',
     Status: slot?.Status || 'Open',
   };
@@ -85,7 +85,7 @@ function createBulkForm(hub, rooms) {
     ? rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || ''
     : '';
   const room = rooms.find((item) => item.Room_ID === roomId);
-  const capacity = isReadingSpace ? 6 : room?.Capacity ?? '';
+  const capacity = isReadingSpace ? hub?.Capacity ?? 0 : room?.Capacity ?? '';
   return {
     Hub_Type: hubType,
     Hub_ID: hub?.Hub_ID || '',
@@ -97,7 +97,7 @@ function createBulkForm(hub, rooms) {
     End_Time: '12:00',
     Available_Places: capacity,
     Capacity: capacity,
-    Price: isReadingSpace ? 15 : room?.Price_per_hour ?? '',
+    Price: isReadingSpace ? hub?.Price_per_Hour ?? 0 : room?.Price_per_hour ?? '',
   };
 }
 
@@ -283,7 +283,7 @@ export function HubSchedulesSection({
           },
           {
             key: 'Room_ID',
-            header: isReadingSpace ? 'Room / Space' : 'Room',
+            header: isReadingSpace ? 'Space' : 'Room',
             render: (s) => (
               <div>
                 <strong>{getRoomName(s.Room_ID)}</strong>
@@ -445,7 +445,7 @@ export function HubSchedulesSection({
                   type="number"
                   min="1"
                   value={form.Capacity}
-                  onChange={(e) => setForm({ ...form, Capacity: e.target.value })}
+                  readOnly
                   className={styles.fieldControl}
                 />
               </label>
@@ -456,7 +456,7 @@ export function HubSchedulesSection({
                 type="number"
                 min="1"
                 value={form.Price}
-                onChange={(e) => setForm({ ...form, Price: e.target.value })}
+                readOnly
                 className={styles.fieldControl}
               />
             </label>
@@ -599,7 +599,7 @@ export function HubSchedulesSection({
                   type="number"
                   min="1"
                   value={bulkForm.Capacity}
-                  onChange={(e) => setBulkForm({ ...bulkForm, Capacity: e.target.value })}
+                  readOnly
                   className={styles.fieldControl}
                 />
               </label>
@@ -610,7 +610,7 @@ export function HubSchedulesSection({
                 type="number"
                 min="1"
                 value={bulkForm.Price}
-                onChange={(e) => setBulkForm({ ...bulkForm, Price: e.target.value })}
+                readOnly
                 className={styles.fieldControl}
               />
             </label>

@@ -83,7 +83,7 @@ export default function RecommendationsSection() {
         description: hub.Summary,
         detail: `${catNames || 'Creative studio'} · ${hub.Opening_Hours}`,
         cta: 'See Available Rooms',
-        to: `/hobby-hub/rooms?hub=${encodeURIComponent(hub.Hub_ID)}`,
+        to: `/hobby-hub?hub=${encodeURIComponent(hub.Hub_ID)}`,
         tone: 'sage',
         icon: Palette,
       };

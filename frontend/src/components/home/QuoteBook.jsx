@@ -13,11 +13,16 @@ import {
 } from '../../lib/dailyQuote';
 import styles from './QuoteBook.module.css';
 
-const QUOTE_LANG_STORAGE_KEY = 'area_quote_lang_v1';
+const QUOTE_LANG_STORAGE_KEY_PREFIX = 'area_quote_lang_v1:';
 
-function getDefaultQuoteLang() {
+function getDefaultQuoteLang(userEmail) {
   try {
-    const saved = window.localStorage.getItem(QUOTE_LANG_STORAGE_KEY);
+    const accountKey = userEmail?.trim().toLowerCase();
+    const saved = accountKey
+      ? window.localStorage.getItem(
+          `${QUOTE_LANG_STORAGE_KEY_PREFIX}${accountKey}`
+        )
+      : null;
     if (saved === 'en' || saved === 'ar') {
       return saved;
     }
@@ -45,8 +50,8 @@ function MiniBookIcon() {
   );
 }
 
-export default function QuoteBook() {
-  const [lang, setLang] = useState(getDefaultQuoteLang);
+export default function QuoteBook({ userEmail }) {
+  const [lang, setLang] = useState(() => getDefaultQuoteLang(userEmail));
   const [panelOpen, setPanelOpen] = useState(false);
   const [quotesByLang, setQuotesByLang] = useState({});
   const [loading, setLoading] = useState(true);
@@ -158,11 +163,17 @@ export default function QuoteBook() {
     setLang(nextLang);
     setCopied(false);
     try {
-      window.localStorage.setItem(QUOTE_LANG_STORAGE_KEY, nextLang);
+      const accountKey = userEmail?.trim().toLowerCase();
+      if (accountKey) {
+        window.localStorage.setItem(
+          `${QUOTE_LANG_STORAGE_KEY_PREFIX}${accountKey}`,
+          nextLang
+        );
+      }
     } catch {
       // Ignore storage write failure cleanly.
     }
-  }, []);
+  }, [userEmail]);
 
   const handleCopy = useCallback(async () => {
     if (!todayQuote) return;
