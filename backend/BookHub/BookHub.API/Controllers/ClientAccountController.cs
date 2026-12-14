@@ -1,0 +1,135 @@
+﻿using System.Security.Claims;
+using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BookHub.API.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    [Authorize]
+    public class ClientAccountController : Controller
+    {
+        private readonly IClientAccountService _clientService;
+
+        private Guid GetUserId()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userId))
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            return Guid.Parse(userId);
+        }
+        public ClientAccountController(IClientAccountService clientService)
+        {
+            _clientService = clientService;
+        }
+
+         
+        [HttpGet("my-listings")]
+        public async Task<IActionResult> GetMyListings(
+    [FromQuery] string? status,
+    [FromQuery] string? search)
+        {
+            try
+            {
+                var clientId = GetUserId();
+
+                var result = await _clientService.GetMyListingsAsync(
+                    clientId,
+                    status,
+                    search);
+
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPatch("my-listings/{listedBookId}/status")]
+        public async Task<IActionResult> UpdateListingStatus(
+    int listedBookId,
+    [FromQuery] string status)
+        {
+            try
+            {
+                var clientId = GetUserId();
+
+                var result = await _clientService.UpdateListingStatusAsync(
+                    clientId,
+                    listedBookId,
+                    status);
+
+                if (!result)
+                    return NotFound(new { message = "Listing not found." });
+
+                return Ok(new
+                {
+                    message = $"Listing {status.ToLower()} successfully."
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpDelete("my-listings/{listedBookId}")]
+        public async Task<IActionResult> DeleteListing(int listedBookId)
+        {
+            try
+            {
+                var clientId = GetUserId();
+
+                var result = await _clientService.DeleteListingAsync(
+                    clientId,
+                    listedBookId);
+
+                if (!result)
+                    return NotFound(new { message = "Listing not found." });
+
+                return Ok(new { message = "Listing deleted successfully." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("my-bookings")]
+        public async Task<IActionResult> GetClientBookings()
+        {
+            try
+            {
+                var clientId = GetUserId();
+
+                var result = await _clientService.GetClientBookingsAsync(clientId);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+    }
+}

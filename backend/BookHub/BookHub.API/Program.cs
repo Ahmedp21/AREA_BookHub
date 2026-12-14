@@ -1,4 +1,3 @@
-
 using BookHub.Core.Domain.Entities;
 using BookHub.Core.Domain.RepositoryContracts;
 using BookHub.Core.Interfaces;
@@ -108,22 +107,22 @@ namespace BookHub.API
 
             builder.Services.AddScoped<IHobbyHubRepository, HobbyHubRepository>();
             builder.Services.AddScoped<IHobbyBookingRepository, HobbyBookingRepository>();
-<<<<<<< HEAD
+            builder.Services.AddScoped<ISystemAdminRepository, SystemAdminRepository>();
+            builder.Services.AddScoped<IClientAccountRepository, ClientAccountRepository>();
+
+            builder.Services.AddScoped<IClientAccountService, ClientAccountService>();
+            builder.Services.AddScoped<ISystemAdminService, SystemAdminService>();
             builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
-=======
             builder.Services.AddScoped<ISellBookRepository, SellBookRepository>();
             builder.Services.AddScoped<IHubAdminRepository, HubAdminRepository>();
->>>>>>> 7be01d97763833544621953c96fe831b1bd6ba2b
 
             // nasser
             builder.Services.AddScoped<IBookRepository, BookRepository>();
             builder.Services.AddScoped<IBookService, BookService>();
-<<<<<<< HEAD
-=======
+
             builder.Services.AddScoped<IHubAdminService, HubAdminService>();
 
 
->>>>>>> 7be01d97763833544621953c96fe831b1bd6ba2b
             builder.Services.AddScoped<IReadingSpaceRepository, ReadingSpaceRepository>();
             builder.Services.AddScoped<IReadingSpaceService, ReadingSpaceService>();
             builder.Services.AddScoped<IAuthRepository, AuthRepository>();
@@ -141,11 +140,9 @@ namespace BookHub.API
             builder.Services.AddScoped<IOrderRepository, OrderRepository>();
             builder.Services.AddScoped<IOrderService, OrderService>();
 
-<<<<<<< HEAD
-=======
+
             builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
             builder.Services.AddScoped<ISellBookService, SellBookService>();
->>>>>>> 7be01d97763833544621953c96fe831b1bd6ba2b
 
             var app = builder.Build();
 

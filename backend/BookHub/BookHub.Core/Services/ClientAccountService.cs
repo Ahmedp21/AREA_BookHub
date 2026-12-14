@@ -1,0 +1,58 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using BookHub.Core.Domain.RepositoryContracts;
+using BookHub.Core.DTOs.Client_Account;
+using BookHub.Core.ServiceContracts;
+
+namespace BookHub.Core.Services
+{
+    public class ClientAccountService: IClientAccountService
+    {
+        private readonly IClientAccountRepository _clientRepository;
+        public ClientAccountService(IClientAccountRepository clientRepository)
+        {
+            _clientRepository = clientRepository;
+        }
+
+        public async Task<AllClientBookingDTO> GetClientBookingsAsync(Guid clientId)
+        {
+            return await _clientRepository.GetClientBookingsAsync(clientId);
+        }
+
+        public async Task<ClientMyListingsDTO> GetMyListingsAsync(
+    Guid clientId,
+    string? status,
+    string? search)
+        {
+            return await _clientRepository.GetMyListingsAsync(
+                clientId,
+                status,
+                search);
+        }
+
+        public async Task<bool> UpdateListingStatusAsync(
+            Guid clientId,
+            int listedBookId,
+            string status)
+        {
+            return await _clientRepository.UpdateListingStatusAsync(
+                clientId,
+                listedBookId,
+                status);
+        }
+
+        public async Task<bool> DeleteListingAsync(
+            Guid clientId,
+            int listedBookId)
+        {
+            return await _clientRepository.DeleteListingAsync(
+                clientId,
+                listedBookId);
+        }
+
+
+    }
+}
