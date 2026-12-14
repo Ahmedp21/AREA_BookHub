@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
-  RotateCcw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { loadQuotes } from '../../data/quotes';
@@ -13,17 +9,20 @@ import {
   formatQuoteCopyText,
   getLocalDateKey,
   getQuoteOfTheDay,
-  getRandomNextIndex,
-  getWrappedIndex,
   msUntilNextLocalMidnight,
 } from '../../lib/dailyQuote';
 import styles from './QuoteBook.module.css';
 
-const QUOTE_LANG_STORAGE_KEY = 'area_quote_lang_v1';
+const QUOTE_LANG_STORAGE_KEY_PREFIX = 'area_quote_lang_v1:';
 
-function getDefaultQuoteLang() {
+function getDefaultQuoteLang(userEmail) {
   try {
-    const saved = window.localStorage.getItem(QUOTE_LANG_STORAGE_KEY);
+    const accountKey = userEmail?.trim().toLowerCase();
+    const saved = accountKey
+      ? window.localStorage.getItem(
+          `${QUOTE_LANG_STORAGE_KEY_PREFIX}${accountKey}`
+        )
+      : null;
     if (saved === 'en' || saved === 'ar') {
       return saved;
     }
@@ -51,16 +50,14 @@ function MiniBookIcon() {
   );
 }
 
-export default function QuoteBook() {
-  const [lang, setLang] = useState(getDefaultQuoteLang);
+export default function QuoteBook({ userEmail }) {
+  const [lang, setLang] = useState(() => getDefaultQuoteLang(userEmail));
   const [panelOpen, setPanelOpen] = useState(false);
   const [quotesByLang, setQuotesByLang] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [activeOffset, setActiveOffset] = useState(0);
   const [dayStamp, setDayStamp] = useState(() => getLocalDateKey());
   const [copied, setCopied] = useState(false);
-  const [turnTick, setTurnTick] = useState(0);
 
   const cardBtnRef = useRef(null);
   const closeBtnRef = useRef(null);
@@ -101,7 +98,6 @@ export default function QuoteBook() {
       const next = getLocalDateKey();
       if (next !== dayStamp) {
         setDayStamp(next);
-        setActiveOffset(0);
       }
     };
 
@@ -123,14 +119,7 @@ export default function QuoteBook() {
     return getQuoteOfTheDay(list);
   }, [quotesByLang, lang, dayStamp]);
 
-  const currentIndex = useMemo(() => {
-    if (!daily) return 0;
-    return getWrappedIndex(daily.dayIndex + activeOffset, daily.order.length);
-  }, [daily, activeOffset]);
-
-  const activeQuote = daily ? daily.order[currentIndex] : null;
-  const displayPosition = daily ? currentIndex + 1 : 0;
-  const totalQuotes = daily ? daily.total : 0;
+  const todayQuote = daily?.quote || null;
   const isRtl = lang === 'ar';
 
   // Manage focus & Escape close when full panel opens/closes
@@ -172,39 +161,23 @@ export default function QuoteBook() {
 
   const handleSelectLang = useCallback((nextLang) => {
     setLang(nextLang);
-    setActiveOffset(0);
     setCopied(false);
-    setTurnTick((t) => t + 1);
     try {
-      window.localStorage.setItem(QUOTE_LANG_STORAGE_KEY, nextLang);
+      const accountKey = userEmail?.trim().toLowerCase();
+      if (accountKey) {
+        window.localStorage.setItem(
+          `${QUOTE_LANG_STORAGE_KEY_PREFIX}${accountKey}`,
+          nextLang
+        );
+      }
     } catch {
       // Ignore storage write failure cleanly.
     }
-  }, []);
-
-  const handleStep = useCallback((delta) => {
-    setActiveOffset((prev) => prev + delta);
-    setCopied(false);
-    setTurnTick((t) => t + 1);
-  }, []);
-
-  const handleSurprise = useCallback(() => {
-    if (!daily || daily.order.length <= 1) return;
-    const nextIdx = getRandomNextIndex(currentIndex, daily.order.length);
-    setActiveOffset(nextIdx - daily.dayIndex);
-    setCopied(false);
-    setTurnTick((t) => t + 1);
-  }, [daily, currentIndex]);
-
-  const handleResetToday = useCallback(() => {
-    setActiveOffset(0);
-    setCopied(false);
-    setTurnTick((t) => t + 1);
-  }, []);
+  }, [userEmail]);
 
   const handleCopy = useCallback(async () => {
-    if (!activeQuote) return;
-    const textToCopy = formatQuoteCopyText(activeQuote);
+    if (!todayQuote) return;
+    const textToCopy = formatQuoteCopyText(todayQuote);
     try {
       await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
@@ -212,9 +185,7 @@ export default function QuoteBook() {
     } catch {
       setCopied(false);
     }
-  }, [activeQuote]);
-
-  const todayQuote = daily ? daily.quote : null;
+  }, [todayQuote]);
 
   return (
     <div className={styles.widgetRoot}>
@@ -306,12 +277,6 @@ export default function QuoteBook() {
             <div className={styles.dragHandle} aria-hidden="true" />
 
             <div className={styles.panelHeader}>
-              <span className={styles.positionLabel}>
-                {isRtl
-                  ? `اقتباس ${displayPosition} من ${totalQuotes}`
-                  : `Quote ${displayPosition} of ${totalQuotes}`}
-              </span>
-
               <div className={styles.headerControls}>
                 <div
                   className={styles.langToggle}
@@ -353,26 +318,20 @@ export default function QuoteBook() {
             </div>
 
             <div
-              key={`${lang}-${currentIndex}-${turnTick}`}
+              key={lang}
               dir={isRtl ? 'rtl' : 'ltr'}
               className={`${styles.panelBody} ${isRtl ? styles.rtlText : ''}`}
             >
               <div className={styles.panelMetaRow}>
                 <span className={styles.panelBadge}>
-                  {activeOffset === 0
-                    ? isRtl
-                      ? 'اقتباس اليوم'
-                      : 'Quote of the day'
-                    : isRtl
-                      ? 'من مكتبة الرفوف'
-                      : 'From the shelves'}
+                  {isRtl ? 'اقتباس اليوم' : 'Quote of the day'}
                 </span>
-                {daily?.formattedDate && activeOffset === 0 && (
+                {daily?.formattedDate && (
                   <span className={styles.panelDate}>{daily.formattedDate}</span>
                 )}
               </div>
 
-              {loading && !activeQuote ? (
+              {loading && !todayQuote ? (
                 <p className={styles.panelStatus}>
                   {isRtl ? 'جاري التحميل...' : 'Loading quote...'}
                 </p>
@@ -382,10 +341,10 @@ export default function QuoteBook() {
                     ? 'تعذر تحميل مكتبة الاقتباسات.'
                     : 'Could not load quote library.'}
                 </p>
-              ) : activeQuote ? (
+              ) : todayQuote ? (
                 <>
                   <blockquote className={styles.panelQuote}>
-                    &ldquo;{activeQuote.text}&rdquo;
+                    &ldquo;{todayQuote.text}&rdquo;
                   </blockquote>
 
                   <div className={styles.panelDivider} aria-hidden="true">
@@ -395,85 +354,42 @@ export default function QuoteBook() {
                   </div>
 
                   <p className={styles.panelAuthor}>
-                    {activeQuote.author}
-                    {!activeQuote.verified && (
+                    {todayQuote.author}
+                    {!todayQuote.verified && (
                       <span className={styles.panelAttributed}>
                         {isRtl ? ' (منسوب)' : ' (attributed)'}
                       </span>
                     )}
                   </p>
-                  {activeQuote.work && (
-                    <p className={styles.panelWork}>{activeQuote.work}</p>
+                  {todayQuote.work && (
+                    <p className={styles.panelWork}>{todayQuote.work}</p>
                   )}
                 </>
               ) : null}
             </div>
 
             <div className={styles.panelActions}>
-              <div className={styles.navControls}>
-                <button
-                  type="button"
-                  onClick={() => handleStep(-1)}
-                  disabled={!daily}
-                  className={styles.actionBtn}
-                >
-                  <ChevronLeft size={16} aria-hidden="true" />
-                  <span>{isRtl ? 'السابق' : 'Previous'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleStep(1)}
-                  disabled={!daily}
-                  className={styles.actionBtn}
-                >
-                  <span>{isRtl ? 'التالي' : 'Next'}</span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className={styles.utilityControls}>
-                <button
-                  type="button"
-                  onClick={handleResetToday}
-                  disabled={activeOffset === 0}
-                  className={styles.utilityBtn}
-                >
-                  <RotateCcw size={14} aria-hidden="true" />
-                  <span>
-                    {isRtl ? 'العودة لاقتباس اليوم' : "Back to today's quote"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSurprise}
-                  disabled={!daily}
-                  className={styles.utilityBtn}
-                >
-                  <Sparkles size={14} aria-hidden="true" />
-                  <span>{isRtl ? 'اقتباس عشوائي' : 'Surprise me'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  disabled={!activeQuote}
-                  className={styles.utilityBtn}
-                >
-                  {copied ? (
-                    <Check size={14} aria-hidden="true" />
-                  ) : (
-                    <Copy size={14} aria-hidden="true" />
-                  )}
-                  <span>
-                    {copied
-                      ? isRtl
-                        ? 'تم النسخ'
-                        : 'Copied'
-                      : isRtl
-                        ? 'نسخ'
-                        : 'Copy quote'}
-                  </span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleCopy}
+                disabled={!todayQuote}
+                className={styles.copyBtn}
+              >
+                {copied ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : (
+                  <Copy size={14} aria-hidden="true" />
+                )}
+                <span>
+                  {copied
+                    ? isRtl
+                      ? 'تم النسخ'
+                      : 'Copied'
+                    : isRtl
+                      ? 'نسخ الاقتباس'
+                      : 'Copy quote'}
+                </span>
+              </button>
 
               <span className={styles.srOnly} aria-live="polite">
                 {copied ? 'Quote copied to clipboard' : ''}

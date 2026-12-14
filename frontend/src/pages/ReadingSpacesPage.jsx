@@ -5,7 +5,12 @@ import { getReadingSpaces } from '../data/catalog';
 import styles from './ReadingSpacesPage.module.css';
 
 export default function ReadingSpacesPage() {
-  const [bookingTarget, setBookingTarget] = useState(null);
+  const [bookingTarget, setBookingTarget] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const locationId = params.get('location');
+    if (!params.get('reschedule') || !locationId) return null;
+    return getReadingSpaces().find((space) => space.id === locationId) || null;
+  });
   const [spaces, setSpaces] = useState(() => getReadingSpaces());
 
   useEffect(() => {

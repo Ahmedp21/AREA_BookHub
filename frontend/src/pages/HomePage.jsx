@@ -11,7 +11,7 @@ import {
   Tag,
 } from 'lucide-react';
 import libraryHeroImg from '../assets/library-hero.jpg';
-import AboutSnapshot from '../components/home/AboutSnapshot';
+import areaLogo from '../assets/AREA_logo_transparent.png';
 import QuoteBook from '../components/home/QuoteBook';
 import RecommendationsSection from '../components/home/RecommendationsSection';
 import { useAuth } from '../context/AuthContext';
@@ -112,9 +112,14 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className={styles.quoteDock}>
-            <QuoteBook />
-          </div>
+          {isAuthenticated && (
+            <div className={styles.quoteDock}>
+              <QuoteBook
+                key={user?.email?.trim().toLowerCase() || 'authenticated-user'}
+                userEmail={user?.email}
+              />
+            </div>
+          )}
         </div>
       </section>
 
@@ -172,8 +177,14 @@ export default function HomePage() {
               join hands-on activities, enjoy unhurried entertainment, and aspire together.
             </p>
           </div>
-
-          <AboutSnapshot />
+          <img
+            src={areaLogo}
+            alt="AREA"
+            className={styles.aboutLogo}
+            width="991"
+            height="288"
+            loading="lazy"
+          />
         </div>
       </section>
 

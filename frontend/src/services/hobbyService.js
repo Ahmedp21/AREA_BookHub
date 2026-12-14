@@ -18,6 +18,7 @@ import {
   getSeedBookingDates,
 } from '../data/hobbyData.js';
 import { formatDateShort } from '../utils/clock.js';
+import { getBookingCancellationMessage } from '../utils/bookingCancellation.js';
 import { venueRegistry } from './venueRegistry.js';
 
 const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
@@ -422,6 +423,15 @@ export const hobbyService = {
     const db = readDb();
     const key = email.toLowerCase();
     const list = ensureClientBookings(db, key);
+    const booking = list.find((item) => item.Booking_ID === Booking_ID);
+    if (booking) {
+      const cancellationMessage = getBookingCancellationMessage(
+        booking.Date,
+        booking.Start_Hour
+      );
+      if (cancellationMessage) throw new Error(cancellationMessage);
+    }
+
     const nextList = list.filter((b) => b.Booking_ID !== Booking_ID);
     db.byEmail[key] = nextList;
     writeDb(db);

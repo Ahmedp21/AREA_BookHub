@@ -16,6 +16,7 @@ import {
   computeDerivedListingStats,
   sellService,
 } from '../services/sellService';
+import { getBookingCancellationMessage } from '../utils/bookingCancellation';
 import { getTodayIso } from '../utils/clock';
 import { useArea } from './AreaContext';
 
@@ -270,7 +271,13 @@ export function AuthProvider({ children }) {
 
   const cancelBooking = useCallback(
     async (bookingId) => {
-      if (area.bookings.some((b) => b.id === bookingId)) {
+      const localBooking = area.bookings.find((b) => b.id === bookingId);
+      if (localBooking) {
+        const cancellationMessage = getBookingCancellationMessage(
+          localBooking.dateStr,
+          localBooking.startHour
+        );
+        if (cancellationMessage) throw new Error(cancellationMessage);
         area.cancelBooking(bookingId);
         return;
       }

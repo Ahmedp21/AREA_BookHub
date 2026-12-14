@@ -37,9 +37,9 @@
 }
 
 .logoImg {
-  height: 46px;
+  height: 72px;
   width: auto;
-  max-width: 170px;
+  max-width: 240px;
   object-fit: contain;
   display: block;
   flex-shrink: 0;
