@@ -102,7 +102,17 @@ export default function AdminLayout({
             </span>
             <button
               type="button"
-              onClick={() => navigate('/admin/orgs')}
+              onClick={() => {
+                const backOversightPath =
+                  roleBadge === 'Library Admin'
+                    ? '/admin/library-admins'
+                    : roleBadge === 'Reading Space Admin'
+                      ? '/admin/reading-admins'
+                      : roleBadge === 'Hobby Hub Admin'
+                        ? '/admin/hobby-admins'
+                        : '/admin';
+                navigate(backOversightPath);
+              }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

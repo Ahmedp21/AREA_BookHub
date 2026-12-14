@@ -135,6 +135,18 @@ namespace BookHub.API
             builder.Services.AddScoped<IRentService, RentService>();
             builder.Services.AddScoped<IOrderRepository, OrderRepository>();
             builder.Services.AddScoped<IOrderService, OrderService>();
+            builder.Services.AddScoped<ISystemAdminClientRepository, SystemAdminClientRepository>();
+            builder.Services.AddScoped<ISystemAdminClientService , SystemAdminClientService>();
+            builder.Services.AddScoped<ISystemAdminProfileRepository, SystemAdminProfileRepository>();
+            builder.Services.AddScoped<ISystemAdminProfileService, SystemAdminProfileService>();
+            builder.Services.AddScoped<IClientSettingsRepository, ClientSettingsRepository>();
+            builder.Services.AddScoped<IClientSettingsService, ClientSettingsService>();
+            builder.Services.AddScoped<IClientLendingsRepository, ClientLendingsRepository>();
+            builder.Services.AddScoped<IClientLendingsService, ClientLendingsService>();
+            builder.Services.AddScoped<IClientOverviewRepository, ClientOverviewRepository>();
+            builder.Services.AddScoped<IClientOverviewService, ClientOverviewService>();
+            builder.Services.AddScoped<ILibraryOverviewRepository, LibraryOverviewRepository>();
+            builder.Services.AddScoped<ILibraryOverviewService, LibraryOverviewService>();
 
             builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
             builder.Services.AddScoped<ISellBookService, SellBookService>();

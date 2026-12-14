@@ -20,24 +20,19 @@ namespace BookHub.API.Controllers
         }
 
         // GET: api/reading-spaces
-        [Authorize]
+        [AllowAnonymous]
         [HttpGet]
+        [ProducesResponseType(typeof(ReadingSpaceResponseDto) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllReadingSpaces()
         {
             var spaces = await _readingSpaceService.GetAllReadingSpacesAsync();
             return Ok(spaces);
         }
 
-        /// <summary>
-        /// This action method return the booked slots,
-        /// so we can know the avialable time slots
-        /// </summary>
-        /// <param name="listingId"></param>
-        /// <param name="date"></param>
-        /// <returns></returns>
-        // GET: api/reading-spaces/listings/5/availability?date=2026-12-10
-        [Authorize]
+        // GET: api/reading-spaces/listings/{listingsId}/availability
+        [AllowAnonymous]
         [HttpGet("listings/{listingId:int}/availability")]
+        [ProducesResponseType(typeof(BookedSlotDto) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAvailability(int listingId, [FromQuery] DateOnly date)
         {
             var bookedSlots = await _readingSpaceService.GetBookedSlotsAsync(listingId, date);
@@ -45,8 +40,12 @@ namespace BookHub.API.Controllers
         }
 
         // POST: api/reading-spaces/book/confirm-Booking
-        [Authorize]
+        [Authorize("Client")]
         [HttpPost("book/confirm-booking")]
+        [ProducesResponseType(typeof(BookingConfirmationDto) , StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> CreateBooking([FromBody] CreateReadingSpaceBookingDto dto)
         {
             var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);

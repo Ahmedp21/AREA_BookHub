@@ -1,11 +1,13 @@
 ﻿using BookHub.Core.DTOs.Library_Admin.Profile;
 using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize("SystemAdmin,LibraryAdmin")]
     [Route("api/library-admin/profile")]
     [ApiController]
     public class LibraryProfileController : ControllerBase
