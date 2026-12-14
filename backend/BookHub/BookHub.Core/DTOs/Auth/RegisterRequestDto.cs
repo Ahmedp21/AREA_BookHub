@@ -9,6 +9,10 @@ namespace BookHub.Core.DTOs.Auth
 {
     public class RegisterRequestDto
     {
+        [Required(ErrorMessage = "User type is required.")]
+        public string UserType { get; set; } = null!; // Client , Library admin , Hub admin
+
+
         [Required(ErrorMessage = "Full name is required.")]
         public string FullName { get; set; } = null!;
 
@@ -24,7 +28,12 @@ namespace BookHub.Core.DTOs.Auth
         [Compare(nameof(Password) , ErrorMessage ="Passwords do not match.")]
         public string ConfirmPassword { get; set; } = null!;
 
-        [Required(ErrorMessage ="User type is required.")]
-        public string UserType { get; set; } = null!; // Client , Library admin , Hub admin
+        public string? Phone { get; set; } 
+        public string? VenueName { get; set; }
+        public string? Address { get; set; }
+        public string? OpeningHours { get; set; }
+        public string? VenueType { get; set; }
+        public string? VerificationNotes { get; set; }
+
     }
 }

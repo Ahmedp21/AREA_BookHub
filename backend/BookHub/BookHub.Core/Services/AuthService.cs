@@ -48,6 +48,22 @@ namespace BookHub.Core.Services
         public async Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto)
         {
             var normalizedRole = NormalizeUserType(dto.UserType);
+            var isAdmin = normalizedRole != "Client";
+
+            if (isAdmin)
+            {
+                if (string.IsNullOrWhiteSpace(dto.Phone) ||
+                    string.IsNullOrWhiteSpace(dto.VenueName) ||
+                    string.IsNullOrWhiteSpace(dto.Address) ||
+                    string.IsNullOrWhiteSpace(dto.OpeningHours) ||
+                    string.IsNullOrWhiteSpace(dto.VerificationNotes))
+                {
+                    throw new InvalidOperationException("Phone, venue name, address, opening hours, and verification notes are required for administrators.");
+                }
+
+                if (normalizedRole != "Client" && string.IsNullOrWhiteSpace(dto.VenueType))
+                    throw new InvalidOperationException("Venue type is required for space administrators.");
+            }
 
             var existingUser = await _userManager.FindByEmailAsync(dto.Email);
             if (existingUser != null)
@@ -63,6 +79,7 @@ namespace BookHub.Core.Services
                 Id = Guid.NewGuid(),
                 UserName = dto.Email,
                 Email = dto.Email,
+                PhoneNumber = dto.Phone,
                 Fname = fname,
                 Lname = lname,
                 AccountStatus = "Active",
@@ -78,7 +95,7 @@ namespace BookHub.Core.Services
 
             try
             {
-                await _authRepository.AddUserRoleProfileAsync(user.Id, normalizedRole);
+                await _authRepository.AddUserRoleProfileAsync(user.Id, normalizedRole , dto);
             }
             catch
             {

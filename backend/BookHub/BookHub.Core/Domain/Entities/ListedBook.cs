@@ -11,7 +11,7 @@ public partial class ListedBook
 
     public int ProviderId { get; set; }
 
-    public string Status { get; set; } = null!;
+    public string Status { get; set; } = null!; //  Active, Out of Stock, Unlisted
 
     public decimal Price { get; set; }
 
