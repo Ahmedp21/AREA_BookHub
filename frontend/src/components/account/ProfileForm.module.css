@@ -34,6 +34,14 @@
   gap: 4px;
 }
 
+.cardHeaderTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
 .heading {
   display: inline-flex;
   align-items: center;
@@ -153,6 +161,10 @@
 @media (min-width: 640px) {
   .fieldGrid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .fieldFull {
+    grid-column: 1 / -1;
   }
 }
 

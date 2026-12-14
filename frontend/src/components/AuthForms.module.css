@@ -312,42 +312,28 @@
   color: var(--area-amber-pale);
 }
 
-.forgotBox {
-  margin-bottom: 0.8rem;
+.resetSubtitle {
+  margin-top: -0.35rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--area-brown-pale);
+}
+
+.successNotice {
+  margin-top: 0.4rem;
+  margin-bottom: 0.5rem;
   padding: 0.65rem 0.8rem;
   border-radius: 0.5rem;
-  border: 1px solid rgba(142, 197, 255, 0.28);
-  background: rgba(16, 12, 10, 0.86);
-  color: var(--area-text-inverse);
-  font-size: 0.79rem;
+  font-size: 0.82rem;
   line-height: 1.45;
-  animation: formReveal 200ms ease-out;
+  border: 1px solid rgba(135, 169, 107, 0.34);
+  background: rgba(135, 169, 107, 0.14);
+  color: var(--area-sage-pale);
 }
 
-.forgotBoxHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
-  font-weight: 600;
-  color: var(--area-blue-light);
-}
-
-.forgotCloseBtn {
-  background: none;
-  border: none;
-  font-size: 0.74rem;
-  font-weight: 600;
+:global([data-theme='dark']) .successNotice {
   color: var(--area-brown-pale);
-  cursor: pointer;
-  padding: 0.1rem 0.3rem;
-  border-radius: 0.25rem;
-}
-
-.forgotCloseBtn:hover {
-  background: rgba(142, 197, 255, 0.16);
-  color: var(--area-text-inverse);
 }
 
 /* Prevent iOS Safari auto-zoom on input focus without changing desktop sizing */

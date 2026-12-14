@@ -1,6 +1,7 @@
 import { BOOKS } from '../data/catalog.js';
 import {
   ADMIN_ENV_EMAILS,
+  HUB_TYPES,
   isAdminRole,
   normalizeRole,
   ROLES,
@@ -22,6 +23,14 @@ const SESSION_KEY = 'area_auth_session_v1';
 export const SYSTEM_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.SYSTEM_ADMIN];
 export const LIBRARY_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.LIBRARY_ADMIN];
 export const HUB_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.HUB_ADMIN];
+export const HOBBY_HUB_ADMIN_CREDENTIALS = {
+  email: ADMIN_ENV_EMAILS.HOBBY_HUB_ADMIN,
+  password: 'hobby123',
+};
+export const READING_SPACE_ADMIN_CREDENTIALS = {
+  email: ADMIN_ENV_EMAILS.READING_SPACE_ADMIN,
+  password: 'reading123',
+};
 export const PUBLIC_SIGNUP_ROLES = [ROLES.CLIENT, ROLES.PROVIDER];
 
 /**
@@ -155,6 +164,8 @@ function createDemoAccountData() {
       name: 'Clara Vance',
       email: 'clara@area.library',
       phone: '(555) 284-1940',
+      address: '42 Maple Street, Apt 3B',
+      Account_Status: 'Active',
       avatarColor: 'sage',
       avatarUrl: '',
       userType: 'client',
@@ -563,7 +574,8 @@ export function seedSystemAdmin(db) {
         avatarUrl: '',
         role: ROLES.HUB_ADMIN,
         userType: ROLES.HUB_ADMIN,
-        assignedHubIds: ['hub-willow', 'hub-riverside'],
+        hubAdminType: HUB_TYPES.HOBBY,
+        assignedHubIds: ['hub-willow'],
         emailVerified: true,
         readerCard: {
           memberId: 'AREA-HUB-0001',
@@ -588,6 +600,89 @@ export function seedSystemAdmin(db) {
     };
     mutated = true;
   }
+
+  const legacyHubAdmin = db[HUB_ADMIN_EMAIL]?.account;
+  if (legacyHubAdmin) {
+    if (!legacyHubAdmin.hubAdminType) {
+      legacyHubAdmin.hubAdminType =
+        legacyHubAdmin.pendingVenueApplication?.hubType || HUB_TYPES.HOBBY;
+      mutated = true;
+    }
+    if (
+      legacyHubAdmin.hubAdminType === HUB_TYPES.HOBBY &&
+      Array.isArray(legacyHubAdmin.assignedHubIds)
+    ) {
+      const scopedHubIds = legacyHubAdmin.assignedHubIds.filter(
+        (id) => id !== 'hub-riverside'
+      );
+      if (scopedHubIds.length !== legacyHubAdmin.assignedHubIds.length) {
+        legacyHubAdmin.assignedHubIds = scopedHubIds;
+        mutated = true;
+      }
+    }
+  }
+
+  const seedHubAdmin = ({ email, password, id, name, hubId, hubType, phone }) => {
+    if (db[email]) return;
+    const { salt, hash } = hashPassword(password);
+    db[email] = {
+      account: {
+        id,
+        name,
+        email,
+        phone,
+        avatarColor: hubType === HUB_TYPES.READING_SPACE ? 'sage' : 'amber',
+        avatarUrl: '',
+        role: ROLES.HUB_ADMIN,
+        userType: ROLES.HUB_ADMIN,
+        hubAdminType: hubType,
+        assignedHubIds: [hubId],
+        emailVerified: true,
+        readerCard: {
+          memberId: `AREA-${hubType === HUB_TYPES.READING_SPACE ? 'READ' : 'HOBBY'}-0001`,
+          joinDate: 'February 1, 2025',
+          status: 'Active',
+          tier:
+            hubType === HUB_TYPES.READING_SPACE
+              ? 'Reading Space Administrator'
+              : 'Hobby Hub Administrator',
+          homeBranch:
+            hubType === HUB_TYPES.READING_SPACE
+              ? 'Riverside Mezzanine Reading Hub'
+              : 'Willow Stitch & Watercolor Atelier',
+          borrowLimit: 10,
+        },
+        preferences: {
+          bookingReminders: true,
+          dueDateAlerts: false,
+          newArrivals: false,
+          hobbyEvents: hubType === HUB_TYPES.HOBBY,
+        },
+      },
+      passwordSalt: salt,
+      passwordHash: hash,
+      bookings: [],
+      orders: [],
+      rentals: [],
+    };
+    mutated = true;
+  };
+  seedHubAdmin({
+    ...HOBBY_HUB_ADMIN_CREDENTIALS,
+    id: 'usr-hobbyhubadmin-01',
+    name: 'Leila Mansour',
+    phone: '(555) 284-3390',
+    hubId: 'hub-willow',
+    hubType: HUB_TYPES.HOBBY,
+  });
+  seedHubAdmin({
+    ...READING_SPACE_ADMIN_CREDENTIALS,
+    id: 'usr-readingspaceadmin-01',
+    name: 'Maya Haddad',
+    phone: '(555) 391-8840',
+    hubId: 'hub-riverside',
+    hubType: HUB_TYPES.READING_SPACE,
+  });
 
   // Seed another neighborhood Client with an upcoming reservation on LIB-RIV-8
   // so multi-client renewal conflict detection can be verified directly.
@@ -714,7 +809,7 @@ function saveSessionEmail(email) {
   }
 }
 
-function buildFreshAccountRecord({ name, email, password, userType = 'client' }) {
+function buildFreshAccountRecord({ name, email, phone = '', password, userType = 'client' }) {
   const num = Math.floor(1000 + Math.random() * 9000);
   const year = new Date().getFullYear();
   const joinDate = new Date().toLocaleDateString('en-US', {
@@ -728,7 +823,7 @@ function buildFreshAccountRecord({ name, email, password, userType = 'client' })
       id: `usr-${Date.now()}`,
       name: name.trim(),
       email: email.trim(),
-      phone: '',
+      phone: String(phone || '').trim(),
       avatarColor: 'amber',
       avatarUrl: '',
       userType,
@@ -887,6 +982,7 @@ export const accountService = {
     existingVenueId = '',
     venueName,
     venueLocation,
+    venueLocations = [],
     openingHours = '9:00 AM – 8:00 PM',
     capacity = 16,
     hubType = 'Hobby_Hub',
@@ -925,6 +1021,16 @@ export const accountService = {
     record.passwordHash = hash;
 
     const cleanVenueName = String(venueName || '').trim();
+    const cleanVenueLocations = Array.isArray(venueLocations)
+      ? venueLocations.map((location) => String(location || '').trim()).filter(Boolean)
+      : [];
+    const primaryVenueLocation =
+      String(venueLocation || '').trim() || cleanVenueLocations[0] || '';
+    const savedVenueLocations = cleanVenueLocations.length
+      ? cleanVenueLocations
+      : primaryVenueLocation
+        ? [primaryVenueLocation]
+        : [];
     const assignedId =
       venueMode === 'existing' && existingVenueId
         ? existingVenueId
@@ -933,6 +1039,9 @@ export const accountService = {
     record.account.role = canonicalRole;
     record.account.userType = canonicalRole;
     record.account.phone = String(phone || '').trim();
+    if (canonicalRole === ROLES.HUB_ADMIN) {
+      record.account.hubAdminType = hubType;
+    }
     record.account.approvalStatus = 'Pending';
     record.account.verificationDecisionNote = '';
     record.account.readerCard.status = 'Pending';
@@ -953,7 +1062,8 @@ export const accountService = {
       venueMode,
       existingVenueId: existingVenueId || '',
       venueName: cleanVenueName,
-      venueLocation: String(venueLocation || '').trim(),
+      venueLocation: primaryVenueLocation,
+      venueLocations: savedVenueLocations,
       openingHours: String(openingHours || '').trim(),
       capacity: Number(capacity) || 16,
       hubType,
@@ -1060,7 +1170,7 @@ export const accountService = {
     return record.account;
   },
 
-  async signUp({ name, email, password, userType = ROLES.CLIENT }) {
+  async signUp({ name, email, phone = '', password, userType = ROLES.CLIENT }) {
     await delay(280);
     const key = email.trim().toLowerCase();
     if (
@@ -1084,6 +1194,7 @@ export const accountService = {
     const record = buildFreshAccountRecord({
       name,
       email,
+      phone,
       password: '',
       userType: safeRole,
     });
@@ -1131,6 +1242,7 @@ export const accountService = {
     existingVenueId = '',
     venueName,
     venueLocation,
+    venueLocations = [],
     openingHours = '9:00 AM – 8:00 PM',
     capacity = 16,
     hubType = 'Hobby_Hub',
@@ -1169,6 +1281,16 @@ export const accountService = {
     record.passwordHash = hash;
 
     const cleanVenueName = String(venueName || '').trim();
+    const cleanVenueLocations = Array.isArray(venueLocations)
+      ? venueLocations.map((location) => String(location || '').trim()).filter(Boolean)
+      : [];
+    const primaryVenueLocation =
+      String(venueLocation || '').trim() || cleanVenueLocations[0] || '';
+    const savedVenueLocations = cleanVenueLocations.length
+      ? cleanVenueLocations
+      : primaryVenueLocation
+        ? [primaryVenueLocation]
+        : [];
     const assignedId =
       venueMode === 'existing' && existingVenueId
         ? existingVenueId
@@ -1177,6 +1299,9 @@ export const accountService = {
     record.account.role = canonicalRole;
     record.account.userType = canonicalRole;
     record.account.phone = String(phone || '').trim();
+    if (canonicalRole === ROLES.HUB_ADMIN) {
+      record.account.hubAdminType = hubType;
+    }
     record.account.approvalStatus = 'Pending';
     record.account.verificationDecisionNote = '';
     record.account.readerCard.status = 'Pending';
@@ -1197,7 +1322,8 @@ export const accountService = {
       venueMode,
       existingVenueId: existingVenueId || '',
       venueName: cleanVenueName,
-      venueLocation: String(venueLocation || '').trim(),
+      venueLocation: primaryVenueLocation,
+      venueLocations: savedVenueLocations,
       openingHours: String(openingHours || '').trim(),
       capacity: Number(capacity) || 16,
       hubType,
@@ -1932,6 +2058,9 @@ export const accountService = {
       ...(updates.assignedHubIds !== undefined
         ? { assignedHubIds: updates.assignedHubIds }
         : {}),
+      ...(updates.hubAdminType !== undefined
+        ? { hubAdminType: updates.hubAdminType }
+        : {}),
       readerCard: {
         ...record.account.readerCard,
         status: updates.status || record.account.readerCard.status,
@@ -1959,6 +2088,7 @@ export const accountService = {
       userType = ROLES.CLIENT,
       assignedLibraryId = '',
       assignedHubIds = [],
+      hubAdminType = HUB_TYPES.HOBBY,
     }
   ) {
     await delay(180);
@@ -1988,6 +2118,7 @@ export const accountService = {
     } else if (canonicalRole === ROLES.HUB_ADMIN) {
       record.account.assignedHubIds =
         assignedHubIds.length > 0 ? assignedHubIds : ['hub-willow'];
+      record.account.hubAdminType = hubAdminType;
       record.account.readerCard.tier = 'Hub Administrator';
     } else if (canonicalRole === ROLES.PROVIDER) {
       record.account.readerCard.tier = 'Book Provider';

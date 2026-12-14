@@ -231,6 +231,21 @@ export const systemAdminService = {
       actorEmail
     );
     const oversight = readOversight();
+    const orgsById = new Map((oversight.orgs || []).map((org) => [org.id, org]));
+    hubAdminService.getHubs().forEach((hub) => {
+      const current = orgsById.get(hub.Hub_ID) || {};
+      orgsById.set(hub.Hub_ID, {
+        ...current,
+        id: hub.Hub_ID,
+        name: hub.Hub_Name,
+        kind: 'Hobby Hub',
+        hubType: hub.Hub_Type,
+        location: hub.Location,
+        locations: hub.Locations || [hub.Location],
+        capacity: hub.Capacity,
+      });
+    });
+    oversight.orgs = Array.from(orgsById.values());
     const sellListings = readSellListings();
 
     const userGrowth = [
@@ -299,6 +314,7 @@ export const systemAdminService = {
     venueId = '',
     venueName,
     location = '',
+    locations = [],
     openingHours = '9:00 AM – 8:00 PM',
     capacity = 16,
     hubType = 'Hobby_Hub',
@@ -318,6 +334,11 @@ export const systemAdminService = {
       applicantEmail: String(applicantEmail || '').trim().toLowerCase(),
       phone: String(phone || '').trim(),
       location: String(location || '').trim(),
+      locations: Array.isArray(locations)
+        ? locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+        : location
+          ? [String(location).trim()]
+          : [],
       openingHours: String(openingHours || '').trim(),
       capacity: Number(capacity) || 16,
       hubType,
@@ -415,7 +436,9 @@ export const systemAdminService = {
 
     if (targetItem) {
       const isVenueAdmin =
-        targetItem.type === 'Library' || targetItem.type === 'Hobby Hub';
+        targetItem.type === 'Library' ||
+        targetItem.type === 'Hobby Hub' ||
+        targetItem.type === 'Reading Space';
       const resolvedVenueId =
         targetItem.venueMode === 'existing' && targetItem.existingVenueId
           ? targetItem.existingVenueId
@@ -430,21 +453,29 @@ export const systemAdminService = {
             ...nextOrgs[orgIdx],
             name: targetItem.name || nextOrgs[orgIdx].name,
             location: targetItem.location || nextOrgs[orgIdx].location,
+            locations: targetItem.locations || nextOrgs[orgIdx].locations || [targetItem.location],
             address: targetItem.location || nextOrgs[orgIdx].address,
             adminName: targetItem.applicant || nextOrgs[orgIdx].adminName,
             status: 'Active',
             capacity: Number(targetItem.capacity) || nextOrgs[orgIdx].capacity || 18,
+            ...(targetItem.type !== 'Library'
+              ? { hubType: targetItem.hubType || 'Hobby_Hub' }
+              : {}),
           };
         } else {
           nextOrgs.unshift({
             id: resolvedVenueId,
             name: targetItem.name,
-            kind: targetItem.type,
+            kind: targetItem.type === 'Library' ? 'Library' : 'Hobby Hub',
             location: targetItem.location || 'Neighborhood District',
+            locations: targetItem.locations || [targetItem.location],
             address: targetItem.location || 'Neighborhood District',
             adminName: targetItem.applicant || 'Administrator',
             status: 'Active',
             capacity: Number(targetItem.capacity) || 18,
+            ...(targetItem.type !== 'Library'
+              ? { hubType: targetItem.hubType || 'Hobby_Hub' }
+              : {}),
           });
         }
 
@@ -454,6 +485,7 @@ export const systemAdminService = {
             Name: targetItem.name,
             Phone: targetItem.phone,
             Library_Location: targetItem.location,
+            Locations: targetItem.locations,
             Opening_Hours: targetItem.openingHours,
             capacity: targetItem.capacity,
           });
@@ -469,12 +501,16 @@ export const systemAdminService = {
             Phone: targetItem.phone,
             Opening_Hours: targetItem.openingHours,
             Location: targetItem.location,
+            Locations: targetItem.locations,
             Hub_Type: targetItem.hubType || 'Hobby_Hub',
             Capacity: Number(targetItem.capacity) || 18,
           });
           hubAdminService.addNotification({
             Hub_ID: resolvedVenueId,
-            title: 'Hobby Hub Verification Approved',
+            title:
+              targetItem.hubType === 'Reading_Space_Hub'
+                ? 'Reading Space Verification Approved'
+                : 'Hobby Hub Verification Approved',
             detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
           });
         }

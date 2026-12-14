@@ -4,10 +4,10 @@ import {
   Boxes,
   CalendarClock,
   Check,
-  Clock,
   DollarSign,
   DoorOpen,
   Layers,
+  Lock,
   Pencil,
   Plus,
   Trash2,
@@ -67,7 +67,6 @@ export function HubOverviewSection({ data, onNavigate }) {
         {!isReadingSpace && (
           <StatCard label="Equipment in Use" value={equipInUse} sublabel="Booked_Quantity total" icon={<Boxes size={16} />} />
         )}
-        <StatCard label="Pending Requests" value={pendingCount} sublabel="Awaiting approval" icon={<Clock size={16} />} />
       </div>
 
       <div className={styles.twoCol}>
@@ -77,6 +76,7 @@ export function HubOverviewSection({ data, onNavigate }) {
           data={occupancyTrend}
           dataKey="bookings"
           color="var(--area-sage)"
+          variant="line"
         />
         <ChartCard
           title="Weekly Hub Revenue ($)"
@@ -85,6 +85,7 @@ export function HubOverviewSection({ data, onNavigate }) {
           dataKey="revenue"
           color="var(--area-amber)"
           prefix="$"
+          variant="line"
         />
       </div>
 
@@ -175,7 +176,7 @@ export function HubOverviewSection({ data, onNavigate }) {
                 }}
               >
                 <AlertTriangle size={16} aria-hidden="true" />
-                <span>{pendingCount} pending reservation(s) — check for overlap conflicts before approving.</span>
+                <span>{pendingCount} pending reservation(s) — check for room and time conflicts.</span>
               </div>
             ) : (
               isReadingSpace && (
@@ -209,14 +210,313 @@ export function HubOverviewSection({ data, onNavigate }) {
 }
 
 /* 2. Hub Profile & Reading Space Settings */
-export function HubProfileSection({ hub, onSave }) {
+function HubAdministratorDetails({ adminUser, onSaveAdmin, onChangePassword }) {
+  const [adminForm, setAdminForm] = useState({
+    name: adminUser?.name || 'Hub Administrator',
+    phone: adminUser?.phone || '',
+    address: adminUser?.address || '',
+    city: adminUser?.city || '',
+  });
+  const [adminError, setAdminError] = useState('');
+  const [adminSuccess, setAdminSuccess] = useState('');
+  const [savingAdmin, setSavingAdmin] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
+
+  const adminEmail = adminUser?.email || 'hub.admin@area.library';
+  const adminUsername = adminUser?.username || adminEmail.split('@')[0];
+  const registrationDate =
+    adminUser?.readerCard?.joinDate || 'February 1, 2025';
+  const accountStatus = adminUser?.readerCard?.status || 'Active';
+  const readOnlyInputStyle = {
+    background: 'var(--surface-2)',
+    color: 'var(--text-muted)',
+    cursor: 'not-allowed',
+  };
+
+  const handleAdminSubmit = async (e) => {
+    e.preventDefault();
+    if (!adminForm.name.trim()) {
+      setAdminError('Name is required.');
+      setAdminSuccess('');
+      return;
+    }
+    setAdminError('');
+    setAdminSuccess('');
+    setSavingAdmin(true);
+    try {
+      await onSaveAdmin({
+        name: adminForm.name.trim(),
+        phone: adminForm.phone.trim(),
+        address: adminForm.address.trim(),
+        city: adminForm.city.trim(),
+      });
+      setAdminSuccess('Administrator details saved.');
+    } catch (err) {
+      setAdminError(err.message || 'Could not save administrator details.');
+    } finally {
+      setSavingAdmin(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (!pwForm.currentPassword || !pwForm.newPassword || !pwForm.confirmPassword) {
+      setPwError('All password fields are required.');
+      setPwSuccess('');
+      return;
+    }
+    if (pwForm.newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters.');
+      setPwSuccess('');
+      return;
+    }
+    if (pwForm.confirmPassword !== pwForm.newPassword) {
+      setPwError('New password and confirmation do not match.');
+      setPwSuccess('');
+      return;
+    }
+    setPwError('');
+    setPwSuccess('');
+    setSavingPw(true);
+    try {
+      await onChangePassword({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      });
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setPwOpen(false);
+      setPwSuccess('Password updated successfully.');
+    } catch (err) {
+      setPwError(err.message || 'Could not update password.');
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
+  return (
+    <section className={styles.card} style={{ display: 'grid', gap: '1.25rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+        <h2 className={styles.cardTitle}>Administrator Details</h2>
+        <StatusBadge label={accountStatus} />
+      </div>
+
+      <form
+        id="hub-admin-details-form"
+        onSubmit={handleAdminSubmit}
+        style={{ display: 'grid', gap: '1.25rem' }}
+      >
+        <div className={styles.twoCol}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Name *</span>
+            <input
+              type="text"
+              value={adminForm.name}
+              onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
+              className={styles.fieldControl}
+              required
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Phone</span>
+            <input
+              type="text"
+              value={adminForm.phone}
+              onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Address</span>
+            <input
+              type="text"
+              value={adminForm.address}
+              onChange={(e) => setAdminForm({ ...adminForm, address: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>City</span>
+            <input
+              type="text"
+              value={adminForm.city}
+              onChange={(e) => setAdminForm({ ...adminForm, city: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Email</span>
+            <input
+              type="email"
+              value={adminEmail}
+              disabled
+              className={styles.fieldControl}
+              style={readOnlyInputStyle}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Username</span>
+            <input
+              type="text"
+              value={adminUsername}
+              disabled
+              className={styles.fieldControl}
+              style={readOnlyInputStyle}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Registration Date</span>
+            <input
+              type="text"
+              value={registrationDate}
+              disabled
+              className={styles.fieldControl}
+              style={readOnlyInputStyle}
+            />
+          </label>
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>Account Status</span>
+            <div style={{ display: 'flex', alignItems: 'center', minHeight: '44px' }}>
+              <StatusBadge label={accountStatus} />
+            </div>
+          </div>
+        </div>
+
+        {adminError && <p className={styles.fieldError} role="alert">{adminError}</p>}
+        {adminSuccess && <p role="status" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--area-sage-dark)' }}>{adminSuccess}</p>}
+      </form>
+
+      <div
+        className="hub-profile-pw-collapse"
+        data-open={pwOpen ? 'true' : 'false'}
+        aria-hidden={!pwOpen}
+      >
+        <div className="hub-profile-pw-inner">
+          <form
+            onSubmit={handlePasswordSubmit}
+            noValidate
+            style={{
+              display: 'grid',
+              gap: '1rem',
+              padding: '1.15rem',
+              borderRadius: '14px',
+              border: '1px solid var(--border)',
+              background: 'var(--bg)',
+            }}
+          >
+            <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text)' }}>
+              Change Password
+            </h3>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Current Password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                tabIndex={pwOpen ? 0 : -1}
+                value={pwForm.currentPassword}
+                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                className={styles.fieldControl}
+                style={{ background: 'var(--surface)' }}
+              />
+            </label>
+            <div className={styles.twoCol}>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>New Password</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  tabIndex={pwOpen ? 0 : -1}
+                  value={pwForm.newPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                  className={styles.fieldControl}
+                  style={{ background: 'var(--surface)' }}
+                />
+              </label>
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>Confirm New Password</span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  tabIndex={pwOpen ? 0 : -1}
+                  value={pwForm.confirmPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                  className={styles.fieldControl}
+                  style={{ background: 'var(--surface)' }}
+                />
+              </label>
+            </div>
+            {pwError && <p className={styles.fieldError} role="alert">{pwError}</p>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+              <button
+                type="button"
+                tabIndex={pwOpen ? 0 : -1}
+                onClick={() => {
+                  setPwOpen(false);
+                  setPwError('');
+                  setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                }}
+                className={styles.btnSecondary}
+              >
+                Cancel
+              </button>
+              <button type="submit" tabIndex={pwOpen ? 0 : -1} disabled={savingPw} className={styles.btnPrimary}>
+                {savingPw ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {pwSuccess && <p role="status" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--area-sage-dark)' }}>{pwSuccess}</p>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+        <button
+          type="submit"
+          form="hub-admin-details-form"
+          disabled={savingAdmin}
+          className={styles.btnPrimary}
+        >
+          {savingAdmin ? 'Saving…' : 'Save Administrator Details'}
+        </button>
+        <button
+          type="button"
+          disabled={pwOpen}
+          aria-expanded={pwOpen}
+          onClick={() => {
+            setPwError('');
+            setPwSuccess('');
+            setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+            setPwOpen(true);
+          }}
+          className={styles.btnSecondary}
+        >
+          <Lock size={14} aria-hidden="true" />
+          <span>Change Password</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function HubProfileSection({
+  hub,
+  adminUser,
+  onSave,
+  onSaveAdmin,
+  onChangePassword,
+}) {
   const [form, setForm] = useState({
     Hub_Name: hub.Hub_Name || '',
     Phone: hub.Phone || '',
     Opening_Hours: hub.Opening_Hours || '',
     Location: hub.Location || '',
-    Price_per_Hour: hub.Price_per_Hour ?? 12,
-    Capacity: hub.Capacity ?? 16,
+    Location_2: hub.Locations?.[1] || '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -226,8 +526,7 @@ export function HubProfileSection({ hub, onSave }) {
       Phone: hub.Phone || '',
       Opening_Hours: hub.Opening_Hours || '',
       Location: hub.Location || '',
-      Price_per_Hour: hub.Price_per_Hour ?? 12,
-      Capacity: hub.Capacity ?? 16,
+      Location_2: hub.Locations?.[1] || '',
     });
   }, [hub]);
 
@@ -236,7 +535,10 @@ export function HubProfileSection({ hub, onSave }) {
     if (!form.Hub_Name.trim() || !form.Phone.trim() || !form.Location.trim()) return;
     setSaving(true);
     try {
-      await onSave(form);
+      await onSave({
+        ...form,
+        Locations: [form.Location, form.Location_2],
+      });
     } finally {
       setSaving(false);
     }
@@ -247,75 +549,65 @@ export function HubProfileSection({ hub, onSave }) {
       <div>
         <h1 className={styles.pageTitle}>Hub Profile</h1>
         <p className={styles.pageSub}>
-          Manage public contact details, opening hours, pricing, and capacity for your hub.
+          Manage public contact details and opening hours for your hub.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className={styles.card} style={{ maxWidth: '42rem', display: 'grid', gap: '1rem' }}>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Hub_Name *</span>
-          <input
-            type="text"
-            value={form.Hub_Name}
-            onChange={(e) => setForm({ ...form, Hub_Name: e.target.value })}
-            className={styles.fieldControl}
-            required
-          />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Phone *</span>
-          <input
-            type="text"
-            value={form.Phone}
-            onChange={(e) => setForm({ ...form, Phone: e.target.value })}
-            className={styles.fieldControl}
-            required
-          />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Opening_Hours</span>
-          <input
-            type="text"
-            value={form.Opening_Hours}
-            onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
-            className={styles.fieldControl}
-          />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>Location *</span>
-          <input
-            type="text"
-            value={form.Location}
-            onChange={(e) => setForm({ ...form, Location: e.target.value })}
-            className={styles.fieldControl}
-            required
-          />
-        </label>
-
-        {hub.Hub_Type === 'Reading_Space_Hub' && (
-          <div className={styles.twoCol}>
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>Reading Space Price_per_Hour ($)</span>
-              <input
-                type="number"
-                min="1"
-                value={form.Price_per_Hour}
-                onChange={(e) => setForm({ ...form, Price_per_Hour: e.target.value })}
-                className={styles.fieldControl}
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.fieldLabel}>Reading Space Capacity</span>
-              <input
-                type="number"
-                min="1"
-                value={form.Capacity}
-                onChange={(e) => setForm({ ...form, Capacity: e.target.value })}
-                className={styles.fieldControl}
-              />
-            </label>
-          </div>
-        )}
+      <form
+        onSubmit={handleSubmit}
+        className={styles.card}
+        style={{ display: 'grid', gap: '1.25rem', width: '100%' }}
+      >
+        <div className={styles.twoCol}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Hub Name *</span>
+            <input
+              type="text"
+              value={form.Hub_Name}
+              onChange={(e) => setForm({ ...form, Hub_Name: e.target.value })}
+              className={styles.fieldControl}
+              required
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Phone *</span>
+            <input
+              type="text"
+              value={form.Phone}
+              onChange={(e) => setForm({ ...form, Phone: e.target.value })}
+              className={styles.fieldControl}
+              required
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Opening Hours</span>
+            <input
+              type="text"
+              value={form.Opening_Hours}
+              onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Location *</span>
+            <input
+              type="text"
+              value={form.Location}
+              onChange={(e) => setForm({ ...form, Location: e.target.value })}
+              className={styles.fieldControl}
+              required
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Location 2 (optional)</span>
+            <input
+              type="text"
+              value={form.Location_2}
+              onChange={(e) => setForm({ ...form, Location_2: e.target.value })}
+              className={styles.fieldControl}
+            />
+          </label>
+        </div>
 
         <div>
           <button type="submit" disabled={saving} className={styles.btnPrimary}>
@@ -323,6 +615,27 @@ export function HubProfileSection({ hub, onSave }) {
           </button>
         </div>
       </form>
+
+      <style>{`
+        .hub-profile-pw-collapse {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          transition: grid-template-rows 240ms ease, opacity 200ms ease;
+        }
+        .hub-profile-pw-collapse[data-open="true"] {
+          grid-template-rows: 1fr;
+          opacity: 1;
+        }
+        .hub-profile-pw-inner {
+          overflow: hidden;
+        }
+      `}</style>
+      <HubAdministratorDetails
+        adminUser={adminUser}
+        onSaveAdmin={onSaveAdmin}
+        onChangePassword={onChangePassword}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowRight,
   Building2,
@@ -6,12 +6,11 @@ import {
   Send,
   ShieldCheck,
 } from 'lucide-react';
-import { ROLES } from '../config/roles';
+import { HUB_TYPES, ROLES } from '../config/roles';
 import { useArea } from '../context/AreaContext';
 import { accountService } from '../services/accountService';
-import { getLibraries } from '../services/bookCatalogService';
-import { hobbyService } from '../services/hobbyService';
 import { systemAdminService } from '../services/systemAdminService';
+import formStyles from './AuthForms.module.css';
 import styles from './AdminPortalAuthSection.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,47 +28,15 @@ export default function AdminPortalAuthSection({
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [venueMode, setVenueMode] = useState('new');
-  const [existingVenueId, setExistingVenueId] = useState('lib-oakwood');
   const [venueName, setVenueName] = useState('');
-  const [venueLocation, setVenueLocation] = useState('');
+  const [venueLocations, setVenueLocations] = useState(['', '']);
   const [openingHours, setOpeningHours] = useState('9:00 AM – 8:00 PM');
-  const [capacity, setCapacity] = useState('24');
-  const [hubType, setHubType] = useState('Hobby_Hub');
+  const [hubType, setHubType] = useState(HUB_TYPES.HOBBY);
   const [notes, setNotes] = useState('');
   const [applyErrors, setApplyErrors] = useState({});
   const [applyStatusErr, setApplyStatusErr] = useState('');
   const [applyReceipt, setApplyReceipt] = useState(null);
   const [applyBusy, setApplyBusy] = useState(false);
-
-  // Keep existing venue selector aligned when switching between Library Admin and Hub Admin
-  useEffect(() => {
-    if (adminRole === ROLES.LIBRARY_ADMIN) {
-      setExistingVenueId(getLibraries()[0]?.Library_ID || 'lib-oakwood');
-    } else {
-      setExistingVenueId(hobbyService.getHubs()[0]?.Hub_ID || 'hub-willow');
-    }
-  }, [adminRole]);
-
-  // Auto-populate venue info when selecting an existing venue
-  useEffect(() => {
-    if (venueMode !== 'existing') return;
-    if (adminRole === ROLES.LIBRARY_ADMIN) {
-      const lib = getLibraries().find((l) => l.Library_ID === existingVenueId);
-      if (lib) {
-        setVenueName(lib.Name);
-        setVenueLocation(lib.Library_Location);
-        setOpeningHours(lib.Opening_Hours || '8:00 AM – 9:00 PM');
-      }
-    } else {
-      const hub = hobbyService.getHubs().find((h) => h.Hub_ID === existingVenueId);
-      if (hub) {
-        setVenueName(hub.Hub_Name);
-        setVenueLocation(hub.Location);
-        setOpeningHours(hub.Opening_Hours);
-      }
-    }
-  }, [venueMode, existingVenueId, adminRole]);
 
   const validateApply = () => {
     const next = {};
@@ -88,10 +55,10 @@ export default function AdminPortalAuthSection({
       next.venueName =
         adminRole === ROLES.LIBRARY_ADMIN
           ? 'Please enter the Library name.'
-          : 'Please enter the Hobby Hub name.';
+          : `Please enter the ${hubType === HUB_TYPES.READING_SPACE ? 'Reading Space' : 'Hobby Hub'} name.`;
     }
-    if (!venueLocation.trim()) {
-      next.venueLocation = 'Please enter the venue address / district.';
+    if (!venueLocations[0].trim()) {
+      next.venueLocation = 'Please enter the primary venue location.';
     }
     if (!openingHours.trim()) {
       next.openingHours = 'Please enter opening hours.';
@@ -110,18 +77,20 @@ export default function AdminPortalAuthSection({
 
     setApplyBusy(true);
     try {
+      const locations = venueLocations.map((location) => location.trim()).filter(Boolean);
+      const venueOpeningHours = openingHours.trim();
       const account = await accountService.registerPendingAdmin({
         name: fullName.trim(),
         email: applyEmail.trim(),
         phone: phone.trim(),
         password,
         role: adminRole,
-        venueMode,
-        existingVenueId: venueMode === 'existing' ? existingVenueId : '',
+        venueMode: 'new',
         venueName: venueName.trim(),
-        venueLocation: venueLocation.trim(),
-        openingHours: openingHours.trim(),
-        capacity: Number(capacity) || 18,
+        venueLocation: locations[0],
+        venueLocations: locations,
+        openingHours: venueOpeningHours,
+        capacity: 18,
         hubType,
         notes: notes.trim(),
       });
@@ -135,14 +104,19 @@ export default function AdminPortalAuthSection({
         applicantName: account.name,
         applicantEmail: account.email,
         phone: account.phone,
-        type: adminRole === ROLES.LIBRARY_ADMIN ? 'Library' : 'Hobby Hub',
-        venueMode,
-        existingVenueId: venueMode === 'existing' ? existingVenueId : '',
+        type:
+          adminRole === ROLES.LIBRARY_ADMIN
+            ? 'Library'
+            : hubType === HUB_TYPES.READING_SPACE
+              ? 'Reading Space'
+              : 'Hobby Hub',
+        venueMode: 'new',
         venueId,
         venueName: venueName.trim(),
-        location: venueLocation.trim(),
-        openingHours: openingHours.trim(),
-        capacity: Number(capacity) || 18,
+        location: locations[0],
+        locations,
+        openingHours: venueOpeningHours,
+        capacity: 18,
         hubType,
         notes: notes.trim(),
       });
@@ -154,7 +128,9 @@ export default function AdminPortalAuthSection({
         roleLabel:
           adminRole === ROLES.LIBRARY_ADMIN
             ? 'Library Admin'
-            : 'Hobby Hub Admin',
+            : hubType === HUB_TYPES.READING_SPACE
+              ? 'Reading Space Admin'
+              : 'Hobby Hub Admin',
       });
       notify('Verification request sent to System Admin!');
     } catch (err) {
@@ -166,18 +142,54 @@ export default function AdminPortalAuthSection({
 
   const isCard = variant === 'card';
   const venueLabel =
-    adminRole === ROLES.LIBRARY_ADMIN ? 'Library' : 'Hobby Hub';
-  const existingOptions =
     adminRole === ROLES.LIBRARY_ADMIN
-      ? getLibraries().map((l) => ({ id: l.Library_ID, label: l.Name }))
-      : hobbyService.getHubs().map((h) => ({ id: h.Hub_ID, label: h.Hub_Name }));
+      ? 'Library'
+      : hubType === HUB_TYPES.READING_SPACE
+        ? 'Reading Space'
+        : 'Hobby Hub';
+  const adminPortalValue =
+    adminRole === ROLES.LIBRARY_ADMIN
+      ? 'library'
+      : hubType === HUB_TYPES.READING_SPACE
+        ? 'reading-space'
+        : 'hobby-hub';
+
+  const handleAdminPortalChange = (value) => {
+    if (value === 'library') {
+      setAdminRole(ROLES.LIBRARY_ADMIN);
+    } else {
+      setAdminRole(ROLES.HUB_ADMIN);
+      setHubType(
+        value === 'reading-space' ? HUB_TYPES.READING_SPACE : HUB_TYPES.HOBBY
+      );
+    }
+    setVenueName('');
+    setVenueLocations(['', '']);
+    setApplyErrors({});
+  };
 
   return (
     <div className={`${styles.root} ${isCard ? styles.cardVariant : styles.vellumVariant}`}>
+      <label className={styles.field} style={{ marginBottom: '0.15rem' }}>
+        <span className={styles.label}>Admin Portal *</span>
+        <select
+          value={adminPortalValue}
+          onChange={(e) => handleAdminPortalChange(e.target.value)}
+          className={styles.input}
+          aria-label="Administrator type"
+          required
+        >
+          <option value="library">Library Admin</option>
+          <option value="hobby-hub">Hobby Hub Admin</option>
+          <option value="reading-space">Reading Space Admin</option>
+        </select>
+      </label>
+
+      <h2 className={styles.formTitle}>{venueLabel} Admin Application</h2>
       <div className={styles.introBanner}>
         <ShieldCheck size={16} className={styles.bannerIcon} aria-hidden="true" />
         <p className={styles.bannerText}>
-          Dedicated portal for <strong>Library</strong> &amp; <strong>Hobby Hub Administrators</strong>. New venues are reviewed by System Admin in the Verification Center.
+          {venueLabel} administrators use the standard AREA sign-in and enter their own console. New venues are reviewed by System Admin.
         </p>
       </div>
 
@@ -218,35 +230,6 @@ export default function AdminPortalAuthSection({
         </div>
       ) : (
         <form noValidate onSubmit={handleApplySubmit} className={styles.form}>
-          <div className={styles.roleSwitch} role="group" aria-label="Administrator role">
-            <button
-              type="button"
-              onClick={() => {
-                setAdminRole(ROLES.LIBRARY_ADMIN);
-                setVenueName('');
-                setVenueLocation('');
-              }}
-              aria-pressed={adminRole === ROLES.LIBRARY_ADMIN}
-              className={`${styles.rolePill} ${adminRole === ROLES.LIBRARY_ADMIN ? styles.rolePillActive : ''
-                }`}
-            >
-              Library Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdminRole(ROLES.HUB_ADMIN);
-                setVenueName('');
-                setVenueLocation('');
-              }}
-              aria-pressed={adminRole === ROLES.HUB_ADMIN}
-              className={`${styles.rolePill} ${adminRole === ROLES.HUB_ADMIN ? styles.rolePillActive : ''
-                }`}
-            >
-              Hobby Hub Admin
-            </button>
-          </div>
-
           <div className={styles.twoCol}>
             <label className={styles.field}>
               <span className={styles.label}>Full Name *</span>
@@ -341,48 +324,6 @@ export default function AdminPortalAuthSection({
             <span>{venueLabel} Verification Details</span>
           </div>
 
-          <div className={styles.roleSwitch} role="group" aria-label="Venue registration mode">
-            <button
-              type="button"
-              onClick={() => {
-                setVenueMode('new');
-                setVenueName('');
-                setVenueLocation('');
-              }}
-              aria-pressed={venueMode === 'new'}
-              className={`${styles.rolePill} ${venueMode === 'new' ? styles.rolePillActive : ''
-                }`}
-            >
-              Found New {venueLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setVenueMode('existing')}
-              aria-pressed={venueMode === 'existing'}
-              className={`${styles.rolePill} ${venueMode === 'existing' ? styles.rolePillActive : ''
-                }`}
-            >
-              Manage Existing {venueLabel}
-            </button>
-          </div>
-
-          {venueMode === 'existing' && (
-            <label className={styles.field}>
-              <span className={styles.label}>Select {venueLabel}</span>
-              <select
-                value={existingVenueId}
-                onChange={(e) => setExistingVenueId(e.target.value)}
-                className={styles.input}
-              >
-                {existingOptions.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
           <label className={styles.field}>
             <span className={styles.label}>{venueLabel} Name *</span>
             <input
@@ -395,7 +336,9 @@ export default function AdminPortalAuthSection({
               placeholder={
                 adminRole === ROLES.LIBRARY_ADMIN
                   ? 'Northgate Community Library'
-                  : 'Linden Craft & Ceramics Hub'
+                  : hubType === HUB_TYPES.READING_SPACE
+                    ? 'Riverside Mezzanine Reading Hub'
+                    : 'Linden Craft & Ceramics Hub'
               }
               className={styles.input}
             />
@@ -404,66 +347,56 @@ export default function AdminPortalAuthSection({
             )}
           </label>
 
-          <label className={styles.field}>
-            <span className={styles.label}>Address / District *</span>
-            <input
-              type="text"
-              value={venueLocation}
-              onChange={(e) => {
-                setVenueLocation(e.target.value);
-                setApplyErrors((p) => ({ ...p, venueLocation: '' }));
-              }}
-              placeholder="118 Linden Ave, Northside"
-              className={styles.input}
-            />
-            {applyErrors.venueLocation && (
-              <span className={styles.fieldError}>{applyErrors.venueLocation}</span>
-            )}
-          </label>
-
           <div className={styles.twoCol}>
             <label className={styles.field}>
-              <span className={styles.label}>Opening Hours *</span>
+              <span className={styles.label}>Location 1 *</span>
               <input
                 type="text"
-                value={openingHours}
+                value={venueLocations[0]}
+                required
                 onChange={(e) => {
-                  setOpeningHours(e.target.value);
-                  setApplyErrors((p) => ({ ...p, openingHours: '' }));
+                  setVenueLocations((previous) => [e.target.value, previous[1]]);
+                  setApplyErrors((previous) => ({ ...previous, venueLocation: '' }));
                 }}
-                placeholder="9:00 AM – 8:00 PM"
+                placeholder="118 Linden Ave, Northside"
                 className={styles.input}
               />
-              {applyErrors.openingHours && (
-                <span className={styles.fieldError}>{applyErrors.openingHours}</span>
+              {applyErrors.venueLocation && (
+                <span className={styles.fieldError}>{applyErrors.venueLocation}</span>
               )}
             </label>
 
             <label className={styles.field}>
-              <span className={styles.label}>
-                {adminRole === ROLES.HUB_ADMIN ? 'Hub Type' : 'Seat Capacity'}
-              </span>
-              {adminRole === ROLES.HUB_ADMIN ? (
-                <select
-                  value={hubType}
-                  onChange={(e) => setHubType(e.target.value)}
-                  className={styles.input}
-                >
-                  <option value="Hobby_Hub">Hobby Studio Hub</option>
-                  <option value="Reading_Space_Hub">Reading Space Hub</option>
-                </select>
-              ) : (
-                <input
-                  type="number"
-                  min="4"
-                  max="500"
-                  value={capacity}
-                  onChange={(e) => setCapacity(e.target.value)}
-                  className={styles.input}
-                />
-              )}
+              <span className={styles.label}>Location 2 (optional)</span>
+              <input
+                type="text"
+                value={venueLocations[1]}
+                onChange={(e) =>
+                  setVenueLocations((previous) => [previous[0], e.target.value])
+                }
+                placeholder="Additional branch or venue location"
+                className={styles.input}
+              />
             </label>
           </div>
+
+          <label className={styles.field}>
+            <span className={styles.label}>Opening Hours *</span>
+            <input
+              type="text"
+              value={openingHours}
+              onChange={(e) => {
+                setOpeningHours(e.target.value);
+                setApplyErrors((p) => ({ ...p, openingHours: '' }));
+              }}
+              placeholder="9:00 AM – 8:00 PM"
+              className={styles.input}
+              required
+            />
+            {applyErrors.openingHours && (
+              <span className={styles.fieldError}>{applyErrors.openingHours}</span>
+            )}
+          </label>
 
           <label className={styles.field}>
             <span className={styles.label}>Verification Credentials &amp; Notes *</span>
@@ -477,7 +410,9 @@ export default function AdminPortalAuthSection({
               placeholder={
                 adminRole === ROLES.LIBRARY_ADMIN
                   ? 'Library catalog license, branch code, or archive overview...'
-                  : 'Studio safety info, available rooms, and shared equipment...'
+                  : hubType === HUB_TYPES.READING_SPACE
+                    ? 'Quiet-space standards, available rooms, and seating details...'
+                    : 'Studio safety info, available rooms, and shared equipment...'
               }
               className={styles.textarea}
             />
@@ -498,6 +433,19 @@ export default function AdminPortalAuthSection({
               {applyBusy ? 'Sending to System Admin…' : 'Send Verification Request'}
             </span>
           </button>
+
+          {onSwitchToSignIn && (
+            <p className={formStyles.switchRow}>
+              <span>Already have an account?</span>
+              <button
+                type="button"
+                className={formStyles.secondaryActionBtn}
+                onClick={onSwitchToSignIn}
+              >
+                Sign in
+              </button>
+            </p>
+          )}
         </form>
       )}
     </div>

@@ -11,6 +11,11 @@ export const ROLES = {
   PROVIDER: 'provider',
 };
 
+export const HUB_TYPES = {
+  HOBBY: 'Hobby_Hub',
+  READING_SPACE: 'Reading_Space_Hub',
+};
+
 export const ADMIN_ENV_EMAILS = {
   [ROLES.SYSTEM_ADMIN]: (
     import.meta.env?.VITE_SYSTEM_ADMIN_EMAIL || 'admin@yourdomain.com'
@@ -24,6 +29,16 @@ export const ADMIN_ENV_EMAILS = {
     .toLowerCase(),
   [ROLES.HUB_ADMIN]: (
     import.meta.env?.VITE_HUB_ADMIN_EMAIL || 'hub.admin@area.library'
+  )
+    .trim()
+    .toLowerCase(),
+  HOBBY_HUB_ADMIN: (
+    import.meta.env?.VITE_HOBBY_HUB_ADMIN_EMAIL || 'hobby.admin@area.library'
+  )
+    .trim()
+    .toLowerCase(),
+  READING_SPACE_ADMIN: (
+    import.meta.env?.VITE_READING_SPACE_ADMIN_EMAIL || 'reading.admin@area.library'
   )
     .trim()
     .toLowerCase(),
@@ -42,6 +57,19 @@ export const ROLE_LABELS = {
   [ROLES.CLIENT]: 'Client',
   [ROLES.PROVIDER]: 'Provider',
 };
+
+export function getHubAdminType(userOrType) {
+  if (typeof userOrType === 'string') {
+    return userOrType === HUB_TYPES.READING_SPACE
+      ? HUB_TYPES.READING_SPACE
+      : HUB_TYPES.HOBBY;
+  }
+  const hubType =
+    userOrType?.hubAdminType || userOrType?.pendingVenueApplication?.hubType;
+  return hubType === HUB_TYPES.READING_SPACE
+    ? HUB_TYPES.READING_SPACE
+    : HUB_TYPES.HOBBY;
+}
 
 /**
  * Normalizes legacy and canonical role strings into canonical ROLES values.
@@ -98,7 +126,11 @@ export function getDashboardPathForRole(role) {
   const r = normalizeRole(role);
   if (r === ROLES.SYSTEM_ADMIN) return '/admin';
   if (r === ROLES.LIBRARY_ADMIN) return '/library-admin';
-  if (r === ROLES.HUB_ADMIN) return '/hub-admin';
+  if (r === ROLES.HUB_ADMIN) {
+    return getHubAdminType(role) === HUB_TYPES.READING_SPACE
+      ? '/reading-space-admin'
+      : '/hobby-hub-admin';
+  }
   return '/';
 }
 
@@ -110,8 +142,25 @@ export function canRoleAccessPath(role, path) {
   if (path === '/library-admin' || path.startsWith('/library-admin/')) {
     return r === ROLES.LIBRARY_ADMIN;
   }
-  if (path === '/hub-admin' || path.startsWith('/hub-admin/')) {
-    return r === ROLES.HUB_ADMIN;
+  if (
+    path === '/reading-space-admin' ||
+    path.startsWith('/reading-space-admin/')
+  ) {
+    return (
+      r === ROLES.HUB_ADMIN &&
+      getHubAdminType(role) === HUB_TYPES.READING_SPACE
+    );
+  }
+  if (
+    path === '/hobby-hub-admin' ||
+    path.startsWith('/hobby-hub-admin/') ||
+    path === '/hub-admin' ||
+    path.startsWith('/hub-admin/')
+  ) {
+    return (
+      r === ROLES.HUB_ADMIN &&
+      getHubAdminType(role) === HUB_TYPES.HOBBY
+    );
   }
   return true;
 }

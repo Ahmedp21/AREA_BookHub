@@ -64,7 +64,6 @@ function createInitialLibraryDb() {
 
   const rents = [
     {
-      Rent_ID: 'RNT-501',
       Listing_ID: 'LST-1001',
       Library_ID: defaultLibId,
       Book_Title: BOOKS[0].title,
@@ -77,7 +76,6 @@ function createInitialLibraryDb() {
       Status: 'Active',
     },
     {
-      Rent_ID: 'RNT-502',
       Listing_ID: 'LST-1004',
       Library_ID: defaultLibId,
       Book_Title: BOOKS[3].title,
@@ -90,7 +88,6 @@ function createInitialLibraryDb() {
       Status: 'Overdue',
     },
     {
-      Rent_ID: 'RNT-503',
       Listing_ID: 'LST-1006',
       Library_ID: defaultLibId,
       Book_Title: BOOKS[5].title,
@@ -103,7 +100,6 @@ function createInitialLibraryDb() {
       Status: 'Pending',
     },
     {
-      Rent_ID: 'RNT-504',
       Listing_ID: 'LST-1006',
       Library_ID: defaultLibId,
       Book_Title: BOOKS[5].title,
@@ -116,7 +112,6 @@ function createInitialLibraryDb() {
       Status: 'Active',
     },
     {
-      Rent_ID: 'RNT-505',
       Listing_ID: 'LST-1007',
       Library_ID: defaultLibId,
       Book_Title: BOOKS[6].title,
@@ -248,7 +243,7 @@ function createInitialLibraryDb() {
     ],
     activity: [
       { id: 'la-1', Library_ID: 'lib-oakwood', message: 'Checked out Cosmos & Quiet Hours to Order #ORD-8802', time: 'Today, 11:05 AM' },
-      { id: 'la-2', Library_ID: 'lib-oakwood', message: 'Flagged overdue return RNT-502 (Light in Timber Rooms)', time: 'Today, 09:00 AM' },
+      { id: 'la-2', Library_ID: 'lib-oakwood', message: 'Flagged overdue return (Light in Timber Rooms · Tomasz Kowalski)', time: 'Today, 09:00 AM' },
       { id: 'la-3', Library_ID: 'lib-oakwood', message: 'Updated digital reader URL for Modern Watercolor Studies', time: 'Yesterday' },
     ],
   };
@@ -346,13 +341,18 @@ export const libraryAdminService = {
       'loc-riverside',
     ].includes(id);
     const existing = db.libraries[id];
+    const primaryLocation = String(
+      payload.Library_Location || existing?.Library_Location || 'Main Street'
+    ).trim();
+    const locations = Array.isArray(payload.Locations)
+      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : existing?.Locations || [primaryLocation];
     const nextLib = {
       Library_ID: id,
       Name: String(payload.Name || existing?.Name || 'Neighborhood Library').trim(),
       Phone: String(payload.Phone || existing?.Phone || '(555) 284-1000').trim(),
-      Library_Location: String(
-        payload.Library_Location || existing?.Library_Location || 'Main Street'
-      ).trim(),
+      Library_Location: primaryLocation,
+      Locations: locations.length ? locations : [primaryLocation],
       Opening_Hours: String(
         payload.Opening_Hours || existing?.Opening_Hours || 'Mon–Sat · 9:00 AM – 8:00 PM'
       ).trim(),
@@ -397,11 +397,20 @@ export const libraryAdminService = {
     await delay(140);
     const db = loadDb();
     const targetId = db.libraries[libraryId] ? libraryId : 'lib-oakwood';
+    const location = String(updates.Library_Location || '').trim();
+    const submittedLocations = Array.isArray(updates.Locations)
+      ? updates.Locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+      : (db.libraries[targetId].Locations || []).slice(1);
+    const locations = [
+      location,
+      ...submittedLocations.filter((entry) => entry !== location),
+    ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
     db.libraries[targetId] = {
       ...db.libraries[targetId],
       Name: String(updates.Name || '').trim(),
       Phone: String(updates.Phone || '').trim(),
-      Library_Location: String(updates.Library_Location || '').trim(),
+      Library_Location: location,
+      Locations: locations,
       Opening_Hours: String(updates.Opening_Hours || '').trim(),
     };
     db.activity = [
@@ -418,7 +427,12 @@ export const libraryAdminService = {
     return db.libraries[targetId];
   },
 
-  async saveBook(bookPayload, existingBookId = null, libraryId = 'lib-oakwood') {
+  async saveBook(
+    bookPayload,
+    existingBookId = null,
+    libraryId = 'lib-oakwood',
+    listingPayload = null
+  ) {
     await delay(150);
     const db = loadDb();
     if (existingBookId) {
@@ -439,16 +453,44 @@ export const libraryAdminService = {
         Cover_Tone: '#526B40',
       };
       db.books = [newBook, ...db.books];
+
+      const existingIds = new Set(db.listings.map((l) => l.Listing_ID));
+      let listingId = `LST-${Math.floor(1100 + Math.random() * 8800)}`;
+      while (existingIds.has(listingId)) {
+        listingId = `LST-${Math.floor(1100 + Math.random() * 8800)}`;
+      }
+
+      const isDigitalOnly = bookPayload.Digital_or_Physical === 'Digital';
+      const quantity = isDigitalOnly
+        ? null
+        : listingPayload?.Quantity !== undefined && listingPayload?.Quantity !== null
+          ? Number(listingPayload.Quantity)
+          : 4;
+      const price =
+        listingPayload?.Price !== undefined ? Number(listingPayload.Price) : 20;
+      const rentCapability = listingPayload
+        ? Boolean(listingPayload.Rent_Capability)
+        : !isDigitalOnly;
+      const rentPrice = rentCapability
+        ? Number(listingPayload?.Rent_Price_Per_Week ?? 5)
+        : null;
+      const status =
+        isDigitalOnly || Number(quantity) > 0
+          ? 'Active'
+          : bookPayload.Digital_or_Physical === 'Physical' && Number(quantity) === 0
+            ? 'Out of Stock'
+            : 'Active';
+
       db.listings = [
         {
-          Listing_ID: `LST-${Math.floor(1100 + Math.random() * 8800)}`,
+          Listing_ID: listingId,
           Library_ID: libraryId || 'lib-oakwood',
           Book_ID: bookId,
-          Price: 20,
-          Quantity: bookPayload.Digital_or_Physical === 'Digital' ? 99 : 4,
-          Status: 'Active',
-          Rent_Capability: bookPayload.Digital_or_Physical !== 'Digital',
-          Rent_Price_Per_Week: 5,
+          Price: price,
+          Quantity: quantity,
+          Status: status,
+          Rent_Capability: rentCapability,
+          Rent_Price_Per_Week: rentPrice,
           Digital_Access_Status:
             bookPayload.Digital_or_Physical === 'Physical' ? 'N/A' : 'Active',
         },
@@ -551,6 +593,17 @@ export const libraryAdminService = {
     return db;
   },
 
+  isSameRent(a, b) {
+    if (!a || !b) return false;
+    const aBorrower = String(a.Borrower_Email || a.Borrower_Name || '').trim().toLowerCase();
+    const bBorrower = String(b.Borrower_Email || b.Borrower_Name || '').trim().toLowerCase();
+    return (
+      aBorrower === bBorrower &&
+      a.Listing_ID === b.Listing_ID &&
+      a.Start_Date === b.Start_Date
+    );
+  },
+
   /**
    * Conflict detection: checks overlapping Active/Overdue rents on the same Listing_ID
    * against available Quantity.
@@ -563,7 +616,7 @@ export const libraryAdminService = {
 
     const overlappingCount = db.rents.filter(
       (r) =>
-        r.Rent_ID !== rentRecord.Rent_ID &&
+        !this.isSameRent(r, rentRecord) &&
         r.Listing_ID === rentRecord.Listing_ID &&
         (r.Status === 'Active' || r.Status === 'Overdue') &&
         datesOverlap(r.Start_Date, r.End_Date, rentRecord.Start_Date, rentRecord.End_Date)
@@ -575,10 +628,10 @@ export const libraryAdminService = {
     return '';
   },
 
-  async updateRentStatus(rentId, nextStatus) {
+  async updateRentStatus(rentRef, nextStatus) {
     await delay(150);
     const db = loadDb();
-    const target = db.rents.find((r) => r.Rent_ID === rentId);
+    const target = db.rents.find((r) => this.isSameRent(r, rentRef));
     if (!target) throw new Error('Rental record not found.');
 
     if (nextStatus === 'Active') {
@@ -589,12 +642,12 @@ export const libraryAdminService = {
     }
 
     db.rents = db.rents.map((r) =>
-      r.Rent_ID === rentId ? { ...r, Status: nextStatus } : r
+      this.isSameRent(r, rentRef) ? { ...r, Status: nextStatus } : r
     );
     db.activity = [
       {
         id: `la-${Date.now()}`,
-        message: `Marked rental ${rentId} (${target.Book_Title}) as ${nextStatus}`,
+        message: `Marked rental for "${target.Book_Title}" (${target.Borrower_Name}) as ${nextStatus}`,
         time: 'Just now',
       },
       ...(db.activity || []),
@@ -609,7 +662,6 @@ export const libraryAdminService = {
     const listing = db.listings.find((l) => l.Listing_ID === payload.Listing_ID);
     const book = db.books.find((b) => b.Book_ID === listing?.Book_ID);
     const newRent = {
-      Rent_ID: `RNT-${Math.floor(600 + Math.random() * 399)}`,
       Listing_ID: payload.Listing_ID,
       Library_ID: libraryId || listing?.Library_ID || 'lib-oakwood',
       Book_Title: book?.Title || 'Catalog Book',

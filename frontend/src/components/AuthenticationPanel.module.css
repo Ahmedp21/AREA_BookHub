@@ -113,6 +113,7 @@
 }
 
 .eyebrow {
+  min-width: 0;
   font-size: 0.675rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -121,6 +122,8 @@
 }
 
 .lampBadge {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

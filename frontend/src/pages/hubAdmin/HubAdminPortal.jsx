@@ -14,11 +14,12 @@ import {
 import AdminLayout from '../../components/admin/AdminLayout';
 import { EmptyState, Skeleton } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
-import { normalizeRole, ROLES } from '../../config/roles';
+import { getHubAdminType, HUB_TYPES, normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
-import { accountService } from '../../services/accountService';
+import { useAdminApprovalNotice } from '../../hooks/useAdminApprovalNotice';
+import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { hubAdminService } from '../../services/hubAdminService';
 import {
   HubCategoriesSection,
@@ -33,61 +34,59 @@ import {
   HubSchedulesSection,
 } from './HubAdminOpsSections';
 
-function sectionFromPath(pathname) {
-  if (!pathname || pathname === '/hub-admin' || pathname === '/hub-admin/') {
-    return 'overview';
-  }
-  return pathname.replace(/^\/hub-admin\//, '').split('/')[0] || 'overview';
-}
-
-export default function HubAdminPortal() {
-  const { user } = useAuth();
+export default function HubAdminPortal({
+  hubType = HUB_TYPES.HOBBY,
+  basePath = '/hobby-hub-admin',
+}) {
+  const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
   const { pathname, searchParams, navigate } = useRouter();
   const venueIdParam = searchParams.get('venueId');
   const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
+  const isReadingSpace = hubType === HUB_TYPES.READING_SPACE;
+  const defaultHubId = isReadingSpace ? 'hub-riverside' : 'hub-willow';
 
-  const [section, setSection] = useState(() => sectionFromPath(pathname));
-  const [selectedHubId, setSelectedHubId] = useState(
-    () => venueIdParam || user?.assignedHubIds?.[0] || 'hub-willow'
-  );
+  const [section, setSection] = useState(() => getAdminSectionFromPath(pathname, basePath));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [approvalDismissed, setApprovalDismissed] = useState(false);
+  const { approvalNotice, dismissApprovalNotice } = useAdminApprovalNotice(
+    user,
+    isReadOnlyOversight
+  );
 
   useEffect(() => {
-    setSection(sectionFromPath(pathname));
-  }, [pathname]);
-
-  useEffect(() => {
-    if (venueIdParam) {
-      setSelectedHubId(venueIdParam);
-    }
-  }, [venueIdParam]);
+    setSection(getAdminSectionFromPath(pathname, basePath));
+  }, [pathname, basePath]);
 
   const handleSelectSection = useCallback(
     (id) => {
       setSection(id);
-      const next = id === 'overview' ? '/hub-admin' : `/hub-admin/${id}`;
+      const next = id === 'overview' ? basePath : `${basePath}/${id}`;
       const suffix = venueIdParam
         ? `?venueId=${encodeURIComponent(venueIdParam)}&oversight=readonly`
         : '';
       if (pathname !== next) navigate(`${next}${suffix}`, { scrollToTop: false });
     },
-    [pathname, venueIdParam, navigate]
+    [basePath, pathname, venueIdParam, navigate]
   );
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
+      const assignedHubIds = Array.isArray(user?.assignedHubIds)
+        ? user.assignedHubIds
+        : [];
       const assignedIds = venueIdParam
         ? [venueIdParam]
-        : user?.assignedHubIds || ['hub-willow', 'hub-riverside'];
+        : assignedHubIds.length > 0
+          ? assignedHubIds.slice(0, 1)
+          : [defaultHubId];
       const res = await hubAdminService.loadDashboard(
         assignedIds,
-        venueIdParam || selectedHubId
+        venueIdParam || assignedIds[0] || defaultHubId,
+        { requiredHubType: hubType }
       );
       setData(res);
     } catch (err) {
@@ -95,19 +94,19 @@ export default function HubAdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [venueIdParam, user?.assignedHubIds, selectedHubId]);
+  }, [defaultHubId, hubType, venueIdParam, user?.assignedHubIds]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const isReadingSpace = data?.hub?.Hub_Type === 'Reading_Space_Hub';
+  const dataHubType = data?.hub?.Hub_Type || getHubAdminType(user);
 
   useEffect(() => {
-    if (isReadingSpace && (section === 'equipment' || section === 'categories')) {
+    if (dataHubType === HUB_TYPES.READING_SPACE && (section === 'equipment' || section === 'categories')) {
       handleSelectSection('overview');
     }
-  }, [isReadingSpace, section, handleSelectSection]);
+  }, [dataHubType, section, handleSelectSection]);
 
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
@@ -137,8 +136,6 @@ export default function HubAdminPortal() {
     );
   }
 
-  const pendingCount = data.bookings.filter((b) => b.Status === 'Pending').length;
-
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'profile', label: 'Hub Profile', icon: Building2 },
@@ -158,44 +155,22 @@ export default function HubAdminPortal() {
       id: 'reservations',
       label: 'Reservations',
       icon: CalendarDays,
-      badge: pendingCount,
     },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
   ];
 
   const activeNav = navItems.find((n) => n.id === section) || navItems[0];
-  const approvalNotif =
-    !isReadOnlyOversight &&
-    user?.adminApprovalNotification &&
-    !user.adminApprovalNotification.read &&
-    !approvalDismissed
-      ? {
-          id: user.adminApprovalNotification.id,
-          title: user.adminApprovalNotification.title,
-          detail: user.adminApprovalNotification.detail,
-          time: user.adminApprovalNotification.approvedAt || 'Just now',
-          read: false,
-        }
-      : null;
-
-  const mergedNotifications = approvalNotif
-    ? [approvalNotif, ...(data.notifications || [])]
+  const mergedNotifications = approvalNotice
+    ? [approvalNotice, ...(data.notifications || [])]
     : data.notifications || [];
-
-  const handleDismissApproval = () => {
-    setApprovalDismissed(true);
-    if (user?.email) {
-      accountService.markAdminApprovalNoticeRead(user.email);
-    }
-  };
 
   return (
     <AdminLayout
-      roleBadge="Hub Admin"
-      roleTitle="Hub Administrator"
+      roleBadge={isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'}
+      roleTitle={isReadingSpace ? 'Reading Space Administrator' : 'Hobby Hub Administrator'}
       scopeLabel={data.hub.Hub_Name}
       pageTitle={activeNav.label}
-      breadcrumb={`Hub Admin / ${data.hub.Hub_Name} / ${activeNav.label}`}
+      breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.Hub_Name} / ${activeNav.label}`}
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
@@ -203,13 +178,13 @@ export default function HubAdminPortal() {
       onMarkAllRead={() => {
         const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.Hub_ID);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
-        handleDismissApproval();
+        dismissApprovalNotice();
         notify('Notifications marked read');
       }}
       onSelectProfile={() => handleSelectSection('profile')}
       onSelectSettings={() => handleSelectSection('rooms')}
     >
-      {approvalNotif && (
+      {approvalNotice && (
         <div
           role="status"
           style={{
@@ -229,11 +204,11 @@ export default function HubAdminPortal() {
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
             <BadgeCheck size={17} aria-hidden="true" />
-            <span>{approvalNotif.detail}</span>
+            <span>{approvalNotice.detail}</span>
           </span>
           <button
             type="button"
-            onClick={handleDismissApproval}
+            onClick={dismissApprovalNotice}
             aria-label="Dismiss approval notification"
             style={{
               display: 'inline-flex',
@@ -255,43 +230,6 @@ export default function HubAdminPortal() {
         </div>
       )}
 
-      {data.assignedHubs.length > 1 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            marginBottom: '1.25rem',
-            padding: '0.75rem 1rem',
-            borderRadius: '16px',
-            border: '1px solid var(--border)',
-            background: 'var(--surface)',
-          }}
-        >
-          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            Assigned Hubs ({data.assignedHubs.length})
-          </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-            {data.assignedHubs.map((h) => (
-              <button
-                key={h.Hub_ID}
-                type="button"
-                onClick={() => setSelectedHubId(h.Hub_ID)}
-                className={
-                  h.Hub_ID === data.hub.Hub_ID
-                    ? `${styles.btnPrimary} ${styles.btnSm}`
-                    : `${styles.btnSecondary} ${styles.btnSm}`
-                }
-              >
-                {h.Hub_Name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {section === 'overview' && (
         <HubOverviewSection data={data} onNavigate={handleSelectSection} />
       )}
@@ -299,11 +237,22 @@ export default function HubAdminPortal() {
       {section === 'profile' && (
         <HubProfileSection
           hub={data.hub}
+          adminUser={user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
             await hubAdminService.updateHubProfile(data.hub.Hub_ID, updates);
             notify('Hub profile updated');
             await loadData();
+          }}
+          onSaveAdmin={async (updates) => {
+            if (blockIfReadOnly()) return;
+            await updateProfile(updates);
+            notify('Administrator details updated');
+          }}
+          onChangePassword={async (payload) => {
+            if (blockIfReadOnly()) return;
+            await changePassword(payload);
+            notify('Password updated');
           }}
         />
       )}

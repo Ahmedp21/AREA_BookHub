@@ -44,7 +44,7 @@ export default function AuthenticationPanel({ lit, mode, onSwitchMode }) {
         <fieldset disabled={!lit} className={styles.cardFieldset}>
           <header>
             <div className={styles.eyebrowRow}>
-              <p className={styles.eyebrow}>AREA · Est. MDCCCXII</p>
+              <p className={styles.eyebrow}>AREA · Books &amp; Hobbies</p>
               <span
                 className={`${styles.lampBadge} ${lit ? styles.lampBadgeLit : ''}`}
                 aria-live="polite"

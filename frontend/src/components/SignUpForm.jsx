@@ -19,6 +19,7 @@ export default function SignUpForm({
   const { searchParams, navigate } = useRouter();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState({});
@@ -36,6 +37,10 @@ export default function SignUpForm({
       nextErrors.email = 'Please enter your email address.';
     } else if (!EMAIL_PATTERN.test(email.trim())) {
       nextErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (!phone.trim()) {
+      nextErrors.phone = 'Please enter a contact phone number.';
     }
 
     if (!password) {
@@ -65,6 +70,7 @@ export default function SignUpForm({
       const account = await signUp({
         name: fullName.trim(),
         email: email.trim(),
+        phone: phone.trim(),
         password,
         userType: 'client',
       });
@@ -86,7 +92,7 @@ export default function SignUpForm({
 
   return (
     <form noValidate onSubmit={handleSubmit} aria-label="Sign up">
-      <h2 className={styles.formHeading}>Request a reader&apos;s card</h2>
+      <h2 className={styles.formHeading}>Create your account</h2>
 
       <label className={styles.fieldGroup}>
         <span className={styles.label}>Full name</span>
@@ -128,6 +134,26 @@ export default function SignUpForm({
           required
         />
         {errors.email && <p className={styles.fieldErrorText}>{errors.email}</p>}
+      </label>
+
+      <label className={styles.fieldGroup}>
+        <span className={styles.label}>Phone</span>
+        <input
+          type="tel"
+          name="phone"
+          autoComplete="tel"
+          placeholder="(555) 123-4567"
+          value={phone}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
+            setStatusMessage('');
+          }}
+          className={`${styles.input} ${errors.phone ? styles.inputError : ''}`}
+          aria-invalid={Boolean(errors.phone)}
+          required
+        />
+        {errors.phone && <p className={styles.fieldErrorText}>{errors.phone}</p>}
       </label>
 
       <label className={styles.fieldGroup}>
@@ -198,7 +224,7 @@ export default function SignUpForm({
       )}
 
       <button type="submit" disabled={submitting} className={styles.primaryBtn}>
-        {submitting ? "Creating reader's card…" : "Request reader's card"}
+        {submitting ? 'Creating account…' : 'Create account'}
       </button>
 
       <p className={styles.switchRow}>

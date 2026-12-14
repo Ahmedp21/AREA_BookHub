@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import {
+  getHubAdminType,
   getDashboardPathForRole,
   normalizeRole,
   ROLE_LABELS,
@@ -14,8 +15,8 @@ import styles from './AdminTheme.module.css';
  * Friendly 403 page rendered when a signed-in user visits an admin portal
  * belonging to another role.
  */
-export function ForbiddenPage({ requiredRole, currentRole }) {
-  const homePath = getDashboardPathForRole(currentRole);
+export function ForbiddenPage({ requiredRole, currentRole, currentUser }) {
+  const homePath = getDashboardPathForRole(currentUser || currentRole);
   const homeLabel =
     currentRole === 'client' || currentRole === 'provider'
       ? 'Go to AREA Storefront'
@@ -50,7 +51,11 @@ export function ForbiddenPage({ requiredRole, currentRole }) {
 /**
  * Route guard protecting System Admin, Library Admin, and Hub Admin portals.
  */
-export default function RoleGuard({ allowedRole, children }) {
+export default function RoleGuard({
+  allowedRole,
+  requiredHubType,
+  children,
+}) {
   const { authReady, isAuthenticated, user } = useAuth();
   const { pathname, search, navigate } = useRouter();
 
@@ -64,7 +69,7 @@ export default function RoleGuard({ allowedRole, children }) {
         replace: true,
       });
     }
-  }, [authReady, isAuthenticated, pathname, search, navigate]);
+  }, [allowedRole, requiredHubType, authReady, isAuthenticated, pathname, search, navigate]);
 
   if (!authReady) {
     return (
@@ -84,8 +89,19 @@ export default function RoleGuard({ allowedRole, children }) {
     currentRole === ROLES.SYSTEM_ADMIN &&
     (allowedRole === ROLES.LIBRARY_ADMIN || allowedRole === ROLES.HUB_ADMIN);
 
-  if (currentRole !== allowedRole && !isSystemAdminOversight) {
-    return <ForbiddenPage requiredRole={allowedRole} currentRole={currentRole} />;
+  const hasRequiredHubType =
+    !requiredHubType || getHubAdminType(user) === requiredHubType;
+  if (
+    (currentRole !== allowedRole || !hasRequiredHubType) &&
+    !isSystemAdminOversight
+  ) {
+    return (
+      <ForbiddenPage
+        requiredRole={allowedRole}
+        currentRole={currentRole}
+        currentUser={user}
+      />
+    );
   }
 
   return children;

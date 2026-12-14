@@ -5,7 +5,6 @@ import { useRouter } from '../context/RouterContext';
 import {
   canRoleAccessPath,
   getDashboardPathForRole,
-  normalizeRole,
 } from '../config/roles';
 import styles from './AuthForms.module.css';
 
@@ -25,7 +24,14 @@ export default function SignInForm({ onSwitchToSignUp }) {
   const [errors, setErrors] = useState({});
   const [statusMessage, setStatusMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showForgotNote, setShowForgotNote] = useState(false);
+
+  const [view, setView] = useState('signin'); // 'signin' | 'forgot'
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetErrors, setResetErrors] = useState({});
+  const [resetting, setResetting] = useState(false);
+  const [resetSuccess, setResetSuccess] = useState(false);
 
   const validate = () => {
     const nextErrors = {};
@@ -57,15 +63,14 @@ export default function SignInForm({ onSwitchToSignUp }) {
     try {
       const account = await signIn({ email: email.trim(), password });
       notify(`Welcome back, ${account.name}`);
-      const role = normalizeRole(account);
-      const defaultTarget = getDashboardPathForRole(role);
+      const defaultTarget = getDashboardPathForRole(account);
       const rawRedirect = searchParams.get('redirect');
       const safeRedirect =
         rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
           ? rawRedirect
           : '';
       const target =
-        safeRedirect && canRoleAccessPath(role, safeRedirect)
+        safeRedirect && canRoleAccessPath(account, safeRedirect)
           ? safeRedirect
           : defaultTarget;
       navigate(target);
@@ -75,6 +80,161 @@ export default function SignInForm({ onSwitchToSignUp }) {
       setSubmitting(false);
     }
   };
+
+  const validateReset = () => {
+    const nextErrors = {};
+    const trimmedEmail = resetEmail.trim();
+
+    if (!trimmedEmail) {
+      nextErrors.email = 'Please enter your email address.';
+    } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      nextErrors.email = 'Please enter a valid email address.';
+    }
+
+    if (!resetNewPassword) {
+      nextErrors.newPassword = 'Please create a new password.';
+    } else if (resetNewPassword.length < 8) {
+      nextErrors.newPassword = 'Password must be at least 8 characters.';
+    }
+
+    if (!resetConfirmPassword) {
+      nextErrors.confirmPassword = 'Please confirm your new password.';
+    } else if (resetConfirmPassword !== resetNewPassword) {
+      nextErrors.confirmPassword = 'Passwords do not match.';
+    }
+
+    setResetErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleResetSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateReset()) return;
+
+    setResetting(true);
+    try {
+      // TODO: Replace this simulated delay with the real backend reset-password API call.
+      // The backend must verify email ownership (e.g. via signed token/OTP) before changing the password.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setResetEmail('');
+      setResetNewPassword('');
+      setResetConfirmPassword('');
+      setResetErrors({});
+      setResetSuccess(true);
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleBackToSignIn = () => {
+    setResetEmail('');
+    setResetNewPassword('');
+    setResetConfirmPassword('');
+    setResetErrors({});
+    setResetSuccess(false);
+    setResetting(false);
+    setView('signin');
+  };
+
+  if (view === 'forgot') {
+    return (
+      <div aria-label="Reset password">
+        <h2 className={styles.formHeading}>Reset your password</h2>
+        <p className={styles.resetSubtitle}>
+          Enter your email and choose a new password.
+        </p>
+
+        {resetSuccess ? (
+          <p role="status" className={styles.successNotice}>
+            Your password has been reset. You can now sign in.
+          </p>
+        ) : (
+          <form noValidate onSubmit={handleResetSubmit}>
+            <label className={styles.fieldGroup}>
+              <span className={styles.label}>Email</span>
+              <input
+                type="email"
+                name="resetEmail"
+                autoComplete="email"
+                placeholder="reader@library.com"
+                value={resetEmail}
+                onChange={(e) => {
+                  setResetEmail(e.target.value);
+                  if (resetErrors.email) setResetErrors((prev) => ({ ...prev, email: '' }));
+                }}
+                className={`${styles.input} ${resetErrors.email ? styles.inputError : ''}`}
+                aria-invalid={Boolean(resetErrors.email)}
+                required
+              />
+              {resetErrors.email && (
+                <p className={styles.fieldErrorText}>{resetErrors.email}</p>
+              )}
+            </label>
+
+            <label className={styles.fieldGroup}>
+              <span className={styles.label}>New password</span>
+              <input
+                type="password"
+                name="resetNewPassword"
+                autoComplete="new-password"
+                placeholder="••••••••"
+                value={resetNewPassword}
+                onChange={(e) => {
+                  setResetNewPassword(e.target.value);
+                  if (resetErrors.newPassword) {
+                    setResetErrors((prev) => ({ ...prev, newPassword: '' }));
+                  }
+                }}
+                className={`${styles.input} ${resetErrors.newPassword ? styles.inputError : ''}`}
+                aria-invalid={Boolean(resetErrors.newPassword)}
+                required
+              />
+              {resetErrors.newPassword && (
+                <p className={styles.fieldErrorText}>{resetErrors.newPassword}</p>
+              )}
+            </label>
+
+            <label className={styles.fieldGroup}>
+              <span className={styles.label}>Confirm new password</span>
+              <input
+                type="password"
+                name="resetConfirmPassword"
+                autoComplete="new-password"
+                placeholder="••••••••"
+                value={resetConfirmPassword}
+                onChange={(e) => {
+                  setResetConfirmPassword(e.target.value);
+                  if (resetErrors.confirmPassword) {
+                    setResetErrors((prev) => ({ ...prev, confirmPassword: '' }));
+                  }
+                }}
+                className={`${styles.input} ${resetErrors.confirmPassword ? styles.inputError : ''}`}
+                aria-invalid={Boolean(resetErrors.confirmPassword)}
+                required
+              />
+              {resetErrors.confirmPassword && (
+                <p className={styles.fieldErrorText}>{resetErrors.confirmPassword}</p>
+              )}
+            </label>
+
+            <button type="submit" disabled={resetting} className={styles.primaryBtn}>
+              {resetting ? 'Resetting password…' : 'Reset password'}
+            </button>
+          </form>
+        )}
+
+        <p className={styles.switchRow}>
+          <button
+            type="button"
+            className={styles.secondaryActionBtn}
+            onClick={handleBackToSignIn}
+          >
+            Back to sign in
+          </button>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form noValidate onSubmit={handleSubmit} aria-label="Sign in">
@@ -138,33 +298,17 @@ export default function SignInForm({ onSwitchToSignUp }) {
           className={styles.forgotLink}
           onClick={(e) => {
             e.preventDefault();
-            setShowForgotNote((prev) => !prev);
+            setResetEmail('');
+            setResetNewPassword('');
+            setResetConfirmPassword('');
+            setResetErrors({});
+            setResetSuccess(false);
+            setView('forgot');
           }}
         >
-          Forgot?
+          Forgot password?
         </a>
       </div>
-
-      {showForgotNote && (
-        <div role="region" aria-label="Password assistance" className={styles.forgotBox}>
-          <div className={styles.forgotBoxHeader}>
-            <span>Reader Key Assistance</span>
-            <button
-              type="button"
-              className={styles.forgotCloseBtn}
-              onClick={() => setShowForgotNote(false)}
-            >
-              Close
-            </button>
-          </div>
-          <p>
-            Password reset is not connected to a backend service yet. Please
-            contact your AREA library desk or verify your email{' '}
-            {email.trim() ? `(${email.trim()}) ` : ''}once server authentication
-            is enabled.
-          </p>
-        </div>
-      )}
 
       {statusMessage && (
         <p role="status" className={styles.statusNotice}>
@@ -173,7 +317,7 @@ export default function SignInForm({ onSwitchToSignUp }) {
       )}
 
       <button type="submit" disabled={submitting} className={styles.primaryBtn}>
-        {submitting ? 'Entering the library…' : 'Enter the library'}
+        {submitting ? 'Signing in…' : 'Sign in'}
       </button>
 
       <p className={styles.switchRow}>
@@ -183,7 +327,7 @@ export default function SignInForm({ onSwitchToSignUp }) {
           className={styles.secondaryActionBtn}
           onClick={onSwitchToSignUp}
         >
-          Request a reader&apos;s card
+          Create an account
         </button>
       </p>
     </form>

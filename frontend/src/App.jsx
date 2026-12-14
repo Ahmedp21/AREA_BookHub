@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import CartFeedbackDrawer from './components/CartFeedbackDrawer';
 import Footer from './components/Footer';
 import LibraryPage from './components/LibraryPage';
@@ -7,17 +7,15 @@ import Navbar from './components/Navbar';
 import ToastContainer from './components/ToastContainer';
 import RoleGuard from './components/admin/RoleGuard';
 import { Skeleton } from './components/admin/AdminPrimitives';
-import { ROLES } from './config/roles';
+import { HUB_TYPES, ROLES } from './config/roles';
 import { HobbySkeletonGrid } from './components/hobby/HobbySkeleton';
 import { AreaProvider } from './context/AreaContext';
 import { AuthProvider } from './context/AuthContext';
 import { HobbyProvider } from './context/HobbyContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import { AccountTablesPage } from './pages/AccountHobbyPages';
 import {
   AccountAuthPage,
   AccountBookingsPage,
-  AccountCardPage,
   AccountOrdersPage,
   AccountOverviewPage,
   AccountSettingsPage,
@@ -46,6 +44,16 @@ function AdminRouteFallback() {
   );
 }
 
+function NormalSignInRedirect() {
+  const { navigate } = useRouter();
+
+  useEffect(() => {
+    navigate('/auth?mode=signin', { replace: true });
+  }, [navigate]);
+
+  return null;
+}
+
 function HobbyRouteFallback() {
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto', padding: '40px clamp(16px, 4vw, 40px) 48px' }}>
@@ -57,6 +65,13 @@ function HobbyRouteFallback() {
 function AppRoutes() {
   const { pathname, searchParams, navigate } = useRouter();
   const routePath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+
+  if (
+    routePath === '/hobby-hub-admin/sign-in' ||
+    routePath === '/reading-space-admin/sign-in'
+  ) {
+    return <NormalSignInRedirect />;
+  }
 
   if (routePath === '/auth') {
     const modeParam = searchParams.get('mode');
@@ -92,11 +107,57 @@ function AppRoutes() {
     );
   }
 
+  if (
+    pathname === '/hobby-hub-admin' ||
+    pathname.startsWith('/hobby-hub-admin/')
+  ) {
+    return (
+      <RoleGuard
+        allowedRole={ROLES.HUB_ADMIN}
+        requiredHubType={HUB_TYPES.HOBBY}
+      >
+        <Suspense fallback={<AdminRouteFallback />}>
+          <HubAdminPortal
+            hubType={HUB_TYPES.HOBBY}
+            basePath="/hobby-hub-admin"
+          />
+        </Suspense>
+        <ToastContainer />
+      </RoleGuard>
+    );
+  }
+
+  if (
+    pathname === '/reading-space-admin' ||
+    pathname.startsWith('/reading-space-admin/')
+  ) {
+    return (
+      <RoleGuard
+        allowedRole={ROLES.HUB_ADMIN}
+        requiredHubType={HUB_TYPES.READING_SPACE}
+      >
+        <Suspense fallback={<AdminRouteFallback />}>
+          <HubAdminPortal
+            hubType={HUB_TYPES.READING_SPACE}
+            basePath="/reading-space-admin"
+          />
+        </Suspense>
+        <ToastContainer />
+      </RoleGuard>
+    );
+  }
+
   if (pathname === '/hub-admin' || pathname.startsWith('/hub-admin/')) {
     return (
-      <RoleGuard allowedRole={ROLES.HUB_ADMIN}>
+      <RoleGuard
+        allowedRole={ROLES.HUB_ADMIN}
+        requiredHubType={HUB_TYPES.HOBBY}
+      >
         <Suspense fallback={<AdminRouteFallback />}>
-          <HubAdminPortal />
+          <HubAdminPortal
+            hubType={HUB_TYPES.HOBBY}
+            basePath="/hub-admin"
+          />
         </Suspense>
         <ToastContainer />
       </RoleGuard>
@@ -143,22 +204,10 @@ function AppRoutes() {
     content = <AccountAuthPage initialMode="signin" />;
   } else if (routePath === '/account/sign-up') {
     content = <AccountAuthPage initialMode="signup" />;
-  } else if (routePath === '/account/card') {
-    content = (
-      <ProtectedAccountRoute>
-        <AccountCardPage />
-      </ProtectedAccountRoute>
-    );
   } else if (routePath === '/account/bookings') {
     content = (
       <ProtectedAccountRoute>
         <AccountBookingsPage />
-      </ProtectedAccountRoute>
-    );
-  } else if (routePath === '/account/tables' || routePath === '/account/rooms') {
-    content = (
-      <ProtectedAccountRoute>
-        <AccountTablesPage />
       </ProtectedAccountRoute>
     );
   } else if (routePath === '/account/orders' || routePath === '/account/order') {

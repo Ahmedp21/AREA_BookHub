@@ -94,9 +94,6 @@ export default function HomePage() {
               <span>A HOME FOR CURIOUS MINDS</span>
             </p>
             <h1 className={styles.heroTitle}>AREA</h1>
-            {isAuthenticated && (
-              <p className={styles.heroWelcome}>Welcome, {firstName}</p>
-            )}
             <p className={styles.heroSubtitle}>
               Activities · Reading · Entertainment · Aspire
             </p>
@@ -104,6 +101,9 @@ export default function HomePage() {
               Between the pages and beyond the shelves. A cozy space for books,
               ideas, and the things that make you, you.
             </p>
+            {isAuthenticated && (
+              <p className={styles.heroWelcome}>Welcome, {firstName}</p>
+            )}
             <div className={styles.heroActions}>
               <a href="#what-would-you-like-to-do" className={styles.heroCta}>
                 <span>Explore AREA</span>

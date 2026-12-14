@@ -4,7 +4,6 @@ import {
   BookOpen,
   CalendarCheck,
   ChevronDown,
-  LayoutGrid,
   LogOut,
   Menu,
   Moon,
@@ -141,15 +140,9 @@ export default function Navbar() {
         <Link to="/" className={styles.brand}>
           <img
             src={areaLogo}
-            alt="AREA — Online Library & Hobby Hub"
+            alt="AREA logo"
             className={`${styles.logoImg} ${transparent ? styles.logoImgLight : ''}`}
           />
-          <span
-            className={`${styles.brandTagline} ${transparent ? styles.brandTaglineLight : ''
-              }`}
-          >
-            Online Library &amp; Hobby Hub
-          </span>
         </Link>
 
         <nav className={styles.desktopNav} aria-label="Main navigation">
@@ -348,15 +341,6 @@ export default function Navbar() {
                   >
                     <CalendarCheck size={15} aria-hidden="true" />
                     <span>My Bookings</span>
-                  </Link>
-                  <Link
-                    to="/account/rooms"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className={styles.dropdownItem}
-                  >
-                    <LayoutGrid size={15} aria-hidden="true" />
-                    <span>My Room Bookings</span>
                   </Link>
                   <Link
                     to="/account/orders"

@@ -41,16 +41,28 @@
   gap: 12px;
 }
 
-.emblem {
-  height: 34px;
-  width: auto;
-  max-width: 122px;
-  padding: 4px 10px;
-  border-radius: 10px;
-  object-fit: contain;
-  background: rgba(252, 249, 244, 0.94);
-  border: 1px solid var(--area-amber-pale);
+.avatarCircle,
+.avatarImg {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(252, 249, 244, 0.55);
   flex-shrink: 0;
+}
+
+.avatarImg {
+  object-fit: cover;
+}
+
+.avatarCircle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--area-sage-dark);
+  color: var(--area-text-inverse);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 
 .kicker {
@@ -111,8 +123,7 @@
   color: var(--area-amber-pale);
 }
 
-.copyBtn,
-.toggleCodeBtn {
+.copyBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -128,8 +139,7 @@
   transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
-.copyBtn:hover,
-.toggleCodeBtn:hover {
+.copyBtn:hover {
   background: var(--area-reader-pill-hover);
   border-color: var(--area-amber-pale);
 }
@@ -148,55 +158,4 @@
   font-size: 0.84rem;
   font-weight: 500;
   color: var(--area-text-inverse);
-}
-
-.codeStrip {
-  position: relative;
-  padding: 12px 14px;
-  border-radius: var(--area-radius-inner);
-  background: var(--area-bg-white);
-  color: var(--area-text-primary);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.codeVisual {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.barcodeSvg {
-  width: 176px;
-  max-width: 100%;
-  height: 34px;
-  color: var(--area-text-primary);
-}
-
-.qrSvg {
-  width: 46px;
-  height: 46px;
-  color: var(--area-text-primary);
-}
-
-.codeCaption {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.72rem;
-  color: var(--area-text-medium);
-}
-
-.codeStrip .toggleCodeBtn {
-  border-color: var(--area-border-dark);
-  background: var(--area-bg-soft);
-  color: var(--area-text-primary);
-  flex-shrink: 0;
-}
-
-.codeStrip .toggleCodeBtn:hover {
-  background: var(--area-bg-beige);
 }
