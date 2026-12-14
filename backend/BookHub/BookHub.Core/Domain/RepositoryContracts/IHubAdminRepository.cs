@@ -10,6 +10,10 @@ namespace BookHub.Core.Domain.RepositoryContracts
 {
     public interface IHubAdminRepository
     {
+        Task<HobbyHubOverviewDTO> GetHobbyHubOverviewAsync(
+    int hubId,
+    Guid userId);
+
         // =========================
         // 1. Hub Profile
         // =========================

@@ -8,16 +8,22 @@ using BookHub.Core.Interfaces;
 using BookHub.Core.DTOs.Hub_Admin;
 using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.Domain.RepositoryContracts;
+using BookHub.Core.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
 
 namespace BookHub.Services
 {
     public class HubAdminService : IHubAdminService
     {
         private readonly IHubAdminRepository _hubAdminRepository;
+        private readonly UserManager<User> _userManager;
 
-        public HubAdminService(IHubAdminRepository hubAdminRepository)
+        public HubAdminService(
+    IHubAdminRepository hubAdminRepository,
+    UserManager<User> userManager)
         {
             _hubAdminRepository = hubAdminRepository;
+            _userManager = userManager;
         }
 
         // =========================
@@ -210,6 +216,71 @@ namespace BookHub.Services
         public async Task CancelReservationAsync(int bookingId, Guid userId)
         {
             await _hubAdminRepository.CancelReservationAsync(bookingId, userId);
+        }
+
+        public async Task UpdateAdministratorDetailsAsync(
+    Guid userId,
+    UpdateAdministratorDetailsDTO request)
+        {
+            var user = await _userManager.FindByIdAsync(userId.ToString());
+
+            if (user == null)
+                throw new Exception("Administrator account not found.");
+
+            user.Fname = request.Fname;
+            user.Lname = request.Lname;
+            user.PhoneNumber = request.PhoneNumber;
+            user.Street = request.Street;
+            user.City = request.City;
+            user.Email = request.Email;
+            user.UserName = request.UserName;
+
+            var result = await _userManager.UpdateAsync(user);
+
+            if (!result.Succeeded)
+            {
+                var errors = string.Join(
+                    ", ",
+                    result.Errors.Select(e => e.Description));
+
+                throw new Exception(errors);
+            }
+        }
+
+        public async Task ChangePasswordAsync(
+    Guid userId,
+    ChangePasswordDTO request)
+        {
+            if (request.NewPassword != request.ConfirmNewPassword)
+                throw new Exception("New password and confirmation do not match.");
+
+            var user = await _userManager.FindByIdAsync(userId.ToString());
+
+            if (user == null)
+                throw new Exception("Administrator account not found.");
+
+            var result = await _userManager.ChangePasswordAsync(
+                user,
+                request.CurrentPassword,
+                request.NewPassword);
+
+            if (!result.Succeeded)
+            {
+                var errors = string.Join(
+                    ", ",
+                    result.Errors.Select(e => e.Description));
+
+                throw new Exception(errors);
+            }
+        }
+
+        public async Task<HobbyHubOverviewDTO> GetHobbyHubOverviewAsync(
+    int hubId,
+    Guid userId)
+        {
+            return await _hubAdminRepository.GetHobbyHubOverviewAsync(
+                hubId,
+                userId);
         }
     }
 }
