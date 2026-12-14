@@ -180,6 +180,10 @@ namespace BookHub.Infrastructure.Migrations
                         .HasColumnType("decimal(10, 2)")
                         .HasColumnName("Total_Price");
 
+                    b.Property<string>("status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("BookingId")
                         .HasName("PK__Booking__35ABFDE0332E7585");
 
@@ -227,9 +231,15 @@ namespace BookHub.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasColumnName("Available_Places");
 
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
                     b.Property<int>("HubId")
                         .HasColumnType("int")
                         .HasColumnName("Hub_ID");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("bit");
 
                     b.Property<string>("RoomName")
                         .HasMaxLength(50)

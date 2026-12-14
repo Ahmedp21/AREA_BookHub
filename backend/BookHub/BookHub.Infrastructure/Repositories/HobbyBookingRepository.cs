@@ -95,6 +95,9 @@ namespace BookHub.Infrastructure.Repositories
             if (listing == null || listing.Type != "Room")
                 throw new KeyNotFoundException("Room listing not found.");
 
+            if (listing.IsClosed)
+                throw new Exception("This listing is closed.");
+
             // Find the exact room using HubId + RoomName
             var room = await _context.Rooms
                 .FirstOrDefaultAsync(r =>

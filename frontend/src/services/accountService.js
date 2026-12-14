@@ -164,6 +164,8 @@ function createDemoAccountData() {
       name: 'Clara Vance',
       email: 'clara@area.library',
       phone: '(555) 284-1940',
+      address: '42 Maple Street, Apt 3B',
+      Account_Status: 'Active',
       avatarColor: 'sage',
       avatarUrl: '',
       userType: 'client',
@@ -807,7 +809,7 @@ function saveSessionEmail(email) {
   }
 }
 
-function buildFreshAccountRecord({ name, email, password, userType = 'client' }) {
+function buildFreshAccountRecord({ name, email, phone = '', password, userType = 'client' }) {
   const num = Math.floor(1000 + Math.random() * 9000);
   const year = new Date().getFullYear();
   const joinDate = new Date().toLocaleDateString('en-US', {
@@ -821,7 +823,7 @@ function buildFreshAccountRecord({ name, email, password, userType = 'client' })
       id: `usr-${Date.now()}`,
       name: name.trim(),
       email: email.trim(),
-      phone: '',
+      phone: String(phone || '').trim(),
       avatarColor: 'amber',
       avatarUrl: '',
       userType,
@@ -1168,7 +1170,7 @@ export const accountService = {
     return record.account;
   },
 
-  async signUp({ name, email, password, userType = ROLES.CLIENT }) {
+  async signUp({ name, email, phone = '', password, userType = ROLES.CLIENT }) {
     await delay(280);
     const key = email.trim().toLowerCase();
     if (
@@ -1192,6 +1194,7 @@ export const accountService = {
     const record = buildFreshAccountRecord({
       name,
       email,
+      phone,
       password: '',
       userType: safeRole,
     });

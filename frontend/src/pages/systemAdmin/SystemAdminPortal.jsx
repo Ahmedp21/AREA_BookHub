@@ -22,6 +22,7 @@ import { Skeleton } from '../../components/admin/AdminPrimitives';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
+import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { accountService } from '../../services/accountService';
 import { systemAdminService } from '../../services/systemAdminService';
 import {
@@ -52,12 +53,11 @@ const ROLE_DISPLAY_LABELS = {
 };
 
 function sectionFromPathname(pathname) {
-  if (!pathname || pathname === '/admin' || pathname === '/admin/') return 'dashboard';
-  const sub = pathname.replace(/^\/admin\//, '').split('/')[0];
-  if (sub === 'notifications-profile' || sub === 'notifications&profile') {
+  const section = getAdminSectionFromPath(pathname, '/admin', 'dashboard');
+  if (section === 'notifications-profile' || section === 'notifications&profile') {
     return 'notifications';
   }
-  return sub || 'dashboard';
+  return section;
 }
 
 export default function SystemAdminPortal() {

@@ -22,7 +22,7 @@ namespace BookHub.Core.Services
             _HobbyHubRepository = HobbyHubRepository;
         }
 
-        public async Task<List<HobbyCategoryDTO>> GetAllHobbyCategoryAsync()
+        public async Task<List<HobbyCategoryNameDTO>> GetAllHobbyCategoryAsync()
         {
             return await _HobbyHubRepository.GetAllHobbyCategoryAsync();
         }

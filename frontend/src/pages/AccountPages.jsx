@@ -3,8 +3,6 @@ import {
   Bell,
   BookOpen,
   CalendarCheck,
-  CreditCard,
-  Info,
   LayoutGrid,
   MessageSquareWarning,
   Plus,
@@ -24,6 +22,7 @@ import OrderItem from '../components/account/OrderItem';
 import ProfileForm from '../components/account/ProfileForm';
 import ReaderCard from '../components/account/ReaderCard';
 import RentCard from '../components/account/RentCard';
+import { HobbyRoomsBookingsTab } from './AccountHobbyPages';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useHobby } from '../context/HobbyContext';
@@ -429,7 +428,7 @@ export function AccountOverviewPage() {
         </div>
         <div className={styles.wishlistCol}>
           <div className={styles.hobbySummaryGrid}>
-            <Link to="/account/rooms" className={styles.hobbyStatCard}>
+            <Link to="/account/bookings?tab=rooms" className={styles.hobbyStatCard}>
               <span className={styles.hobbyStatLabel}>
                 <LayoutGrid size={14} aria-hidden="true" /> Hobby Rooms
               </span>
@@ -601,66 +600,7 @@ export function AccountOverviewPage() {
 }
 
 /**
- * /account/card — Dedicated Reader's Card view.
- */
-export function AccountCardPage() {
-  const { user, dashboardLoading, dashboardError, refreshDashboard } = useAuth();
-
-  return (
-    <AccountLayout
-      title="Reader's Card"
-      subtitle="Present your digital AREA card at any neighborhood reading desk or studio."
-    >
-      {dashboardError && (
-        <AccountErrorState
-          message={dashboardError}
-          onRetry={() => refreshDashboard()}
-        />
-      )}
-
-      {dashboardLoading ? (
-        <AccountSkeleton variant="card" />
-      ) : (
-        <div className={styles.cardPageGrid}>
-          <ReaderCard user={user} expanded />
-
-          <section className={styles.sectionCard} aria-label="Membership details">
-            <h2 className={styles.sectionTitle}>
-              <CreditCard size={18} aria-hidden="true" />
-              <span>Card Privileges &amp; Guidelines</span>
-            </h2>
-            <ul className={styles.infoList}>
-              <li>
-                <Info size={15} aria-hidden="true" />
-                <span>
-                  Borrow up to <strong>{user?.readerCard?.borrowLimit || 6} books</strong> at a
-                  time for 14-day lending windows with up to 2 renewals.
-                </span>
-              </li>
-              <li>
-                <Info size={15} aria-hidden="true" />
-                <span>
-                  Priority quiet table check-in at{' '}
-                  <strong>{user?.readerCard?.homeBranch}</strong> and partner branches.
-                </span>
-              </li>
-              <li>
-                <Info size={15} aria-hidden="true" />
-                <span>
-                  Complimentary entry to monthly neighborhood reading circles and ink
-                  studies.
-                </span>
-              </li>
-            </ul>
-          </section>
-        </div>
-      )}
-    </AccountLayout>
-  );
-}
-
-/**
- * /account/bookings — Dedicated Reading Space Bookings page.
+ * /account/bookings — Combined Reading Spaces & Hobby Rooms Bookings page.
  */
 export function AccountBookingsPage() {
   const {
@@ -671,55 +611,111 @@ export function AccountBookingsPage() {
     cancelBooking,
     rescheduleBooking,
   } = useAuth();
+  const { tableBookings } = useHobby();
   const { notify } = useArea();
+  const { searchParams, navigate } = useRouter();
+  const [tab, setTab] = useState(
+    searchParams.get('tab') === 'rooms' ? 'rooms' : 'spaces'
+  );
+
+  useEffect(() => {
+    setTab(searchParams.get('tab') === 'rooms' ? 'rooms' : 'spaces');
+  }, [searchParams]);
+
+  const handleTabChange = (nextTab) => {
+    setTab(nextTab);
+    navigate(nextTab === 'rooms' ? '/account/bookings?tab=rooms' : '/account/bookings', {
+      replace: true,
+    });
+  };
 
   return (
     <AccountLayout
-      title="Reading Space Bookings"
-      subtitle="Review quiet tables, reschedule hours, or cancel with undo protection."
+      title="Bookings"
+      subtitle={
+        tab === 'rooms'
+          ? 'Craft studios and hobby rooms reserved across AREA Hobby Hubs.'
+          : 'Review quiet tables, reschedule hours, or cancel with undo protection.'
+      }
       headerAction={
-        <Link to="/reading-spaces" className={styles.primaryCta}>
-          <Plus size={15} aria-hidden="true" />
-          <span>Book a space</span>
-        </Link>
+        tab === 'rooms' ? (
+          <Link to="/hobby-hub/rooms" className={styles.primaryCta}>
+            <Plus size={15} aria-hidden="true" />
+            <span>Reserve a Room</span>
+          </Link>
+        ) : (
+          <Link to="/reading-spaces" className={styles.primaryCta}>
+            <Plus size={15} aria-hidden="true" />
+            <span>Book a space</span>
+          </Link>
+        )
       }
     >
-      {dashboardError && (
-        <AccountErrorState
-          message={dashboardError}
-          onRetry={() => refreshDashboard()}
-        />
-      )}
+      <div className={styles.tabBar} role="tablist" aria-label="Booking categories">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'spaces'}
+          onClick={() => handleTabChange('spaces')}
+          className={`${styles.tabBtn} ${tab === 'spaces' ? styles.tabBtnActive : ''}`}
+        >
+          <span>Reading Spaces</span>
+          <span className={styles.tabCount}>{bookings.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'rooms'}
+          onClick={() => handleTabChange('rooms')}
+          className={`${styles.tabBtn} ${tab === 'rooms' ? styles.tabBtnActive : ''}`}
+        >
+          <span>Hobby Rooms</span>
+          <span className={styles.tabCount}>{tableBookings.length}</span>
+        </button>
+      </div>
 
-      <section className={styles.sectionCard}>
-        {dashboardLoading ? (
-          <AccountSkeleton rows={3} />
-        ) : bookings.length === 0 ? (
-          <EmptyState
-            icon={CalendarCheck}
-            title="No reading space reservations yet"
-            description="Find a quiet desk, sunlit window nook, or group table across neighborhood hubs."
-            actionLabel="Book a space"
-            actionTo="/reading-spaces"
-          />
-        ) : (
-          <div className={styles.listStack}>
-            {bookings.map((booking) => (
-              <BookingCard
-                key={booking.id}
-                booking={booking}
-                onCancel={async (id) => {
-                  await cancelBooking(id);
-                }}
-                onReschedule={async (id, updates) => {
-                  await rescheduleBooking(id, updates);
-                  notify('Booking rescheduled');
-                }}
+      {tab === 'rooms' ? (
+        <HobbyRoomsBookingsTab />
+      ) : (
+        <>
+          {dashboardError && (
+            <AccountErrorState
+              message={dashboardError}
+              onRetry={() => refreshDashboard()}
+            />
+          )}
+
+          <section className={styles.sectionCard}>
+            {dashboardLoading ? (
+              <AccountSkeleton rows={3} />
+            ) : bookings.length === 0 ? (
+              <EmptyState
+                icon={CalendarCheck}
+                title="No reading space reservations yet"
+                description="Find a quiet desk, sunlit window nook, or group table across neighborhood hubs."
+                actionLabel="Book a space"
+                actionTo="/reading-spaces"
               />
-            ))}
-          </div>
-        )}
-      </section>
+            ) : (
+              <div className={styles.listStack}>
+                {bookings.map((booking) => (
+                  <BookingCard
+                    key={booking.id}
+                    booking={booking}
+                    onCancel={async (id) => {
+                      await cancelBooking(id);
+                    }}
+                    onReschedule={async (id, updates) => {
+                      await rescheduleBooking(id, updates);
+                      notify('Booking rescheduled');
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </AccountLayout>
   );
 }

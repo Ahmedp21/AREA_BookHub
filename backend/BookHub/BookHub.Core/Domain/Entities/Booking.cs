@@ -20,6 +20,8 @@ public partial class Booking
     public decimal TotalPrice { get; set; }
 
     public int BookedPlaces { get; set; }
+
+    public string status { get; set; } = "Confirmed";
     public virtual Client Client { get; set; } = null!;
 
     public virtual HobbyBooking? HobbyBooking { get; set; }

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace BookHub.Core.DTOs.HobbyHub
 {
-    public class HobbyCategoryDTO
+    public class HobbyCategoryNameDTO
     {
         public string CategoryName { get; set; }
     }

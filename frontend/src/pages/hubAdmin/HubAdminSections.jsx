@@ -76,6 +76,7 @@ export function HubOverviewSection({ data, onNavigate }) {
           data={occupancyTrend}
           dataKey="bookings"
           color="var(--area-sage)"
+          variant="line"
         />
         <ChartCard
           title="Weekly Hub Revenue ($)"
@@ -84,6 +85,7 @@ export function HubOverviewSection({ data, onNavigate }) {
           dataKey="revenue"
           color="var(--area-amber)"
           prefix="$"
+          variant="line"
         />
       </div>
 

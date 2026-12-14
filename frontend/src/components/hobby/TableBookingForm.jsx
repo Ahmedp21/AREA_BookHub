@@ -400,8 +400,8 @@ export default function TableBookingForm() {
             <CalendarPlus size={15} aria-hidden="true" />
             <span>Add to calendar</span>
           </button>
-          <Link to="/account/rooms" className={styles.primaryBtn}>
-            View in My Room Bookings
+          <Link to="/account/bookings?tab=rooms" className={styles.primaryBtn}>
+            View in Bookings
           </Link>
           <button
             type="button"

@@ -4,10 +4,8 @@ import {
   Clock,
   LayoutGrid,
   MapPin,
-  Plus,
   Users,
 } from 'lucide-react';
-import AccountLayout from '../components/account/AccountLayout';
 import {
   AccountErrorState,
   AccountSkeleton,
@@ -15,16 +13,15 @@ import {
 import EmptyState from '../components/account/EmptyState';
 import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
-import { Link } from '../context/RouterContext';
 import { downloadCalendarEvent } from '../services/hobbyService';
 import styles from './AccountHobbyPages.module.css';
 
 /**
- * /account/tables — Client's active Hobby_Bookings.
+ * Hobby Rooms tab content inside /account/bookings.
  * Cancelling uses deferred-commit Undo and deletes the Booking row
  * (no status column added to Booking; Available_Places & Equipment restore automatically).
  */
-export function AccountTablesPage() {
+export function HobbyRoomsBookingsTab() {
   const {
     tableBookings,
     loading,
@@ -45,16 +42,7 @@ export function AccountTablesPage() {
   };
 
   return (
-    <AccountLayout
-      title="My Room Bookings"
-      subtitle="Craft studios and hobby rooms reserved across AREA Hobby Hubs."
-      headerAction={
-        <Link to="/hobby-hub/rooms" className={styles.primaryBtn}>
-          <Plus size={15} aria-hidden="true" />
-          <span>Reserve a Room</span>
-        </Link>
-      }
-    >
+    <>
       {error && (
         <AccountErrorState message={error} onRetry={() => refreshHobbyHub()} />
       )}
@@ -152,6 +140,6 @@ export function AccountTablesPage() {
           </div>
         )}
       </section>
-    </AccountLayout>
+    </>
   );
 }

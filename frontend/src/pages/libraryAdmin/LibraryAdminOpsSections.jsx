@@ -66,8 +66,9 @@ export function BorrowingRentalsSection({
         const q = search.trim().toLowerCase();
         return (
           r.Book_Title.toLowerCase().includes(q) ||
+          (r.Listing_ID || '').toLowerCase().includes(q) ||
           r.Borrower_Name.toLowerCase().includes(q) ||
-          r.Rent_ID.toLowerCase().includes(q)
+          (r.Borrower_Email || '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -142,7 +143,7 @@ export function BorrowingRentalsSection({
       <FilterBar
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search Rent_ID, book, or borrower..."
+        searchPlaceholder="Search book, Listing ID, or borrower..."
         onReset={() => {
           setSearch('');
           setStatusFilter('All');
@@ -166,19 +167,19 @@ export function BorrowingRentalsSection({
       />
 
       <DataTable
-        rowKey={(r) => r.Rent_ID}
+        rowKey={(r) => `${r.Borrower_Email || r.Borrower_Name}::${r.Listing_ID}::${r.Start_Date}`}
         rows={filtered}
         emptyIcon={CalendarClock}
         emptyTitle="No rental records match"
         columns={[
           {
-            key: 'Rent_ID',
-            header: 'Rent_ID & Book',
+            key: 'Book_Title',
+            header: 'Book',
             render: (r) => (
               <div>
                 <strong>{r.Book_Title}</strong>
                 <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  <code>{r.Rent_ID}</code> · {r.Listing_ID}
+                  <code>{r.Listing_ID}</code>
                 </p>
               </div>
             ),
@@ -212,7 +213,7 @@ export function BorrowingRentalsSection({
               <>
                 <button
                   type="button"
-                  onClick={() => onUpdateRentStatus(r.Rent_ID, 'Active')}
+                  onClick={() => onUpdateRentStatus(r, 'Active')}
                   className={`${styles.btnPrimary} ${styles.btnSm}`}
                 >
                   <Check size={13} aria-hidden="true" />
@@ -220,7 +221,7 @@ export function BorrowingRentalsSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onUpdateRentStatus(r.Rent_ID, 'Rejected')}
+                  onClick={() => onUpdateRentStatus(r, 'Rejected')}
                   className={`${styles.btnDanger} ${styles.btnSm}`}
                 >
                   <X size={13} aria-hidden="true" />
@@ -231,7 +232,7 @@ export function BorrowingRentalsSection({
             {(r.Status === 'Active' || r.Status === 'Overdue') && (
               <button
                 type="button"
-                onClick={() => onUpdateRentStatus(r.Rent_ID, 'Returned')}
+                onClick={() => onUpdateRentStatus(r, 'Returned')}
                 className={`${styles.btnSecondary} ${styles.btnSm}`}
               >
                 <RotateCcw size={13} aria-hidden="true" />
@@ -590,9 +591,9 @@ export function LibraryReportsSection({ data }) {
             onClick={() =>
               downloadCsv(
                 'library-rentals.csv',
-                ['Rent_ID', 'Listing_ID', 'Book_Title', 'Borrower_Name', 'Start_Date', 'End_Date', 'Weekly_Price', 'Total_Price', 'Status'],
+                ['Listing_ID', 'Book_Title', 'Borrower_Name', 'Start_Date', 'End_Date', 'Weekly_Price', 'Total_Price', 'Status'],
                 rents.map((r) => [
-                  r.Rent_ID,
+                  r.Listing_ID,
                   r.Listing_ID,
                   r.Book_Title,
                   r.Borrower_Name,

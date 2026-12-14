@@ -20,6 +20,12 @@
   color: var(--area-sage-pale);
 }
 
+:global([data-theme='dark']) .vellumVariant .introBanner,
+:global([data-theme='dark']) .vellumVariant .introBanner .bannerText,
+:global([data-theme='dark']) .vellumVariant .introBanner .bannerIcon {
+  color: var(--area-brown-pale);
+}
+
 .cardVariant .introBanner {
   background: var(--area-sage-pale);
   border: 1px solid var(--area-status-confirmed-border);

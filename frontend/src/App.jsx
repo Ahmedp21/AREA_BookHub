@@ -13,11 +13,9 @@ import { AreaProvider } from './context/AreaContext';
 import { AuthProvider } from './context/AuthContext';
 import { HobbyProvider } from './context/HobbyContext';
 import { RouterProvider, useRouter } from './context/RouterContext';
-import { AccountTablesPage } from './pages/AccountHobbyPages';
 import {
   AccountAuthPage,
   AccountBookingsPage,
-  AccountCardPage,
   AccountOrdersPage,
   AccountOverviewPage,
   AccountSettingsPage,
@@ -206,22 +204,10 @@ function AppRoutes() {
     content = <AccountAuthPage initialMode="signin" />;
   } else if (routePath === '/account/sign-up') {
     content = <AccountAuthPage initialMode="signup" />;
-  } else if (routePath === '/account/card') {
-    content = (
-      <ProtectedAccountRoute>
-        <AccountCardPage />
-      </ProtectedAccountRoute>
-    );
   } else if (routePath === '/account/bookings') {
     content = (
       <ProtectedAccountRoute>
         <AccountBookingsPage />
-      </ProtectedAccountRoute>
-    );
-  } else if (routePath === '/account/tables' || routePath === '/account/rooms') {
-    content = (
-      <ProtectedAccountRoute>
-        <AccountTablesPage />
       </ProtectedAccountRoute>
     );
   } else if (routePath === '/account/orders' || routePath === '/account/order') {

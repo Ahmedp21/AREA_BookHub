@@ -1,9 +1,7 @@
 import {
   BookOpen,
   CalendarCheck,
-  CreditCard,
   LayoutDashboard,
-  LayoutGrid,
   LogOut,
   MessageSquareWarning,
   Settings,
@@ -14,9 +12,7 @@ import styles from './AccountSidebar.module.css';
 
 export const ACCOUNT_NAV_ITEMS = [
   { to: '/account', label: 'Overview', icon: LayoutDashboard, exact: true },
-  { to: '/account/card', label: "Reader's Card", icon: CreditCard },
   { to: '/account/bookings', label: 'Bookings', icon: CalendarCheck },
-  { to: '/account/rooms', label: 'My Room Bookings', icon: LayoutGrid },
   { to: '/account/orders', label: 'Orders & Lendings', icon: BookOpen },
   { to: '/account/sales', label: 'My Listings', icon: Tag },
   { to: '/account/complaints', label: 'Complaints', icon: MessageSquareWarning },
@@ -83,16 +79,14 @@ export default function AccountSidebar({
           const active = isActive(item);
           const count =
             item.to === '/account/bookings'
-              ? activeBookingCount
-              : item.to === '/account/rooms'
-                ? tableCount
-                : item.to === '/account/orders' && overdueCount > 0
-                  ? overdueCount
-                  : item.to === '/account/sales' && listingCount > 0
-                    ? listingCount
-                    : item.to === '/account/complaints' && complaintCount > 0
-                      ? complaintCount
-                      : 0;
+              ? activeBookingCount + tableCount
+              : item.to === '/account/orders' && overdueCount > 0
+                ? overdueCount
+                : item.to === '/account/sales' && listingCount > 0
+                  ? listingCount
+                  : item.to === '/account/complaints' && complaintCount > 0
+                    ? complaintCount
+                    : 0;
 
           return (
             <Link

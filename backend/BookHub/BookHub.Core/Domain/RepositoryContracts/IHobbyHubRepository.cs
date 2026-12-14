@@ -19,7 +19,7 @@ namespace BookHub.Core.Domain.RepositoryContracts
 
     public interface IHobbyHubRepository
     {
-        Task<List<HobbyCategoryDTO>> GetAllHobbyCategoryAsync();
+        Task<List<HobbyCategoryNameDTO>> GetAllHobbyCategoryAsync();
 
         Task<List<HobbyHubDTO>> GetAvailableHobbyHubsAsync();
 

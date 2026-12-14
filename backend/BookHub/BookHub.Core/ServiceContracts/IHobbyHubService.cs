@@ -10,7 +10,7 @@ namespace BookHub.Core.ServiceContracts
 {
     public interface IHobbyHubService
     {
-        Task<List<HobbyCategoryDTO>> GetAllHobbyCategoryAsync();
+        Task<List<HobbyCategoryNameDTO>> GetAllHobbyCategoryAsync();
 
         Task<List<HobbyHubDTO>> GetAvailableHobbyHubsAsync();
 
