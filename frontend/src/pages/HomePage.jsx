@@ -112,9 +112,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className={styles.quoteDock}>
-            <QuoteBook />
-          </div>
+          {isAuthenticated && (
+            <div className={styles.quoteDock}>
+              <QuoteBook />
+            </div>
+          )}
         </div>
       </section>
 

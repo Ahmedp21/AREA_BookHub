@@ -11,7 +11,6 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Users,
 } from 'lucide-react';
 import {
   ChartCard,
@@ -43,9 +42,6 @@ export function HubOverviewSection({ data, onNavigate }) {
         .flatMap((b) => b.Equipment_Items || [])
         .reduce((s, e) => s + Number(e.Booked_Quantity || 0), 0);
 
-  const totalSlots = Math.max(1, data.listedBookings.length);
-  const occupancyRate = Math.min(100, Math.round((upcomingBookings.length / totalSlots) * 100));
-
   const lowEquip = isReadingSpace ? [] : availableEquipment.filter((e) => e.Quantity <= 4);
 
   return (
@@ -62,7 +58,6 @@ export function HubOverviewSection({ data, onNavigate }) {
       <div className={styles.statsGrid}>
         <StatCard label="Today's Bookings" value={todaysBookings.length} sublabel="Scheduled today" icon={<CalendarClock size={16} />} />
         <StatCard label="Upcoming Bookings" value={upcomingBookings.length} sublabel="Confirmed sessions" icon={<Check size={16} />} />
-        <StatCard label="Occupancy Rate" value={`${occupancyRate}%`} sublabel="Across offered slots" icon={<Users size={16} />} />
         <StatCard label="Revenue" value={`$${revenue.toFixed(0)}`} sublabel="Confirmed bookings" icon={<DollarSign size={16} />} />
         {!isReadingSpace && (
           <StatCard label="Equipment in Use" value={equipInUse} sublabel="Booked_Quantity total" icon={<Boxes size={16} />} />

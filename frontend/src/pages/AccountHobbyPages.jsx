@@ -1,9 +1,9 @@
 import {
   Calendar,
-  CalendarPlus,
   Clock,
   LayoutGrid,
   MapPin,
+  RefreshCw,
   Users,
 } from 'lucide-react';
 import {
@@ -13,7 +13,8 @@ import {
 import EmptyState from '../components/account/EmptyState';
 import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
-import { downloadCalendarEvent } from '../services/hobbyService';
+import { useRouter } from '../context/RouterContext';
+import { getBookingCancellationMessage } from '../utils/bookingCancellation';
 import styles from './AccountHobbyPages.module.css';
 
 /**
@@ -30,12 +31,24 @@ export function HobbyRoomsBookingsTab() {
     cancelTableBooking,
   } = useHobby();
   const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
+  const { navigate } = useRouter();
 
   const handleCancelWithUndo = (tb) => {
+    const cancellationMessage = getBookingCancellationMessage(tb.Date, tb.Start_Hour);
+    if (cancellationMessage) {
+      notify(cancellationMessage, 'info');
+      return;
+    }
+
     scheduleUndoableAction({
       key: `hobby-booking:${tb.Booking_ID}`,
       label: `Room booking "${tb.Room_Name}" cancelled`,
       commit: async () => {
+        const cancellationMessage = getBookingCancellationMessage(tb.Date, tb.Start_Hour);
+        if (cancellationMessage) {
+          notify(cancellationMessage, 'info');
+          return;
+        }
         await cancelTableBooking(tb.Booking_ID);
       },
     });
@@ -83,7 +96,8 @@ export function HobbyRoomsBookingsTab() {
                         <MapPin size={13} aria-hidden="true" /> {tb.Room_Name}
                       </span>
                       <span>
-                        <Calendar size={13} aria-hidden="true" /> {tb.Date_Label || tb.Date}
+                        <Calendar size={13} aria-hidden="true" />{' '}
+                        {tb.Date_Label || tb.Date}
                       </span>
                       <span>
                         <Clock size={13} aria-hidden="true" /> {tb.Start_Time} – {tb.End_Time} ({tb.Duration_Hours}h)
@@ -110,20 +124,16 @@ export function HobbyRoomsBookingsTab() {
                       type="button"
                       disabled={cancelling}
                       onClick={() => {
-                        downloadCalendarEvent({
-                          title: `${tb.Listing_Type} at ${tb.Hub_Name}`,
-                          dateISO: tb.Date,
-                          startHour: tb.Start_Hour,
-                          durationHours: tb.Duration_Hours,
-                          location: tb.Hub_Location || tb.Hub_Name,
-                          description: `Booking_ID: ${tb.Booking_ID}`,
+                        const params = new URLSearchParams({
+                          hub: tb.Hub_ID || '',
+                          listing: tb.Listing_ID || '',
                         });
-                        notify('Calendar invite (.ics) downloaded');
+                        navigate(`/hobby-hub/rooms?${params.toString()}`);
                       }}
                       className={styles.secondaryBtn}
                     >
-                      <CalendarPlus size={14} aria-hidden="true" />
-                      <span>Calendar</span>
+                      <RefreshCw size={14} aria-hidden="true" />
+                      <span>Reschedule</span>
                     </button>
                     <button
                       type="button"
