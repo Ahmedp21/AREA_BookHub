@@ -496,6 +496,38 @@ export function sendExpiryEmailNotice({ email, title, kind, endDate }) {
   return payload;
 }
 
+export function sendBookingCancellationNotice({
+  email,
+  bookingId,
+  roomName,
+  date,
+  startTime,
+}) {
+  const payload = {
+    id: `mail-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+    placeholderOnly: true,
+    to: email,
+    subject: `AREA Reservation Cancelled: ${bookingId}`,
+    kind: 'booking-cancelled',
+    message: `Your reservation ${bookingId} for ${roomName} on ${date} at ${startTime} has been cancelled by the hub administrator.`,
+    bookingId,
+    roomName,
+    date,
+    startTime,
+    dispatchedAt: getNowIsoTimestamp(),
+  };
+
+  try {
+    const raw = localStorage.getItem(EMAIL_PLACEHOLDER_OUTBOX_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    list.unshift(payload);
+    localStorage.setItem(EMAIL_PLACEHOLDER_OUTBOX_KEY, JSON.stringify(list.slice(0, 30)));
+  } catch {
+    // Match the existing placeholder email dispatcher when storage is unavailable.
+  }
+  return payload;
+}
+
 const sessionDismissedNotices = {};
 
 function readDismissedNotices() {

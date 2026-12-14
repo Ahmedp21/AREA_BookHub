@@ -19,6 +19,8 @@ public partial class Rent
 
     public decimal TotalPrice { get; set; }
 
+    public string Status { get; set; } = "Pending";
+
     public virtual Client Client { get; set; } = null!;
 
     public virtual ListedBook ListedBook { get; set; } = null!;

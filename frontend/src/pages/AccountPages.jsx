@@ -31,7 +31,6 @@ import { Link, useRouter } from '../context/RouterContext';
 import {
   canRoleAccessPath,
   getDashboardPathForRole,
-  normalizeRole,
 } from '../config/roles';
 import { systemAdminService } from '../services/systemAdminService';
 import secondaryStyles from './SecondaryPages.module.css';
@@ -97,10 +96,9 @@ export function AccountAuthPage({ initialMode = 'signin' }) {
 
   useEffect(() => {
     if (authReady && isAuthenticated) {
-      const role = normalizeRole(user);
-      const fallback = getDashboardPathForRole(role);
+      const fallback = getDashboardPathForRole(user);
       const target =
-        redirectParam && canRoleAccessPath(role, redirectTarget)
+        redirectParam && canRoleAccessPath(user, redirectTarget)
           ? redirectTarget
           : fallback;
       navigate(target, { replace: true });
@@ -129,10 +127,9 @@ export function AccountAuthPage({ initialMode = 'signin' }) {
         }
         onSwitchMode={handleSwitchMode}
         onSuccess={(account) => {
-          const role = normalizeRole(account);
-          const fallback = getDashboardPathForRole(role);
+          const fallback = getDashboardPathForRole(account);
           const target =
-            redirectParam && canRoleAccessPath(role, redirectTarget)
+            redirectParam && canRoleAccessPath(account, redirectTarget)
               ? redirectTarget
               : fallback;
           navigate(target, { replace: true });

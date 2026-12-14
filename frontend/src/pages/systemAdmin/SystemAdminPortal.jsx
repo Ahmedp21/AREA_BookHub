@@ -166,6 +166,7 @@ export default function SystemAdminPortal() {
         userType: form.userType,
         assignedLibraryId: form.assignedLibraryId,
         assignedHubIds: form.assignedHubId ? [form.assignedHubId] : [],
+        hubAdminType: form.hubAdminType,
       });
       systemAdminService.logActivity(
         user.email,

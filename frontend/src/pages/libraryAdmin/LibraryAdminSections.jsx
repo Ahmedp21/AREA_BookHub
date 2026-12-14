@@ -194,6 +194,7 @@ export function LibraryProfileSection({
     Name: library.Name || '',
     Phone: library.Phone || '',
     Library_Location: library.Library_Location || '',
+    Location_2: library.Locations?.[1] || '',
     Opening_Hours: library.Opening_Hours || '',
   });
   const [error, setError] = useState('');
@@ -228,7 +229,10 @@ export function LibraryProfileSection({
     setError('');
     setSaving(true);
     try {
-      await onSave(form);
+      await onSave({
+        ...form,
+        Locations: [form.Library_Location, form.Location_2],
+      });
     } finally {
       setSaving(false);
     }
@@ -393,6 +397,16 @@ export function LibraryProfileSection({
                 onChange={(e) => setForm({ ...form, Library_Location: e.target.value })}
                 className={styles.fieldControl}
                 required
+              />
+            </label>
+
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Location 2 (optional)</span>
+              <input
+                type="text"
+                value={form.Location_2}
+                onChange={(e) => setForm({ ...form, Location_2: e.target.value })}
+                className={styles.fieldControl}
               />
             </label>
 

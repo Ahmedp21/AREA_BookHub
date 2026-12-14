@@ -35,7 +35,7 @@ export default function AuthForm({
   const { notify } = useArea();
   const isSignUp = mode === 'signup';
   const [portal, setPortal] = useState('reader');
-  const isAdminPortal = portal === 'admins';
+  const isAdminPortal = isSignUp && portal === 'admins';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -121,7 +121,7 @@ export default function AuthForm({
         </p>
         <h1 className={styles.title}>
           {isAdminPortal
-            ? 'Library & Hub Admin Access'
+            ? 'Administrator Application'
             : isSignUp
               ? "Request a Reader's Card"
               : 'Sign In to Your Account'}
@@ -136,32 +136,34 @@ export default function AuthForm({
         </p>
       </div>
 
-      <div
-        className={styles.portalSwitch}
-        role="tablist"
-        aria-label="Choose reader or administrator portal"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!isAdminPortal}
-          onClick={() => setPortal('reader')}
-          className={`${styles.portalTab} ${!isAdminPortal ? styles.portalTabActive : ''}`}
+      {isSignUp && (
+        <div
+          className={styles.portalSwitch}
+          role="tablist"
+          aria-label="Choose reader or administrator registration"
         >
-          <Users size={15} aria-hidden="true" />
-          <span>Readers &amp; Members</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isAdminPortal}
-          onClick={() => setPortal('admins')}
-          className={`${styles.portalTab} ${isAdminPortal ? styles.portalTabActive : ''}`}
-        >
-          <Building2 size={15} aria-hidden="true" />
-          <span>Library &amp; Hub Admins</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isAdminPortal}
+            onClick={() => setPortal('reader')}
+            className={`${styles.portalTab} ${!isAdminPortal ? styles.portalTabActive : ''}`}
+          >
+            <Users size={15} aria-hidden="true" />
+            <span>Readers &amp; Members</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isAdminPortal}
+            onClick={() => setPortal('admins')}
+            className={`${styles.portalTab} ${isAdminPortal ? styles.portalTabActive : ''}`}
+          >
+            <Building2 size={15} aria-hidden="true" />
+            <span>Administrators</span>
+          </button>
+        </div>
+      )}
 
       {isAdminPortal ? (
         <AdminPortalAuthSection

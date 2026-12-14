@@ -63,14 +63,19 @@ export const venueRegistry = {
     const store = readStore();
     const id = String(payload.Library_ID).trim();
     const prev = store.libraries[id] || {};
+    const primaryLocation = String(
+      payload.Library_Location || prev.Library_Location || 'Main Street'
+    ).trim();
+    const locations = Array.isArray(payload.Locations)
+      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : prev.Locations || [primaryLocation];
     const record = {
       ...prev,
       Library_ID: id,
       Name: String(payload.Name || prev.Name || 'AREA Library Branch').trim(),
       Phone: String(payload.Phone || prev.Phone || '(555) 284-1000').trim(),
-      Library_Location: String(
-        payload.Library_Location || prev.Library_Location || 'Main Street'
-      ).trim(),
+      Library_Location: primaryLocation,
+      Locations: locations.length ? locations : [primaryLocation],
       Opening_Hours: String(
         payload.Opening_Hours || prev.Opening_Hours || '9:00 AM – 8:00 PM'
       ).trim(),
@@ -110,6 +115,10 @@ export const venueRegistry = {
     const store = readStore();
     const id = String(payload.Hub_ID).trim();
     const { startHour, endHour } = parseOpeningHoursRange(payload.Opening_Hours);
+    const primaryLocation = String(payload.Location || 'Neighborhood District').trim();
+    const locations = Array.isArray(payload.Locations)
+      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : [primaryLocation];
 
     if (payload.Hub_Type === 'Reading_Space_Hub' || id === 'hub-riverside') {
       const spaceId = id === 'hub-riverside' ? 'loc-riverside' : id;
@@ -120,6 +129,7 @@ export const venueRegistry = {
         name: String(payload.Hub_Name || prevSpace.name || 'Reading Space Hub').trim(),
         district: String(payload.Location || prevSpace.district || 'Neighborhood').split(',').pop().trim(),
         address: String(payload.Location || prevSpace.address || 'Main Avenue').trim(),
+        Locations: locations,
         openingHours: String(payload.Opening_Hours || prevSpace.openingHours || '9:00 AM – 8:00 PM').trim(),
         startHour,
         endHour,
@@ -158,7 +168,8 @@ export const venueRegistry = {
         Opening_Hours: String(
           payload.Opening_Hours || prevHub.Opening_Hours || '9:00 AM – 8:00 PM'
         ).trim(),
-        Location: String(payload.Location || prevHub.Location || 'Neighborhood District').trim(),
+        Location: String(payload.Location || prevHub.Location || primaryLocation).trim(),
+        Locations: locations.length ? locations : [primaryLocation],
         Hub_Type: payload.Hub_Type || prevHub.Hub_Type || 'Hobby_Hub',
         Summary: String(
           payload.Summary ||

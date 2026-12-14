@@ -106,16 +106,28 @@ namespace BookHub.API
 
             builder.Services.AddScoped<IHobbyHubRepository, HobbyHubRepository>();
             builder.Services.AddScoped<IHobbyBookingRepository, HobbyBookingRepository>();
+            builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
 
+            // nasser
             builder.Services.AddScoped<IBookRepository, BookRepository>();
             builder.Services.AddScoped<IBookService, BookService>();
-
             builder.Services.AddScoped<IReadingSpaceRepository, ReadingSpaceRepository>();
             builder.Services.AddScoped<IReadingSpaceService, ReadingSpaceService>();
             builder.Services.AddScoped<IAuthRepository, AuthRepository>();
             builder.Services.AddScoped<IAuthServic, AuthService>();
+            builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
+            builder.Services.AddScoped<ICategoryService, CategoryService>();
+            builder.Services.AddScoped<IBookCatalogRepository, BookCatalogRepository>();
+            builder.Services.AddScoped<IBookCatalogService, BookCatalogService>();
+            builder.Services.AddScoped<IListingRepository, ListingRepository>();
+            builder.Services.AddScoped<IListingService, ListingService>();
+            builder.Services.AddScoped<ILibraryProfileRepository, LibraryProfileRepository>();
+            builder.Services.AddScoped<ILibraryProfileService, LibraryProfileService>();
+            builder.Services.AddScoped<IRentRepository, RentRepository>();
+            builder.Services.AddScoped<IRentService, RentService>();
+            builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+            builder.Services.AddScoped<IOrderService, OrderService>();
 
-            builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
 
             var app = builder.Build();
 

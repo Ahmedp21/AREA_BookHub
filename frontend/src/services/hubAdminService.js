@@ -1,4 +1,6 @@
 import { venueRegistry } from './venueRegistry';
+import { sendBookingCancellationNotice } from './bookCatalogService';
+import { canCancelBooking } from '../utils/reservationCancellation.js';
 
 const HUB_STORAGE_KEY = 'area_hub_admin_db_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
@@ -7,10 +9,6 @@ function offsetDate(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
-}
-
-function timeRangesOverlap(aStart, aEnd, bStart, bEnd) {
-  return aStart < bEnd && bStart < aEnd;
 }
 
 function createInitialHubDb() {
@@ -265,25 +263,51 @@ function saveDb(db) {
 }
 
 export const hubAdminService = {
-  async loadDashboard(assignedHubIds = ['hub-willow', 'hub-riverside'], activeHubId = null, { simulateError = false } = {}) {
+  getHubs() {
+    return Object.values(loadDb().hubs);
+  },
+
+  async loadDashboard(
+    assignedHubIds = ['hub-willow', 'hub-riverside'],
+    activeHubId = null,
+    { simulateError = false, requiredHubType = '' } = {}
+  ) {
     await delay(180);
     if (simulateError) {
       throw new Error('Could not reach Hub management service.');
     }
     const db = loadDb();
-    const allowedIds = Array.isArray(assignedHubIds) && assignedHubIds.length > 0
+    const allowedIds = Array.isArray(assignedHubIds)
       ? assignedHubIds
-      : ['hub-willow'];
+      : requiredHubType
+        ? []
+        : ['hub-willow'];
     const assignedHubs = allowedIds
       .map((id) => db.hubs[id])
       .filter(Boolean);
-    const fallbackHubs = assignedHubs.length > 0 ? assignedHubs : Object.values(db.hubs);
+    const scopedHubs = requiredHubType
+      ? assignedHubs.filter((assignedHub) => assignedHub.Hub_Type === requiredHubType)
+      : assignedHubs;
+    if (requiredHubType && scopedHubs.length === 0) {
+      throw new Error('No assigned hubs are available for this administrator portal.');
+    }
+    const fallbackHubs =
+      scopedHubs.length > 0 ? scopedHubs : Object.values(db.hubs);
     const hub =
       fallbackHubs.find((h) => h.Hub_ID === activeHubId) || fallbackHubs[0];
 
     const hubRooms = db.rooms.filter((r) => r.Hub_ID === hub.Hub_ID);
     const hubEquipment = db.availableEquipment.filter((e) => e.Hub_ID === hub.Hub_ID);
     const hubSlots = db.listedBookings.filter((s) => s.Hub_ID === hub.Hub_ID);
+    const scheduleHubIds = new Set(fallbackHubs.map((assignedHub) => assignedHub.Hub_ID));
+    const scheduleRooms = db.rooms.filter((room) => scheduleHubIds.has(room.Hub_ID));
+    const scheduleSlots = db.listedBookings
+      .filter((slot) => scheduleHubIds.has(slot.Hub_ID))
+      .map((slot) => ({
+        ...slot,
+        Hub_Name: db.hubs[slot.Hub_ID]?.Hub_Name || '',
+        Hub_Type: db.hubs[slot.Hub_ID]?.Hub_Type || '',
+      }));
     const hubBookings = db.bookings.filter((b) => b.Hub_ID === hub.Hub_ID);
     const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hub.Hub_ID);
     const hubNotifications = (db.notifications || []).filter(
@@ -312,10 +336,12 @@ export const hubAdminService = {
       hub,
       assignedHubs: fallbackHubs,
       rooms: hubRooms,
+      scheduleRooms,
       equipmentCatalog: db.equipmentCatalog,
       availableEquipment: hubEquipment,
       hobbyCategories: db.hobbyCategories,
       listedBookings: hubSlots,
+      scheduleSlots,
       bookings: hubBookings,
       notifications: hubNotifications,
       occupancyTrend,
@@ -329,6 +355,12 @@ export const hubAdminService = {
     const existing = db.hubs[id];
     const capacity = Number(payload.Capacity ?? existing?.Capacity ?? 16) || 16;
     const price = Number(payload.Price_per_Hour ?? existing?.Price_per_Hour ?? 14) || 14;
+    const primaryLocation = String(
+      payload.Location || existing?.Location || 'Oakwood District'
+    ).trim();
+    const locations = Array.isArray(payload.Locations)
+      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : existing?.Locations || [primaryLocation];
     const nextHub = {
       Hub_ID: id,
       Hub_Name: String(payload.Hub_Name || existing?.Hub_Name || 'Neighborhood Hobby Hub').trim(),
@@ -336,7 +368,8 @@ export const hubAdminService = {
       Opening_Hours: String(
         payload.Opening_Hours || existing?.Opening_Hours || '9:00 AM – 8:00 PM'
       ).trim(),
-      Location: String(payload.Location || existing?.Location || 'Oakwood District').trim(),
+      Location: primaryLocation,
+      Locations: locations.length ? locations : [primaryLocation],
       Hub_Type: payload.Hub_Type || existing?.Hub_Type || 'Hobby_Hub',
       Summary: String(
         payload.Summary ||
@@ -402,12 +435,21 @@ export const hubAdminService = {
     await delay(140);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
+    const location = String(updates.Location || '').trim();
+    const submittedLocations = Array.isArray(updates.Locations)
+      ? updates.Locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+      : (db.hubs[hubId].Locations || []).slice(1);
+    const locations = [
+      location,
+      ...submittedLocations.filter((entry) => entry !== location),
+    ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
     db.hubs[hubId] = {
       ...db.hubs[hubId],
       Hub_Name: String(updates.Hub_Name || '').trim(),
       Phone: String(updates.Phone || '').trim(),
       Opening_Hours: String(updates.Opening_Hours || '').trim(),
-      Location: String(updates.Location || '').trim(),
+      Location: location,
+      Locations: locations,
       Price_per_Hour: Number(updates.Price_per_Hour ?? db.hubs[hubId].Price_per_Hour),
       Capacity: Number(updates.Capacity ?? db.hubs[hubId].Capacity),
     };
@@ -541,16 +583,36 @@ export const hubAdminService = {
   async saveListedBooking(hubId, payload, existingId = null) {
     await delay(130);
     const db = loadDb();
+    if (!db.hubs[hubId]) throw new Error('Hub not found.');
+    const room = db.rooms.find(
+      (item) => item.Room_ID === payload.Room_ID && item.Hub_ID === hubId
+    );
+    if (!room) {
+      throw new Error('Select a room or space that belongs to the selected hub.');
+    }
+    const slotPayload =
+      db.hubs[hubId].Hub_Type === 'Hobby_Hub'
+        ? {
+            ...payload,
+            Available_Places: Number(room.Capacity),
+            Capacity: Number(room.Capacity),
+            Price: Number(room.Price_per_hour),
+          }
+        : payload;
+
     if (existingId) {
+      if (!db.listedBookings.some((slot) => slot.Listing_ID === existingId)) {
+        throw new Error('Booking slot not found.');
+      }
       db.listedBookings = db.listedBookings.map((s) =>
-        s.Listing_ID === existingId ? { ...s, ...payload } : s
+        s.Listing_ID === existingId ? { ...s, ...slotPayload, Hub_ID: hubId } : s
       );
     } else {
       db.listedBookings = [
         {
           Listing_ID: `LB-${Math.floor(400 + Math.random() * 599)}`,
           Hub_ID: hubId,
-          ...payload,
+          ...slotPayload,
         },
         ...db.listedBookings,
       ];
@@ -559,9 +621,22 @@ export const hubAdminService = {
     return db.listedBookings;
   },
 
-  async bulkCreateRecurringSlots(hubId, { Room_ID, Type, startDate, daysCount, Start_Time, End_Time, Capacity, Price }) {
+  async bulkCreateRecurringSlots(hubId, { Room_ID, Type, startDate, daysCount, Start_Time, End_Time, Available_Places, Capacity, Price }) {
     await delay(160);
     const db = loadDb();
+    if (!db.hubs[hubId]) throw new Error('Hub not found.');
+    const room = db.rooms.find(
+      (item) => item.Room_ID === Room_ID && item.Hub_ID === hubId
+    );
+    if (!room) {
+      throw new Error('Select a room or space that belongs to the selected hub.');
+    }
+    const isHobbyHub = db.hubs[hubId].Hub_Type === 'Hobby_Hub';
+    const slotCapacity = Number(isHobbyHub ? room.Capacity : Capacity);
+    const slotPrice = Number(isHobbyHub ? room.Price_per_hour : Price);
+    const slotAvailablePlaces = Number(
+      isHobbyHub ? room.Capacity : (Available_Places ?? Capacity)
+    );
     const base = new Date(`${startDate}T12:00:00`);
     const created = [];
     for (let i = 0; i < daysCount; i += 1) {
@@ -575,9 +650,9 @@ export const hubAdminService = {
         Date: d.toISOString().slice(0, 10),
         Start_Time,
         End_Time,
-        Available_Places: Number(Capacity),
-        Capacity: Number(Capacity),
-        Price: Number(Price),
+        Available_Places: slotAvailablePlaces,
+        Capacity: slotCapacity,
+        Price: slotPrice,
         Status: 'Open',
       });
     }
@@ -598,77 +673,36 @@ export const hubAdminService = {
     return db.listedBookings;
   },
 
-  checkBookingConflict(db, targetBooking) {
-    const conflict = db.bookings.find(
-      (b) =>
-        b.Booking_ID !== targetBooking.Booking_ID &&
-        b.Hub_ID === targetBooking.Hub_ID &&
-        b.Room_ID === targetBooking.Room_ID &&
-        b.Date === targetBooking.Date &&
-        b.Status === 'Confirmed' &&
-        timeRangesOverlap(b.Start_Time, b.End_Time, targetBooking.Start_Time, targetBooking.End_Time)
-    );
-    if (conflict) {
-      return `Double-booking blocked: ${targetBooking.Room_Name} is already confirmed for ${conflict.Client_Name} (${conflict.Booking_ID}) from ${conflict.Start_Time} to ${conflict.End_Time}.`;
-    }
-    return '';
-  },
-
-  async updateBookingStatus(bookingId, nextStatus) {
+  async cancelBooking(bookingId) {
     await delay(140);
     const db = loadDb();
     const target = db.bookings.find((b) => b.Booking_ID === bookingId);
     if (!target) throw new Error('Booking not found.');
 
-    if (nextStatus === 'Confirmed') {
-      const conflictMsg = this.checkBookingConflict(db, target);
-      if (conflictMsg) {
-        throw new Error(conflictMsg);
-      }
+    if (!['Confirmed', 'Pending'].includes(target.Status)) {
+      throw new Error('Only pending or confirmed reservations can be cancelled.');
+    }
+    if (!canCancelBooking(target)) {
+      throw new Error('Reservations can only be cancelled at least 72 hours before they start.');
+    }
+    if (!target.Client_Email) {
+      throw new Error('The client email is missing; the reservation cannot be cancelled.');
     }
 
     db.bookings = db.bookings.map((b) =>
       b.Booking_ID === bookingId
-        ? {
-            ...b,
-            previousStatus:
-              nextStatus === 'Cancelled' || nextStatus === 'Rejected'
-                ? b.Status
-                : undefined,
-            Status: nextStatus,
-          }
+        ? { ...b, Status: 'Cancelled' }
         : b
     );
     saveDb(db);
-    return db.bookings;
-  },
-
-  async undoBookingStatus(bookingId) {
-    await delay(140);
-    const db = loadDb();
-    const target = db.bookings.find((b) => b.Booking_ID === bookingId);
-    if (!target) throw new Error('Booking not found.');
-    if (!['Cancelled', 'Rejected'].includes(target.Status)) {
-      throw new Error('Only cancelled or rejected bookings can be undone.');
-    }
-
-    const restoredStatus =
-      target.previousStatus || (target.Status === 'Cancelled' ? 'Confirmed' : 'Pending');
-
-    if (restoredStatus === 'Confirmed') {
-      const conflictMsg = this.checkBookingConflict(db, target);
-      if (conflictMsg) {
-        throw new Error(conflictMsg);
-      }
-    }
-
-    db.bookings = db.bookings.map((b) => {
-      if (b.Booking_ID !== bookingId) return b;
-      const { previousStatus: _removed, ...rest } = b;
-      return { ...rest, Status: restoredStatus };
+    sendBookingCancellationNotice({
+      email: target.Client_Email,
+      bookingId: target.Booking_ID,
+      roomName: target.Room_Name,
+      date: target.Date,
+      startTime: target.Start_Time,
     });
-    saveDb(db);
-    return { bookings: db.bookings, restoredStatus };
+    return db.bookings;
   },
 
   markAllNotificationsRead(hubId = 'hub-willow') {

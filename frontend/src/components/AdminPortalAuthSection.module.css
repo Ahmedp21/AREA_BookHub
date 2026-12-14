@@ -35,6 +35,20 @@
   margin: 0;
 }
 
+.formTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.vellumVariant .formTitle {
+  color: var(--area-brown-pale);
+}
+
+.cardVariant .formTitle {
+  color: var(--area-text-primary);
+}
+
 .subTabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -175,40 +189,6 @@
 
 .cardVariant .fieldError {
   color: var(--area-status-danger-text);
-}
-
-.roleSwitch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-}
-
-.rolePill {
-  min-height: 36px;
-  padding: 0.35rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
-}
-
-.vellumVariant .rolePill {
-  border: 1px solid rgba(217, 185, 154, 0.28);
-  background: rgba(12, 8, 5, 0.55);
-  color: var(--area-brown-pale);
-}
-
-.cardVariant .rolePill {
-  border: 1px solid var(--area-border-dark);
-  background: var(--area-bg-soft);
-  color: var(--area-text-secondary);
-}
-
-.rolePillActive {
-  border-color: var(--area-amber) !important;
-  background: var(--area-amber) !important;
-  color: var(--area-brown-dark) !important;
 }
 
 .venueDivider {

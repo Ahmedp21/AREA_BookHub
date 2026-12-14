@@ -11,6 +11,7 @@ public partial class Order
 
     public int ItemCount { get; set; }
 
+    public string Status { get; set; } = "Completed";
     public virtual Client Client { get; set; } = null!;
 
     public virtual ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
