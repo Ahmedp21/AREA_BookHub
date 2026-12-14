@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -47,8 +47,19 @@ export function SectionHeading({ title, subtitle, action }) {
   );
 }
 
-export function AreaGrowthChartCard({ title, data, dataKey, color }) {
+export function AreaGrowthChartCard({
+  title,
+  data,
+  dataKey,
+  color,
+  valueLabel = 'Users',
+  valuePrefix = '',
+}) {
   const [hovered, setHovered] = useState(null);
+  const rawId = useId();
+  const safeId = rawId.replace(/:/g, '');
+  const gradientId = `areaChartGrad-${safeId}`;
+  const clipId = `areaChartClip-${safeId}`;
   const maxVal = Math.max(1, ...data.map((d) => Number(d[dataKey] || 0)));
 
   const svgW = 600;
@@ -145,11 +156,11 @@ export function AreaGrowthChartCard({ title, data, dataKey, color }) {
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id="userGrowthAreaGradient" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={color} stopOpacity="0.25" />
                 <stop offset="100%" stopColor={color} stopOpacity="0" />
               </linearGradient>
-              <clipPath id="userGrowthRevealClip">
+              <clipPath id={clipId}>
                 <rect
                   className="area-growth-reveal-clip"
                   x="0"
@@ -161,8 +172,8 @@ export function AreaGrowthChartCard({ title, data, dataKey, color }) {
             </defs>
             <path
               d={areaPath}
-              fill="url(#userGrowthAreaGradient)"
-              clipPath="url(#userGrowthRevealClip)"
+              fill={`url(#${gradientId})`}
+              clipPath={`url(#${clipId})`}
             />
             <path
               d={linePath}
@@ -171,7 +182,7 @@ export function AreaGrowthChartCard({ title, data, dataKey, color }) {
               strokeWidth="2"
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
-              clipPath="url(#userGrowthRevealClip)"
+              clipPath={`url(#${clipId})`}
             />
           </svg>
 
@@ -224,7 +235,10 @@ export function AreaGrowthChartCard({ title, data, dataKey, color }) {
                 }}
               >
                 <div style={{ fontWeight: 600, color: 'var(--adm-fg)' }}>{hoveredPt.name}</div>
-                <div style={{ color: 'var(--adm-muted-fg)' }}>Users: {hoveredPt.val}</div>
+                <div style={{ color: 'var(--adm-muted-fg)' }}>
+                  {valueLabel}: {valuePrefix}
+                  {hoveredPt.val}
+                </div>
               </div>
             </>
           )}
@@ -458,12 +472,13 @@ export function DashboardOverviewSection({ data, onNavigate }) {
           dataKey="users"
           color="var(--adm-sage-fg)"
         />
-        <BarChartCard
+        <AreaGrowthChartCard
           title="Sales Revenue ($)"
           data={salesRevenue}
           dataKey="revenue"
           color="var(--adm-amber)"
-          animateBars
+          valueLabel="Revenue"
+          valuePrefix="$"
         />
       </div>
 
