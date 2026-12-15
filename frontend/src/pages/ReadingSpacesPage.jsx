@@ -1,27 +1,51 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Clock, LampDesk, MapPin, Users } from 'lucide-react';
 import BookingModal from '../components/BookingModal';
+import { AccountErrorState, AccountSkeleton } from '../components/account/AccountSkeleton';
 import { getReadingSpaces } from '../data/catalog';
+import { readingSpacesService } from '../services/readingSpacesService';
 import styles from './ReadingSpacesPage.module.css';
 
 export default function ReadingSpacesPage() {
-  const [bookingTarget, setBookingTarget] = useState(() => {
-    const params = new URLSearchParams(window.location.search);
-    const locationId = params.get('location');
-    if (!params.get('reschedule') || !locationId) return null;
-    return getReadingSpaces().find((space) => space.id === locationId) || null;
-  });
-  const [spaces, setSpaces] = useState(() => getReadingSpaces());
+  const [bookingTarget, setBookingTarget] = useState(null);
+  const [spaces, setSpaces] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadSpaces = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setSpaces(await readingSpacesService.getSpaces(getReadingSpaces()));
+    } catch (err) {
+      setError(err.message || 'Unable to load Reading Spaces.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const sync = () => setSpaces(getReadingSpaces());
+    const sync = () => loadSpaces();
     window.addEventListener('area:venues-updated', sync);
     window.addEventListener('storage', sync);
+    loadSpaces();
     return () => {
       window.removeEventListener('area:venues-updated', sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [loadSpaces]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const locationId = params.get('location');
+    if (!params.get('reschedule') || !locationId || !spaces.length) return;
+    setBookingTarget(
+      spaces.find(
+        (space) =>
+          String(space.id) === locationId || String(space.legacyId || '') === locationId
+      ) || null
+    );
+  }, [spaces]);
 
   return (
     <div className={styles.page}>
@@ -33,10 +57,14 @@ export default function ReadingSpacesPage() {
         </p>
       </div>
 
-      <div className={styles.grid}>
-        {spaces.map((space) => (
-          <article key={space.id} className={styles.card}>
-            <div>
+      {error && <AccountErrorState message={error} onRetry={loadSpaces} />}
+      {loading && !spaces.length ? (
+        <AccountSkeleton rows={3} />
+      ) : (
+        <div className={styles.grid}>
+          {spaces.map((space) => (
+            <article key={space.id} className={styles.card}>
+              <div>
               {/* Architectural Header Visual */}
               <div
                 className={styles.cardBanner}
@@ -81,9 +109,9 @@ export default function ReadingSpacesPage() {
                   </span>
                 ))}
               </div>
-            </div>
+              </div>
 
-            <div className={styles.cardFooter}>
+              <div className={styles.cardFooter}>
               <span className={styles.seatingSummary}>
                 {space.spots.map((s) => s.name).join(' · ')}
               </span>
@@ -94,10 +122,11 @@ export default function ReadingSpacesPage() {
               >
                 Book
               </button>
-            </div>
-          </article>
-        ))}
-      </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       <BookingModal
         location={bookingTarget}

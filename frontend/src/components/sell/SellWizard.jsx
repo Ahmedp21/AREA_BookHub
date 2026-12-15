@@ -16,6 +16,7 @@ import {
   SELL_BOOK_CATEGORIES,
   sellService,
 } from '../../services/sellService';
+import { sellBookService } from '../../services/sellBookService.js';
 import WizardStepper from './WizardStepper';
 import styles from './SellWizard.module.css';
 
@@ -47,7 +48,7 @@ function createInitialForm(prefill = {}) {
  * 3-Step Sell / List Book Wizard mapped strictly to Book + Listed_Book under Provider(type='Client').
  */
 export default function SellWizard({ prefill = {}, existingListing = null }) {
-  const { user, submitSellListing, updateSellListing } = useAuth();
+  const { user, updateSellListing } = useAuth();
   const { notify } = useArea();
 
   const isEditing = Boolean(existingListing);
@@ -55,6 +56,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
 
   const [step, setStep] = useState(0);
   const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogBooks, setCatalogBooks] = useState(null);
   const [formData, setFormData] = useState(() => {
     if (existingListing) {
       return {
@@ -81,9 +83,41 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     () => !isEditing && !hasPrefill && Boolean(user?.email && sellService.loadDraft(user.email))
   );
 
+  useEffect(() => {
+    let active = true;
+    sellBookService
+      .getCatalog()
+      .then((books) => {
+        if (active) setCatalogBooks(books);
+      })
+      .catch((error) => {
+        if (active) {
+          notify(
+            `${error.message} Using the available local book suggestions.`,
+            'error'
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [notify]);
+
   const catalogMatches = useMemo(
-    () => sellService.searchCatalogBooks(catalogQuery),
-    [catalogQuery]
+    () => {
+      if (catalogBooks === null) return sellService.searchCatalogBooks(catalogQuery);
+      const query = catalogQuery.trim().toLowerCase();
+      return catalogBooks
+        .filter(
+          (book) =>
+            !query ||
+            book.title.toLowerCase().includes(query) ||
+            book.author.toLowerCase().includes(query)
+        )
+        .slice(0, 8);
+    },
+    [catalogBooks, catalogQuery]
   );
 
   useEffect(() => {
@@ -159,7 +193,8 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
         setSubmittedListing(updated);
         notify(`Listed_Book ${updated.listingId} updated`);
       } else {
-        const created = await submitSellListing(payload);
+        const created = await sellBookService.publish(payload);
+        if (user?.email) sellService.clearDraft(user.email);
         setSubmittedListing(created);
         notify(`Listed_Book ${created.listingId} published`);
       }
@@ -287,15 +322,16 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                   <button
                     key={bk.id}
                     type="button"
-                    onClick={() =>
-                      updateFields({
+                    onClick={() => {
+                      const patch = {
                         bookId: bk.id,
                         title: bk.title,
                         author: bk.author,
-                        categoryName: bk.category,
-                        description: bk.summary,
-                      })
-                    }
+                      };
+                      if (bk.category) patch.categoryName = bk.category;
+                      if (bk.summary) patch.description = bk.summary;
+                      updateFields(patch);
+                    }}
                     className={styles.catalogChip}
                   >
                     <strong>{bk.title}</strong>

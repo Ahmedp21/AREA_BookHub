@@ -133,6 +133,8 @@ export default function ProfileForm({
       await onDeleteAccount();
       setDeleteOpen(false);
       notify('Account deleted');
+    } catch (err) {
+      notify(err.message || 'Could not delete your account.', 'error');
     } finally {
       setDeleting(false);
     }

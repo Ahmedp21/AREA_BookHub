@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   BookOpen,
@@ -32,6 +32,11 @@ import {
   getDashboardPathForRole,
 } from '../config/roles';
 import { systemAdminService } from '../services/systemAdminService';
+import { clientService } from '../services/clientService';
+import {
+  mapClientOverviewResponse,
+  mapClientProfileResponse,
+} from '../services/clientAdapters';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation';
 import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
@@ -291,11 +296,50 @@ export function AccountOverviewPage() {
   const { tableBookings } = useHobby();
   const { notify } = useArea();
   const [orderTab, setOrderTab] = useState('rentals');
+  const [clientOverview, setClientOverview] = useState(null);
+  const [clientOverviewLoading, setClientOverviewLoading] = useState(false);
+  const [clientOverviewError, setClientOverviewError] = useState('');
+
+  const loadClientOverview = useCallback(async () => {
+    setClientOverviewLoading(true);
+    setClientOverviewError('');
+    try {
+      const response = await clientService.getOverview();
+      setClientOverview(mapClientOverviewResponse(response));
+    } catch (err) {
+      setClientOverviewError(err.message || 'Unable to load your Client overview.');
+    } finally {
+      setClientOverviewLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authReady && isAuthenticated) {
+      loadClientOverview();
+    } else {
+      setClientOverview(null);
+      setClientOverviewError('');
+    }
+  }, [authReady, isAuthenticated, loadClientOverview]);
 
   const activeNotices = useMemo(
     () => expiryNotices.filter((n) => !n.dismissed),
     [expiryNotices]
   );
+
+  const overviewUser = useMemo(() => {
+    if (!clientOverview) return user;
+    return {
+      ...user,
+      name: clientOverview.name || user?.name,
+      accountStatus: clientOverview.status || user?.accountStatus,
+      readerCard: {
+        ...(user?.readerCard || {}),
+        joinDate: clientOverview.registrationDate || user?.readerCard?.joinDate,
+        status: clientOverview.status || user?.readerCard?.status,
+      },
+    };
+  }, [clientOverview, user]);
 
   const openComplaintsCount = useMemo(() => {
     if (!user?.email) return 0;
@@ -318,10 +362,14 @@ export function AccountOverviewPage() {
 
   const hasNoActivity =
     bookings.length === 0 && orders.length === 0 && rentals.length === 0;
+  const reservedRoomsCount =
+    clientOverview?.reservedHobbyRoomsCount ?? tableBookings.length;
+  const activeListingsCount =
+    clientOverview?.activeListingsCount ?? sellerSummary?.activeListings ?? 0;
 
   return (
     <AccountLayout
-      title={`Welcome back, ${user?.name}`}
+      title={`Welcome back, ${overviewUser?.name}`}
       subtitle="Manage your reader's card, quiet spaces, hobby tables, rentals, and orders."
       headerAction={
         <>
@@ -349,6 +397,12 @@ export function AccountOverviewPage() {
         <AccountErrorState
           message={dashboardError}
           onRetry={() => refreshDashboard()}
+        />
+      )}
+      {clientOverviewError && (
+        <AccountErrorState
+          message={clientOverviewError}
+          onRetry={loadClientOverview}
         />
       )}
 
@@ -428,10 +482,10 @@ export function AccountOverviewPage() {
       {/* Row 1: Reader's Card + ERD Quick Summaries */}
       <div className={styles.topGrid}>
         <div className={styles.cardCol}>
-          {dashboardLoading ? (
+          {dashboardLoading || clientOverviewLoading ? (
             <AccountSkeleton variant="card" />
           ) : (
-            <ReaderCard user={user} />
+            <ReaderCard user={overviewUser} />
           )}
         </div>
         <div className={styles.wishlistCol}>
@@ -441,7 +495,7 @@ export function AccountOverviewPage() {
                 <LayoutGrid size={14} aria-hidden="true" /> Hobby Rooms
               </span>
               <strong className={styles.hobbyStatValue}>
-                {tableBookings.length} reserved
+                {reservedRoomsCount} reserved
               </strong>
               <span className={styles.hobbyStatHint}>
                 {tableBookings[0]?.roomName || 'Reserve rooms & equipment'}
@@ -453,7 +507,7 @@ export function AccountOverviewPage() {
                 <Tag size={14} aria-hidden="true" /> My Listed Books
               </span>
               <strong className={styles.hobbyStatValue}>
-                {sellerSummary?.activeListings || 0} active listing{sellerSummary?.activeListings === 1 ? '' : 's'}
+                {activeListingsCount} active listing{activeListingsCount === 1 ? '' : 's'}
               </strong>
               <span className={styles.hobbyStatHint}>
                 {sellerSummary?.totalCopiesListed || 0} total copies offered
@@ -893,36 +947,91 @@ export function AccountSettingsPage() {
   const {
     user,
     initials,
-    updateProfile,
-    changePassword,
     updatePreferences,
     signOut,
-    deleteAccount,
   } = useAuth();
   const { notify } = useArea();
   const { navigate } = useRouter();
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState('');
+
+  const loadProfile = useCallback(async (fallbackUser = user) => {
+    setProfileLoading(true);
+    setProfileError('');
+    try {
+      const response = await clientService.getProfile();
+      const mappedProfile = mapClientProfileResponse(response, fallbackUser);
+      setProfile(mappedProfile);
+      return mappedProfile;
+    } catch (err) {
+      setProfileError(err.message || 'Unable to load your Client profile.');
+      return null;
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
+
+  const displayedName = profile?.name || user?.name || '';
+  const settingsInitials = displayedName
+    ? displayedName
+        .trim()
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : initials;
 
   return (
     <AccountLayout
       title="Profile & Settings"
       subtitle="Update your reader profile, password, notification preferences, or account status."
     >
-      <ProfileForm
-        user={user}
-        initials={initials}
-        onSaveProfile={updateProfile}
-        onChangePassword={changePassword}
-        onSavePreferences={updatePreferences}
-        onSignOut={async () => {
-          await signOut();
-          notify('You have signed out');
-          navigate('/account');
-        }}
-        onDeleteAccount={async () => {
-          await deleteAccount();
-          navigate('/account');
-        }}
-      />
+      {profileLoading && !profile ? (
+        <AccountSkeleton rows={3} />
+      ) : (
+        <>
+          {profileError && (
+            <AccountErrorState message={profileError} onRetry={() => loadProfile()} />
+          )}
+          <ProfileForm
+            user={profile || user}
+            initials={settingsInitials}
+            onSaveProfile={async (updates) => {
+              const fallbackUser = {
+                ...(profile || user),
+                avatarColor: updates.avatarColor,
+                avatarUrl: updates.avatarUrl,
+              };
+              const response = await clientService.updateProfile(updates);
+              setProfile(mapClientProfileResponse(response, fallbackUser));
+              await loadProfile(fallbackUser);
+            }}
+            onChangePassword={(payload) => clientService.updatePassword(payload)}
+            onSavePreferences={updatePreferences}
+            onSignOut={async () => {
+              await signOut();
+              notify('You have signed out');
+              navigate('/account');
+            }}
+            onDeleteAccount={async () => {
+              try {
+                await clientService.deleteAccount();
+              } catch (err) {
+                setProfileError(err.message || 'Unable to delete your account.');
+                throw err;
+              }
+              await signOut();
+              navigate('/account', { replace: true });
+            }}
+          />
+        </>
+      )}
     </AccountLayout>
   );
 }
