@@ -40,7 +40,7 @@ namespace BookHub.API.Controllers
         }
 
         // POST: api/reading-spaces/book/confirm-Booking
-        [Authorize("Client")]
+        [Authorize(Roles = "Client")]
         [HttpPost("book/confirm-booking")]
         [ProducesResponseType(typeof(BookingConfirmationDto) , StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status200OK)]
