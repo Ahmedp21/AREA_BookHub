@@ -39,7 +39,7 @@ function toDateStr(date) {
 /**
  * ERD-aligned Hobby_Booking creation form:
  * Selects Listed_Booking (Room + Hobby_Hub), Date, Start_Time, End_Time,
- * Booked_Places (capped by Available_Places), and Available_Equipment quantities (Booked_Quantity).
+ * one place, and Available_Equipment quantities (Booked_Quantity).
  */
 export default function TableBookingForm({
   drawer = false,
@@ -123,7 +123,7 @@ export default function TableBookingForm({
   });
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
-  const [bookedPlaces, setBookedPlaces] = useState(1);
+  const bookedPlaces = 1;
   const [equipmentQtyMap, setEquipmentQtyMap] = useState({});
   const [snapshot, setSnapshot] = useState({
     Remaining_Places: listing?.Available_Places || 0,
@@ -166,9 +166,6 @@ export default function TableBookingForm({
       .then((res) => {
         if (active) {
           setSnapshot(res);
-          setBookedPlaces((prev) =>
-            Math.max(1, Math.min(prev, Math.max(1, res.Remaining_Places)))
-          );
         }
       })
       .finally(() => {
@@ -267,7 +264,7 @@ export default function TableBookingForm({
       setError('Please select a starting hour slot.');
       return false;
     }
-    if (snapshot.Remaining_Places < 1 || bookedPlaces > snapshot.Remaining_Places) {
+    if (snapshot.Remaining_Places < 1) {
       setError('No Available_Places remaining for that slot.');
       return false;
     }
@@ -688,39 +685,18 @@ export default function TableBookingForm({
               </div>
             </div>
 
-            <div className={styles.stepperCard}>
-              <div>
+            <div className={`${styles.stepperCard} ${styles.roomInfoCard}`}>
+              <div className={styles.roomInfoItem}>
                 <p className={styles.stepperLabel}>
-                  <Users size={14} aria-hidden="true" /> Places Needed
+                  <Users size={14} aria-hidden="true" /> Room Capacity
                 </p>
-                <p className={styles.stepperSub}>
-                  {snapshot.Remaining_Places} Available Places
+                <p className={styles.roomInfoValue}>
+                  {room?.Capacity ?? listing?.Room_Capacity ?? listing?.Available_Places ?? 0} places
                 </p>
               </div>
-              <div className={styles.stepperControls}>
-                <button
-                  type="button"
-                  aria-label="Decrease booked places"
-                  disabled={bookedPlaces <= 1}
-                  onClick={() => setBookedPlaces((p) => Math.max(1, p - 1))}
-                  className={styles.stepBtn}
-                >
-                  <Minus size={14} />
-                </button>
-                <span className={styles.stepVal}>{bookedPlaces}</span>
-                <button
-                  type="button"
-                  aria-label="Increase booked places"
-                  disabled={bookedPlaces >= Math.max(1, snapshot.Remaining_Places)}
-                  onClick={() =>
-                    setBookedPlaces((p) =>
-                      Math.min(Math.max(1, snapshot.Remaining_Places), p + 1)
-                    )
-                  }
-                  className={styles.stepBtn}
-                >
-                  <Plus size={14} />
-                </button>
+              <div className={styles.roomInfoItem}>
+                <p className={styles.stepperLabel}>Price per Hour</p>
+                <p className={styles.roomInfoValue}>${roomHourlyPrice}/hr</p>
               </div>
             </div>
           </div>
@@ -816,10 +792,6 @@ export default function TableBookingForm({
                       ? 'Select start slot'
                       : `${formatHour(startHour)} – ${formatHour(startHour + duration)} (${duration}h)`}
                   </strong>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span>Booked Places</span>
-                  <strong>{bookedPlaces} place(s)</strong>
                 </div>
                 <div className={styles.summaryRow}>
                   <span>

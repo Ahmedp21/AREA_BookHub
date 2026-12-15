@@ -298,6 +298,25 @@
   color: var(--area-text-muted);
 }
 
+.roomInfoCard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.roomInfoItem {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.roomInfoValue {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--area-text-primary);
+}
+
 .stepperControls {
   display: inline-flex;
   align-items: center;
