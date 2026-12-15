@@ -1,8 +1,129 @@
 import { BOOKS } from '../data/catalog';
+import { normalizeRole, ROLES } from '../config/roles';
+import {
+  apiRequest,
+  getStoredApiAccount,
+  hasApiToken,
+} from './apiClient';
+import {
+  apiId,
+  mapCategoriesResponse,
+  mapLibraryCatalogResponse,
+  mapLibraryProfile,
+  mapListingsResponse,
+  mapOrdersResponse,
+  mapOverview,
+  mapPublicBook,
+  mapPublicBooksResponse,
+  mapRentalsOverview,
+  toChangePasswordRequest,
+  toCreateBookRequest,
+  toCreateCategoryRequest,
+  toCreateWalkInRentRequest,
+  toUpdateAdminDetailsRequest,
+  toUpdateBookRequest,
+  toUpdateCategoryRequest,
+  toUpdateLibraryDetailsRequest,
+  toUpdateListingRequest,
+} from './libraryAdminAdapters';
 import { venueRegistry } from './venueRegistry';
 
 const LIB_STORAGE_KEY = 'area_library_admin_db_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
+
+function isLibraryAdminApiMode(account) {
+  const resolvedAccount = account || getStoredApiAccount();
+  return (
+    normalizeRole(resolvedAccount) === ROLES.LIBRARY_ADMIN &&
+    (Boolean(resolvedAccount?.backendAccount) || hasApiToken())
+  );
+}
+
+function libraryAdminRequest(path, options = {}) {
+  return apiRequest(path, { ...options, auth: true, requireToken: true });
+}
+
+async function loadApiCatalogAndCategories() {
+  const [rawBooks, rawCategories] = await Promise.all([
+    libraryAdminRequest('/api/library-admin/catalog'),
+    libraryAdminRequest('/api/library-admin/Categories'),
+  ]);
+  return {
+    books: mapLibraryCatalogResponse(rawBooks),
+    categories: mapCategoriesResponse(rawCategories),
+  };
+}
+
+async function loadBackendDashboard(section, libraryId) {
+  const parsedLibraryId = Number(libraryId);
+  const overviewPath =
+    Number.isInteger(parsedLibraryId) && parsedLibraryId > 0
+      ? `/api/library-admin/overview?libraryId=${parsedLibraryId}`
+      : '/api/library-admin/overview';
+  const overviewResponse = await libraryAdminRequest(overviewPath);
+  const data = {
+    ...mapOverview(overviewResponse),
+    books: [],
+    categories: [],
+    listings: [],
+    rents: [],
+    orders: [],
+  };
+
+  const loadCatalog = async () => {
+    const rawBooks = await libraryAdminRequest('/api/library-admin/catalog');
+    return mapLibraryCatalogResponse(rawBooks);
+  };
+  const loadListings = async () => {
+    const rawListings = await libraryAdminRequest('/api/library-admin/listings');
+    return mapListingsResponse(rawListings);
+  };
+  const loadRentals = async () => {
+    const response = await libraryAdminRequest('/api/library-admin/rentals');
+    return mapRentalsOverview(response).rentals;
+  };
+  const loadOrders = async () => {
+    const response = await libraryAdminRequest('/api/library-admin/orders');
+    return mapOrdersResponse(response);
+  };
+
+  if (section === 'profile') {
+    const profileResponse = await libraryAdminRequest('/api/library-admin/profile');
+    const profile = mapLibraryProfile(profileResponse);
+    data.library = profile.library;
+    data.adminUser = profile.adminUser;
+    return data;
+  }
+
+  if (section === 'catalog' || section === 'categories') {
+    const [catalogData, listings] = await Promise.all([
+      loadApiCatalogAndCategories(),
+      section === 'catalog' ? loadListings() : Promise.resolve([]),
+    ]);
+    data.books = catalogData.books;
+    data.categories = catalogData.categories;
+    data.listings = listings;
+  } else if (section === 'listings') {
+    [data.books, data.listings] = await Promise.all([loadCatalog(), loadListings()]);
+  } else if (section === 'borrowing') {
+    [data.books, data.listings, data.rents] = await Promise.all([
+      loadCatalog(),
+      loadListings(),
+      loadRentals(),
+    ]);
+  } else if (section === 'orders') {
+    data.orders = await loadOrders();
+  } else if (section === 'overview' || section === 'reports') {
+    [data.books, data.listings, data.rents, data.orders] = await Promise.all([
+      loadCatalog(),
+      loadListings(),
+      loadRentals(),
+      loadOrders(),
+    ]);
+  }
+
+  return data;
+}
 
 function offsetDate(days) {
   const d = new Date();
@@ -276,7 +397,36 @@ function datesOverlap(aStart, aEnd, bStart, bEnd) {
 }
 
 export const libraryAdminService = {
-  async loadDashboard(libraryId = 'lib-oakwood', { simulateError = false } = {}) {
+  isBackendMode(account) {
+    return isLibraryAdminApiMode(account);
+  },
+
+  async loadCatalogAndCategories(account) {
+    if (!isLibraryAdminApiMode(account)) {
+      throw new Error('Catalog data requires a backend Library Admin session.');
+    }
+    return loadApiCatalogAndCategories();
+  },
+
+  async loadPublicBooks() {
+    const response = await apiRequest('/api/books', { auth: false });
+    return mapPublicBooksResponse(response);
+  },
+
+  async getPublicBookById(bookId) {
+    const response = await apiRequest(`/api/books/${apiId(bookId, 'book')}`, {
+      auth: false,
+    });
+    return mapPublicBook(response);
+  },
+
+  async loadDashboard(
+    libraryId = 'lib-oakwood',
+    { simulateError = false, section = 'overview', account } = {}
+  ) {
+    if (isLibraryAdminApiMode(account)) {
+      return loadBackendDashboard(section, libraryId);
+    }
     await delay(180);
     if (simulateError) {
       throw new Error('Could not reach Library inventory desk right now.');
@@ -393,7 +543,13 @@ export const libraryAdminService = {
     return entry;
   },
 
-  async updateLibraryProfile(libraryId, updates) {
+  async updateLibraryProfile(libraryId, updates, account) {
+    if (isLibraryAdminApiMode(account)) {
+      return libraryAdminRequest('/api/library-admin/profile/library', {
+        method: 'PUT',
+        body: toUpdateLibraryDetailsRequest(updates),
+      });
+    }
     await delay(140);
     const db = loadDb();
     const targetId = db.libraries[libraryId] ? libraryId : 'lib-oakwood';
@@ -427,12 +583,46 @@ export const libraryAdminService = {
     return db.libraries[targetId];
   },
 
+  async updateAdminDetails(updates, account) {
+    if (!isLibraryAdminApiMode(account)) {
+      throw new Error('Administrator profile updates require a backend Library Admin session.');
+    }
+    return libraryAdminRequest('/api/library-admin/profile/admin', {
+      method: 'PUT',
+      body: toUpdateAdminDetailsRequest(updates),
+    });
+  },
+
+  async changeAdminPassword(payload, account) {
+    if (!isLibraryAdminApiMode(account)) {
+      throw new Error('Password updates require a backend Library Admin session.');
+    }
+    return libraryAdminRequest('/api/library-admin/profile/change-password', {
+      method: 'PUT',
+      body: toChangePasswordRequest(payload),
+    });
+  },
+
   async saveBook(
     bookPayload,
     existingBookId = null,
     libraryId = 'lib-oakwood',
-    listingPayload = null
+    listingPayload = null,
+    account
   ) {
+    if (isLibraryAdminApiMode(account)) {
+      if (existingBookId) {
+        const bookId = apiId(existingBookId, 'book');
+        return libraryAdminRequest(`/api/library-admin/catalog/${bookId}`, {
+          method: 'PUT',
+          body: toUpdateBookRequest(bookId, bookPayload),
+        });
+      }
+      return libraryAdminRequest('/api/library-admin/catalog', {
+        method: 'POST',
+        body: toCreateBookRequest(bookPayload, listingPayload),
+      });
+    }
     await delay(150);
     const db = loadDb();
     if (existingBookId) {
@@ -510,7 +700,13 @@ export const libraryAdminService = {
     return db;
   },
 
-  async deleteBook(bookId) {
+  async deleteBook(bookId, account) {
+    if (isLibraryAdminApiMode(account)) {
+      return libraryAdminRequest(
+        `/api/library-admin/catalog/${apiId(bookId, 'book')}`,
+        { method: 'DELETE' }
+      );
+    }
     await delay(130);
     const db = loadDb();
     const target = db.books.find((b) => b.bookId === bookId);
@@ -528,7 +724,13 @@ export const libraryAdminService = {
     return db;
   },
 
-  async updateListing(listingId, updates) {
+  async updateListing(listingId, updates, account) {
+    if (isLibraryAdminApiMode(account)) {
+      return libraryAdminRequest('/api/library-admin/listings', {
+        method: 'PUT',
+        body: toUpdateListingRequest(listingId, updates),
+      });
+    }
     await delay(120);
     const db = loadDb();
     db.listings = db.listings.map((l) => {
@@ -546,7 +748,45 @@ export const libraryAdminService = {
     return db.listings;
   },
 
-  async bulkUpdateListings(listingIds, action) {
+  async bulkUpdateListings(listingIds, action, currentListings = [], account) {
+    if (isLibraryAdminApiMode(account)) {
+      const currentById = new Map(
+        currentListings.map((listing) => [String(listing.listingId), listing])
+      );
+      const results = await Promise.allSettled(
+        listingIds.map((listingId) => {
+          const current = currentById.get(String(listingId));
+          if (!current) {
+            throw new Error(`Listing ${listingId} is not available for bulk update.`);
+          }
+          const quantity =
+            action === 'restock'
+              ? Number(current.quantity || 0) + 3
+              : Number(current.quantity || 0);
+          const status =
+            action === 'pause'
+              ? 'Paused'
+              : quantity <= 0
+                ? 'Out of Stock'
+                : 'Active';
+          return libraryAdminService.updateListing(
+            listingId,
+            { ...current, quantity, status },
+            account
+          );
+        })
+      );
+      const failures = results.filter((result) => result.status === 'rejected');
+      if (failures.length) {
+        const messages = failures
+          .map((result) => result.reason?.message)
+          .filter(Boolean);
+        throw new Error(
+          `Updated ${results.length - failures.length} of ${results.length} listings. ${messages.join(' ')}`
+        );
+      }
+      return results.map((result) => result.value);
+    }
     await delay(140);
     const db = loadDb();
     db.listings = db.listings.map((l) => {
@@ -564,7 +804,18 @@ export const libraryAdminService = {
     return db.listings;
   },
 
-  async saveCategory(payload, existingId = null) {
+  async saveCategory(payload, existingId = null, account) {
+    if (isLibraryAdminApiMode(account)) {
+      return existingId
+        ? libraryAdminRequest('/api/library-admin/Categories', {
+            method: 'PUT',
+            body: toUpdateCategoryRequest(existingId, payload),
+          })
+        : libraryAdminRequest('/api/library-admin/Categories', {
+            method: 'POST',
+            body: toCreateCategoryRequest(payload),
+          });
+    }
     await delay(120);
     const db = loadDb();
     if (existingId) {
@@ -581,7 +832,13 @@ export const libraryAdminService = {
     return db.categories;
   },
 
-  async deleteCategory(categoryId) {
+  async deleteCategory(categoryId, account) {
+    if (isLibraryAdminApiMode(account)) {
+      return libraryAdminRequest(
+        `/api/library-admin/Categories/${apiId(categoryId, 'category')}`,
+        { method: 'DELETE' }
+      );
+    }
     await delay(120);
     const db = loadDb();
     db.categories = db.categories.filter((c) => c.categoryId !== categoryId);
@@ -628,7 +885,23 @@ export const libraryAdminService = {
     return '';
   },
 
-  async updateRentStatus(rentRef, nextStatus) {
+  async updateRentStatus(rentRef, nextStatus, account) {
+    if (isLibraryAdminApiMode(account)) {
+      const rentId = apiId(rentRef.rentId, 'rental');
+      const actionByStatus = {
+        Active: 'approve',
+        Rejected: 'reject',
+        Returned: 'return',
+      };
+      const action = actionByStatus[nextStatus];
+      if (!action) {
+        throw new Error(`Unsupported rental status: ${nextStatus}.`);
+      }
+      return libraryAdminRequest(
+        `/api/library-admin/rentals/${rentId}/${action}`,
+        { method: 'PUT' }
+      );
+    }
     await delay(150);
     const db = loadDb();
     const target = db.rents.find((r) => this.isSameRent(r, rentRef));
@@ -656,7 +929,13 @@ export const libraryAdminService = {
     return db;
   },
 
-  async createRentRecord(payload, libraryId = 'lib-oakwood') {
+  async createRentRecord(payload, libraryId = 'lib-oakwood', account) {
+    if (isLibraryAdminApiMode(account)) {
+      return libraryAdminRequest('/api/library-admin/rentals/walk-in', {
+        method: 'POST',
+        body: toCreateWalkInRentRequest(payload),
+      });
+    }
     await delay(150);
     const db = loadDb();
     const listing = db.listings.find((l) => l.listingId === payload.listingId);
@@ -680,7 +959,13 @@ export const libraryAdminService = {
     return db;
   },
 
-  async cancelOrder(orderId) {
+  async cancelOrder(orderId, account) {
+    if (isLibraryAdminApiMode(account)) {
+      return libraryAdminRequest(
+        `/api/library-admin/orders/${apiId(orderId, 'order')}/cancel`,
+        { method: 'PUT' }
+      );
+    }
     await delay(140);
     const db = loadDb();
     db.orders = db.orders.map((o) =>
@@ -692,6 +977,19 @@ export const libraryAdminService = {
     ].slice(0, 30);
     saveDb(db);
     return db;
+  },
+
+  async getOrderById(orderId, account) {
+    if (!isLibraryAdminApiMode(account)) {
+      const db = loadDb();
+      const order = db.orders.find((item) => String(item.orderId) === String(orderId));
+      if (!order) throw new Error(`Order ${orderId} was not found.`);
+      return order;
+    }
+    const response = await libraryAdminRequest(
+      `/api/library-admin/orders/${apiId(orderId, 'order')}`
+    );
+    return mapOrder(response);
   },
 
   markAllNotificationsRead(libraryId = 'lib-oakwood') {
