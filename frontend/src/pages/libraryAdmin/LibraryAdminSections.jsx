@@ -29,34 +29,34 @@ import styles from '../../components/admin/AdminTheme.module.css';
 export function LibraryOverviewSection({ data, onNavigate }) {
   const { books, listings, rents, orders, activity, monthlyTrend } = data;
   const physicalCopies = listings.reduce(
-    (s, l) => s + (l.Status !== 'Paused' ? Number(l.Quantity || 0) : 0),
+    (s, l) => s + (l.status !== 'Paused' ? Number(l.quantity || 0) : 0),
     0
   );
   const digitalCount = books.filter(
-    (b) => b.Digital_or_Physical === 'Digital' || b.Digital_or_Physical === 'Both'
+    (b) => b.digitalOrPhysical === 'Digital' || b.digitalOrPhysical === 'Both'
   ).length;
-  const activeRentals = rents.filter((r) => r.Status === 'Active').length;
-  const overdueReturns = rents.filter((r) => r.Status === 'Overdue').length;
-  const pendingBorrows = rents.filter((r) => r.Status === 'Pending').length;
-  const completedOrders = orders.filter((o) => o.Status !== 'Cancelled');
+  const activeRentals = rents.filter((r) => r.status === 'Active').length;
+  const overdueReturns = rents.filter((r) => r.status === 'Overdue').length;
+  const pendingBorrows = rents.filter((r) => r.status === 'Pending').length;
+  const completedOrders = orders.filter((o) => o.status !== 'Cancelled');
   const revenue =
-    completedOrders.reduce((s, o) => s + Number(o.Transaction?.Total_Price || 0), 0) +
+    completedOrders.reduce((s, o) => s + Number(o.transaction?.totalPrice || 0), 0) +
     rents
-      .filter((r) => r.Status !== 'Rejected')
-      .reduce((s, r) => s + Number(r.Total_Price || 0), 0);
+      .filter((r) => r.status !== 'Rejected')
+      .reduce((s, r) => s + Number(r.totalPrice || 0), 0);
 
   const lowStock = listings
-    .filter((l) => l.Quantity <= 2)
+    .filter((l) => l.quantity <= 2)
     .map((l) => ({
       ...l,
-      title: books.find((b) => b.Book_ID === l.Book_ID)?.Title || l.Book_ID,
+      title: books.find((b) => b.bookId === l.bookId)?.title || l.bookId,
     }));
 
   return (
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>{data.library.Name} · Overview</h1>
+          <h1 className={styles.pageTitle}>{data.library.name} · Overview</h1>
           <p className={styles.pageSub}>
             Inventory, lending requests, digital access, and financial ledger for your branch.
           </p>
@@ -117,7 +117,7 @@ export function LibraryOverviewSection({ data, onNavigate }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
               {lowStock.map((item) => (
                 <div
-                  key={item.Listing_ID}
+                  key={item.listingId}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -132,10 +132,10 @@ export function LibraryOverviewSection({ data, onNavigate }) {
                   <div style={{ minWidth: 0 }}>
                     <strong style={{ fontSize: '0.86rem' }}>{item.title}</strong>
                     <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                      {item.Listing_ID} · {item.Quantity} left
+                      {item.listingId} · {item.quantity} left
                     </p>
                   </div>
-                  <StatusBadge label={item.Quantity === 0 ? 'Out of Stock' : 'Low Stock'} />
+                  <StatusBadge label={item.quantity === 0 ? 'Out of Stock' : 'Low Stock'} />
                 </div>
               ))}
             </div>
@@ -193,11 +193,11 @@ export function LibraryProfileSection({
   onChangePassword,
 }) {
   const [form, setForm] = useState({
-    Name: library.Name || '',
-    Phone: library.Phone || '',
-    Library_Location: library.Library_Location || '',
-    Location_2: library.Locations?.[1] || '',
-    Opening_Hours: library.Opening_Hours || '',
+    name: library.name || '',
+    phone: library.phone || '',
+    libraryLocation: library.libraryLocation || '',
+    location2: library.locations?.[1] || '',
+    openingHours: library.openingHours || '',
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -224,7 +224,7 @@ export function LibraryProfileSection({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.Name.trim() || !form.Phone.trim() || !form.Library_Location.trim()) {
+    if (!form.name.trim() || !form.phone.trim() || !form.libraryLocation.trim()) {
       setError('Name, phone, and location are required.');
       return;
     }
@@ -233,7 +233,7 @@ export function LibraryProfileSection({
     try {
       await onSave({
         ...form,
-        Locations: [form.Library_Location, form.Location_2],
+        locations: [form.libraryLocation, form.location2],
       });
     } finally {
       setSaving(false);
@@ -306,9 +306,8 @@ export function LibraryProfileSection({
     }
   };
 
-  const adminEmail = adminUser?.email || 'library.admin@area.library';
-  const adminUsername =
-    adminUser?.username || adminEmail.split('@')[0] || 'hannah.okafor';
+  const adminEmail = adminUser?.email || '';
+  const adminUsername = adminUser?.username || adminEmail.split('@')[0] || '';
   const registrationDate = adminUser?.readerCard?.joinDate || 'January 15, 2025';
   const accountStatus = adminUser?.readerCard?.status || 'Active';
 
@@ -373,8 +372,8 @@ export function LibraryProfileSection({
               <span className={styles.fieldLabel}>Library Name *</span>
               <input
                 type="text"
-                value={form.Name}
-                onChange={(e) => setForm({ ...form, Name: e.target.value })}
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className={styles.fieldControl}
                 required
               />
@@ -384,8 +383,8 @@ export function LibraryProfileSection({
               <span className={styles.fieldLabel}>Phone *</span>
               <input
                 type="text"
-                value={form.Phone}
-                onChange={(e) => setForm({ ...form, Phone: e.target.value })}
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 className={styles.fieldControl}
                 required
               />
@@ -395,8 +394,8 @@ export function LibraryProfileSection({
               <span className={styles.fieldLabel}>Library_Location *</span>
               <input
                 type="text"
-                value={form.Library_Location}
-                onChange={(e) => setForm({ ...form, Library_Location: e.target.value })}
+                value={form.libraryLocation}
+                onChange={(e) => setForm({ ...form, libraryLocation: e.target.value })}
                 className={styles.fieldControl}
                 required
               />
@@ -406,8 +405,8 @@ export function LibraryProfileSection({
               <span className={styles.fieldLabel}>Location 2 (optional)</span>
               <input
                 type="text"
-                value={form.Location_2}
-                onChange={(e) => setForm({ ...form, Location_2: e.target.value })}
+                value={form.location2}
+                onChange={(e) => setForm({ ...form, location2: e.target.value })}
                 className={styles.fieldControl}
               />
             </label>
@@ -416,8 +415,8 @@ export function LibraryProfileSection({
               <span className={styles.fieldLabel}>Opening Hours</span>
               <input
                 type="text"
-                value={form.Opening_Hours}
-                onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
+                value={form.openingHours}
+                onChange={(e) => setForm({ ...form, openingHours: e.target.value })}
                 className={styles.fieldControl}
               />
             </label>
@@ -675,48 +674,48 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
   const [formError, setFormError] = useState('');
 
   const [form, setForm] = useState({
-    Title: '',
-    Author: '',
-    Description: '',
-    Digital_or_Physical: 'Both',
-    URL: '',
-    Category_IDs: [],
+    title: '',
+    author: '',
+    description: '',
+    digitalOrPhysical: 'Both',
+    url: '',
+    categoryIds: [],
   });
   const [listingForm, setListingForm] = useState({
-    Price: '',
-    Quantity: '',
-    Rent_Capability: false,
-    Rent_Price_Per_Week: '',
+    price: '',
+    quantity: '',
+    rentCapability: false,
+    rentPricePerWeek: '',
   });
 
   const getListingStatus = (bookId) =>
-    listings.find((l) => l.Book_ID === bookId)?.Status || 'Active';
+    listings.find((l) => l.bookId === bookId)?.status || 'Active';
 
   const getCategoryNames = (ids = []) =>
     ids
-      .map((id) => categories.find((c) => c.Category_ID === id)?.Category_Name)
+      .map((id) => categories.find((c) => c.categoryId === id)?.categoryName)
       .filter(Boolean)
       .join(', ') || 'Uncategorized';
 
   const filtered = useMemo(() => {
     const list = books.filter((b) => {
-      if (catFilter !== 'All' && !(b.Category_IDs || []).includes(catFilter)) return false;
-      if (formatFilter !== 'All' && b.Digital_or_Physical !== formatFilter) return false;
-      if (statusFilter !== 'All' && getListingStatus(b.Book_ID) !== statusFilter) return false;
+      if (catFilter !== 'All' && !(b.categoryIds || []).includes(catFilter)) return false;
+      if (formatFilter !== 'All' && b.digitalOrPhysical !== formatFilter) return false;
+      if (statusFilter !== 'All' && getListingStatus(b.bookId) !== statusFilter) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         return (
-          b.Title.toLowerCase().includes(q) ||
-          b.Author.toLowerCase().includes(q) ||
-          b.Book_ID.toLowerCase().includes(q)
+          b.title.toLowerCase().includes(q) ||
+          b.author.toLowerCase().includes(q) ||
+          b.bookId.toLowerCase().includes(q)
         );
       }
       return true;
     });
     return [...list].sort((a, b) =>
       sortBy === 'author'
-        ? a.Author.localeCompare(b.Author)
-        : a.Title.localeCompare(b.Title)
+        ? a.author.localeCompare(b.author)
+        : a.title.localeCompare(b.title)
     );
   }, [books, listings, catFilter, formatFilter, statusFilter, search, sortBy]);
 
@@ -724,18 +723,18 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
     setEditingBook(null);
     setFormError('');
     setForm({
-      Title: '',
-      Author: '',
-      Description: '',
-      Digital_or_Physical: 'Both',
-      URL: '',
-      Category_IDs: categories[0] ? [categories[0].Category_ID] : [],
+      title: '',
+      author: '',
+      description: '',
+      digitalOrPhysical: 'Both',
+      url: '',
+      categoryIds: categories[0] ? [categories[0].categoryId] : [],
     });
     setListingForm({
-      Price: '',
-      Quantity: '',
-      Rent_Capability: false,
-      Rent_Price_Per_Week: '',
+      price: '',
+      quantity: '',
+      rentCapability: false,
+      rentPricePerWeek: '',
     });
     setDrawerOpen(true);
   };
@@ -744,36 +743,36 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
     setEditingBook(book);
     setFormError('');
     setForm({
-      Title: book.Title,
-      Author: book.Author,
-      Description: book.Description,
-      Digital_or_Physical: book.Digital_or_Physical,
-      URL: book.URL || '',
-      Category_IDs: book.Category_IDs || [],
+      title: book.title,
+      author: book.author,
+      description: book.description,
+      digitalOrPhysical: book.digitalOrPhysical,
+      url: book.url || '',
+      categoryIds: book.categoryIds || [],
     });
     setDrawerOpen(true);
   };
 
   const toggleCat = (catId) => {
     setForm((prev) => {
-      const exists = prev.Category_IDs.includes(catId);
+      const exists = prev.categoryIds.includes(catId);
       return {
         ...prev,
-        Category_IDs: exists
-          ? prev.Category_IDs.filter((id) => id !== catId)
-          : [...prev.Category_IDs, catId],
+        categoryIds: exists
+          ? prev.categoryIds.filter((id) => id !== catId)
+          : [...prev.categoryIds, catId],
       };
     });
   };
 
   const handleSave = async () => {
-    if (!form.Title.trim() || !form.Author.trim()) {
+    if (!form.title.trim() || !form.author.trim()) {
       setFormError('Title and Author are required.');
       return;
     }
     if (
-      (form.Digital_or_Physical === 'Digital' || form.Digital_or_Physical === 'Both') &&
-      !form.URL.trim()
+      (form.digitalOrPhysical === 'Digital' || form.digitalOrPhysical === 'Both') &&
+      !form.url.trim()
     ) {
       setFormError('Please provide a digital reader URL for Digital/Both books.');
       return;
@@ -781,17 +780,17 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
 
     if (!editingBook) {
       if (
-        listingForm.Price === '' ||
-        Number.isNaN(Number(listingForm.Price)) ||
-        Number(listingForm.Price) < 0
+        listingForm.price === '' ||
+        Number.isNaN(Number(listingForm.price)) ||
+        Number(listingForm.price) < 0
       ) {
         setFormError('Please enter a valid Price (0 or greater).');
         return;
       }
-      if (form.Digital_or_Physical !== 'Digital') {
-        const qty = Number(listingForm.Quantity);
+      if (form.digitalOrPhysical !== 'Digital') {
+        const qty = Number(listingForm.quantity);
         if (
-          listingForm.Quantity === '' ||
+          listingForm.quantity === '' ||
           !Number.isInteger(qty) ||
           qty < 0
         ) {
@@ -800,22 +799,22 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
         }
       }
       if (
-        listingForm.Rent_Capability &&
-        (listingForm.Rent_Price_Per_Week === '' ||
-          Number.isNaN(Number(listingForm.Rent_Price_Per_Week)) ||
-          Number(listingForm.Rent_Price_Per_Week) < 0)
+        listingForm.rentCapability &&
+        (listingForm.rentPricePerWeek === '' ||
+          Number.isNaN(Number(listingForm.rentPricePerWeek)) ||
+          Number(listingForm.rentPricePerWeek) < 0)
       ) {
         setFormError('Please enter a valid Rent Price Per Week (0 or greater).');
         return;
       }
 
-      const isDigitalOnly = form.Digital_or_Physical === 'Digital';
+      const isDigitalOnly = form.digitalOrPhysical === 'Digital';
       const listingPayload = {
-        Price: Number(listingForm.Price),
-        Quantity: isDigitalOnly ? null : Number(listingForm.Quantity),
-        Rent_Capability: Boolean(listingForm.Rent_Capability),
-        Rent_Price_Per_Week: listingForm.Rent_Capability
-          ? Number(listingForm.Rent_Price_Per_Week)
+        price: Number(listingForm.price),
+        quantity: isDigitalOnly ? null : Number(listingForm.quantity),
+        rentCapability: Boolean(listingForm.rentCapability),
+        rentPricePerWeek: listingForm.rentCapability
+          ? Number(listingForm.rentPricePerWeek)
           : null,
       };
       await onSaveBook(form, null, listingPayload);
@@ -823,7 +822,7 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
       return;
     }
 
-    await onSaveBook(form, editingBook?.Book_ID || null);
+    await onSaveBook(form, editingBook?.bookId || null);
     setDrawerOpen(false);
   };
 
@@ -861,7 +860,7 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
             onChange: setCatFilter,
             options: [
               { value: 'All', label: 'All Categories' },
-              ...categories.map((c) => ({ value: c.Category_ID, label: c.Category_Name })),
+              ...categories.map((c) => ({ value: c.categoryId, label: c.categoryName })),
             ],
           },
           {
@@ -902,37 +901,37 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
       />
 
       <DataTable
-        rowKey={(b) => b.Book_ID}
+        rowKey={(b) => b.bookId}
         rows={filtered}
         emptyIcon={BookOpen}
         emptyTitle="No books match your filters"
         columns={[
           {
-            key: 'Title',
+            key: 'title',
             header: 'Book',
             render: (b) => (
               <div>
-                <strong>{b.Title}</strong>
+                <strong>{b.title}</strong>
                 <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  {b.Author} · <code>{b.Book_ID}</code>
+                  {b.author} · <code>{b.bookId}</code>
                 </p>
               </div>
             ),
           },
           {
-            key: 'Digital_or_Physical',
+            key: 'digitalOrPhysical',
             header: 'Format',
-            render: (b) => <StatusBadge label={b.Digital_or_Physical} />,
+            render: (b) => <StatusBadge label={b.digitalOrPhysical} />,
           },
           {
-            key: 'Category_IDs',
+            key: 'categoryIds',
             header: 'Categories',
-            render: (b) => getCategoryNames(b.Category_IDs),
+            render: (b) => getCategoryNames(b.categoryIds),
           },
           {
-            key: 'Status',
+            key: 'status',
             header: 'Listing Status',
-            render: (b) => <StatusBadge label={getListingStatus(b.Book_ID)} />,
+            render: (b) => <StatusBadge label={getListingStatus(b.bookId)} />,
           },
         ]}
         renderActions={(b) => (
@@ -959,7 +958,7 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
 
       <FormDrawer
         open={drawerOpen}
-        title={editingBook ? `Edit ${editingBook.Title}` : 'Add New Book'}
+        title={editingBook ? `Edit ${editingBook.title}` : 'Add New Book'}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
@@ -976,8 +975,8 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           <span className={styles.fieldLabel}>Title *</span>
           <input
             type="text"
-            value={form.Title}
-            onChange={(e) => setForm({ ...form, Title: e.target.value })}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -985,8 +984,8 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           <span className={styles.fieldLabel}>Author *</span>
           <input
             type="text"
-            value={form.Author}
-            onChange={(e) => setForm({ ...form, Author: e.target.value })}
+            value={form.author}
+            onChange={(e) => setForm({ ...form, author: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -994,16 +993,16 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           <span className={styles.fieldLabel}>Description</span>
           <textarea
             rows={3}
-            value={form.Description}
-            onChange={(e) => setForm({ ...form, Description: e.target.value })}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Digital_or_Physical</span>
           <select
-            value={form.Digital_or_Physical}
-            onChange={(e) => setForm({ ...form, Digital_or_Physical: e.target.value })}
+            value={form.digitalOrPhysical}
+            onChange={(e) => setForm({ ...form, digitalOrPhysical: e.target.value })}
             className={styles.fieldControl}
           >
             <option value="Digital">Digital</option>
@@ -1011,14 +1010,14 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
             <option value="Both">Both</option>
           </select>
         </label>
-        {(form.Digital_or_Physical === 'Digital' || form.Digital_or_Physical === 'Both') && (
+        {(form.digitalOrPhysical === 'Digital' || form.digitalOrPhysical === 'Both') && (
           <label className={styles.field}>
             <span className={styles.fieldLabel}>Digital URL *</span>
             <input
               type="url"
               placeholder="https://reader.area.library/books/..."
-              value={form.URL}
-              onChange={(e) => setForm({ ...form, URL: e.target.value })}
+              value={form.url}
+              onChange={(e) => setForm({ ...form, url: e.target.value })}
               className={styles.fieldControl}
             />
           </label>
@@ -1027,16 +1026,16 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           <span className={styles.fieldLabel}>Book_Category (Multi-select)</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
             {categories.map((cat) => {
-              const checked = form.Category_IDs.includes(cat.Category_ID);
+              const checked = form.categoryIds.includes(cat.categoryId);
               return (
                 <button
-                  key={cat.Category_ID}
+                  key={cat.categoryId}
                   type="button"
                   aria-pressed={checked}
-                  onClick={() => toggleCat(cat.Category_ID)}
+                  onClick={() => toggleCat(cat.categoryId)}
                   className={checked ? `${styles.btnPrimary} ${styles.btnSm}` : `${styles.btnSecondary} ${styles.btnSm}`}
                 >
-                  {cat.Category_Name}
+                  {cat.categoryName}
                 </button>
               );
             })}
@@ -1077,9 +1076,9 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
                   step="0.01"
                   required
                   placeholder="0.00"
-                  value={listingForm.Price}
+                  value={listingForm.price}
                   onChange={(e) =>
-                    setListingForm((prev) => ({ ...prev, Price: e.target.value }))
+                    setListingForm((prev) => ({ ...prev, price: e.target.value }))
                   }
                   className={styles.fieldControl}
                   style={{ paddingLeft: '1.7rem' }}
@@ -1087,7 +1086,7 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
               </div>
             </label>
 
-            {form.Digital_or_Physical !== 'Digital' && (
+            {form.digitalOrPhysical !== 'Digital' && (
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>Quantity *</span>
                 <input
@@ -1096,9 +1095,9 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
                   step="1"
                   required
                   placeholder="0"
-                  value={listingForm.Quantity}
+                  value={listingForm.quantity}
                   onChange={(e) =>
-                    setListingForm((prev) => ({ ...prev, Quantity: e.target.value }))
+                    setListingForm((prev) => ({ ...prev, quantity: e.target.value }))
                   }
                   className={styles.fieldControl}
                 />
@@ -1118,20 +1117,20 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
             >
               <input
                 type="checkbox"
-                checked={listingForm.Rent_Capability}
+                checked={listingForm.rentCapability}
                 onChange={(e) => {
                   const checked = e.target.checked;
                   setListingForm((prev) => ({
                     ...prev,
-                    Rent_Capability: checked,
-                    Rent_Price_Per_Week: checked ? prev.Rent_Price_Per_Week : '',
+                    rentCapability: checked,
+                    rentPricePerWeek: checked ? prev.rentPricePerWeek : '',
                   }));
                 }}
               />
               <span>Available for rent</span>
             </label>
 
-            {listingForm.Rent_Capability && (
+            {listingForm.rentCapability && (
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>Rent Price Per Week *</span>
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -1153,11 +1152,11 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
                     step="0.01"
                     required
                     placeholder="0.00"
-                    value={listingForm.Rent_Price_Per_Week}
+                    value={listingForm.rentPricePerWeek}
                     onChange={(e) =>
                       setListingForm((prev) => ({
                         ...prev,
-                        Rent_Price_Per_Week: e.target.value,
+                        rentPricePerWeek: e.target.value,
                       }))
                     }
                     className={styles.fieldControl}
@@ -1174,11 +1173,11 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete Book?"
-        message={`Remove "${deleteTarget?.Title}" and its branch listing? This cannot be undone.`}
+        message={`Remove "${deleteTarget?.title}" and its branch listing? This cannot be undone.`}
         confirmLabel="Delete Book"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
-          await onDeleteBook(deleteTarget.Book_ID);
+          await onDeleteBook(deleteTarget.bookId);
           setDeleteTarget(null);
         }}
       />
@@ -1191,19 +1190,19 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
   const [selectedIds, setSelectedIds] = useState([]);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({
-    Price: 20,
-    Quantity: 1,
-    Status: 'Active',
-    Rent_Capability: true,
-    Rent_Price_Per_Week: 4,
+    price: 20,
+    quantity: 1,
+    status: 'Active',
+    rentCapability: true,
+    rentPricePerWeek: 4,
   });
 
   const enriched = listings.map((l) => {
-    const book = books.find((b) => b.Book_ID === l.Book_ID);
+    const book = books.find((b) => b.bookId === l.bookId);
     return {
       ...l,
-      Book_Title: book?.Title || l.Book_ID,
-      Digital_or_Physical: book?.Digital_or_Physical || 'Physical',
+      bookTitle: book?.title || l.bookId,
+      digitalOrPhysical: book?.digitalOrPhysical || 'Physical',
     };
   });
 
@@ -1216,11 +1215,11 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
   const openEdit = (row) => {
     setEditing(row);
     setForm({
-      Price: row.Price,
-      Quantity: row.Quantity,
-      Status: row.Status,
-      Rent_Capability: Boolean(row.Rent_Capability),
-      Rent_Price_Per_Week: row.Rent_Price_Per_Week,
+      price: row.price,
+      quantity: row.quantity,
+      status: row.status,
+      rentCapability: Boolean(row.rentCapability),
+      rentPricePerWeek: row.rentPricePerWeek,
     });
   };
 
@@ -1271,7 +1270,7 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
       </div>
 
       <DataTable
-        rowKey={(r) => r.Listing_ID}
+        rowKey={(r) => r.listingId}
         rows={enriched}
         columns={[
           {
@@ -1280,57 +1279,57 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             render: (r) => (
               <input
                 type="checkbox"
-                aria-label={`Select ${r.Listing_ID}`}
-                checked={selectedIds.includes(r.Listing_ID)}
-                onChange={() => toggleSelect(r.Listing_ID)}
+                aria-label={`Select ${r.listingId}`}
+                checked={selectedIds.includes(r.listingId)}
+                onChange={() => toggleSelect(r.listingId)}
               />
             ),
           },
           {
-            key: 'Listing_ID',
+            key: 'listingId',
             header: 'Listing_ID',
             render: (r) => (
               <div>
-                <strong>{r.Book_Title}</strong>
+                <strong>{r.bookTitle}</strong>
                 <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  <code>{r.Listing_ID}</code>
+                  <code>{r.listingId}</code>
                 </p>
               </div>
             ),
           },
-          { key: 'Price', header: 'Price', render: (r) => `$${Number(r.Price).toFixed(2)}` },
+          { key: 'price', header: 'Price', render: (r) => `$${Number(r.price).toFixed(2)}` },
           {
-            key: 'Quantity',
+            key: 'quantity',
             header: 'Quantity',
             render: (r) => {
               const isDigital =
-                r.Digital_or_Physical === 'Digital' ||
-                r.Quantity === null ||
-                r.Quantity === undefined ||
-                r.Quantity === '';
+                r.digitalOrPhysical === 'Digital' ||
+                r.quantity === null ||
+                r.quantity === undefined ||
+                r.quantity === '';
               if (isDigital) return <span>—</span>;
-              return Number(r.Quantity) === 0 ? (
+              return Number(r.quantity) === 0 ? (
                 <StatusBadge label="Out of Stock" tone="danger" />
               ) : (
-                <span>{r.Quantity}</span>
+                <span>{r.quantity}</span>
               );
             },
           },
           {
-            key: 'Rent_Capability',
+            key: 'rentCapability',
             header: 'Rent',
             render: (r) =>
-              r.Rent_Capability ? `$${r.Rent_Price_Per_Week}/wk` : 'Sale only',
+              r.rentCapability ? `$${r.rentPricePerWeek}/wk` : 'Sale only',
           },
           {
-            key: 'Status',
+            key: 'status',
             header: 'Status',
             render: (r) => (
               <StatusBadge
                 label={
-                  r.Digital_or_Physical === 'Digital' && r.Status === 'Out of Stock'
+                  r.digitalOrPhysical === 'Digital' && r.status === 'Out of Stock'
                     ? 'Active'
-                    : r.Status
+                    : r.status
                 }
               />
             ),
@@ -1350,7 +1349,7 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
 
       <FormDrawer
         open={Boolean(editing)}
-        title={`Edit ${editing?.Listing_ID}`}
+        title={`Edit ${editing?.listingId}`}
         onClose={() => setEditing(null)}
         footer={
           <>
@@ -1360,12 +1359,12 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             <button
               type="button"
               onClick={async () => {
-                await onUpdateListing(editing.Listing_ID, {
-                  Price: Number(form.Price),
-                  Quantity: Number(form.Quantity),
-                  Status: form.Status,
-                  Rent_Capability: form.Rent_Capability,
-                  Rent_Price_Per_Week: Number(form.Rent_Price_Per_Week),
+                await onUpdateListing(editing.listingId, {
+                  price: Number(form.price),
+                  quantity: Number(form.quantity),
+                  status: form.status,
+                  rentCapability: form.rentCapability,
+                  rentPricePerWeek: Number(form.rentPricePerWeek),
                 });
                 setEditing(null);
               }}
@@ -1382,8 +1381,8 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             type="number"
             min="0"
             step="0.5"
-            value={form.Price}
-            onChange={(e) => setForm({ ...form, Price: e.target.value })}
+            value={form.price}
+            onChange={(e) => setForm({ ...form, price: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -1392,16 +1391,16 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
           <input
             type="number"
             min="0"
-            value={form.Quantity}
-            onChange={(e) => setForm({ ...form, Quantity: e.target.value })}
+            value={form.quantity}
+            onChange={(e) => setForm({ ...form, quantity: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Status</span>
           <select
-            value={form.Status}
-            onChange={(e) => setForm({ ...form, Status: e.target.value })}
+            value={form.status}
+            onChange={(e) => setForm({ ...form, status: e.target.value })}
             className={styles.fieldControl}
           >
             <option value="Active">Active</option>
@@ -1412,20 +1411,20 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '44px' }}>
           <input
             type="checkbox"
-            checked={form.Rent_Capability}
-            onChange={(e) => setForm({ ...form, Rent_Capability: e.target.checked })}
+            checked={form.rentCapability}
+            onChange={(e) => setForm({ ...form, rentCapability: e.target.checked })}
           />
           <span>Available for rent</span>
         </label>
-        {form.Rent_Capability && (
+        {form.rentCapability && (
           <label className={styles.field}>
             <span className={styles.fieldLabel}>Rent Price Per Week ($)</span>
             <input
               type="number"
               min="1"
               step="0.5"
-              value={form.Rent_Price_Per_Week}
-              onChange={(e) => setForm({ ...form, Rent_Price_Per_Week: e.target.value })}
+              value={form.rentPricePerWeek}
+              onChange={(e) => setForm({ ...form, rentPricePerWeek: e.target.value })}
               className={styles.fieldControl}
             />
           </label>
@@ -1440,11 +1439,11 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [form, setForm] = useState({ Category_Name: '', Description: '' });
+  const [form, setForm] = useState({ categoryName: '', description: '' });
 
   const withCounts = categories.map((c) => ({
     ...c,
-    bookCount: books.filter((b) => (b.Category_IDs || []).includes(c.Category_ID)).length,
+    bookCount: books.filter((b) => (b.categoryIds || []).includes(c.categoryId)).length,
   }));
 
   return (
@@ -1458,7 +1457,7 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           type="button"
           onClick={() => {
             setEditing(null);
-            setForm({ Category_Name: '', Description: '' });
+            setForm({ categoryName: '', description: '' });
             setDrawerOpen(true);
           }}
           className={styles.btnPrimary}
@@ -1469,12 +1468,12 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
       </div>
 
       <DataTable
-        rowKey={(c) => c.Category_ID}
+        rowKey={(c) => c.categoryId}
         rows={withCounts}
         emptyIcon={Tags}
         columns={[
-          { key: 'Category_Name', header: 'Category_Name', render: (c) => <strong>{c.Category_Name}</strong> },
-          { key: 'Description', header: 'Description' },
+          { key: 'categoryName', header: 'Category_Name', render: (c) => <strong>{c.categoryName}</strong> },
+          { key: 'description', header: 'Description' },
           { key: 'bookCount', header: 'Books', render: (c) => <StatusBadge label={`${c.bookCount} books`} tone="info" /> },
         ]}
         renderActions={(c) => (
@@ -1483,7 +1482,7 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
               type="button"
               onClick={() => {
                 setEditing(c);
-                setForm({ Category_Name: c.Category_Name, Description: c.Description });
+                setForm({ categoryName: c.categoryName, description: c.description });
                 setDrawerOpen(true);
               }}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
@@ -1515,8 +1514,8 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
             <button
               type="button"
               onClick={async () => {
-                if (!form.Category_Name.trim()) return;
-                await onSaveCategory(form, editing?.Category_ID || null);
+                if (!form.categoryName.trim()) return;
+                await onSaveCategory(form, editing?.categoryId || null);
                 setDrawerOpen(false);
               }}
               className={styles.btnPrimary}
@@ -1530,8 +1529,8 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           <span className={styles.fieldLabel}>Category_Name *</span>
           <input
             type="text"
-            value={form.Category_Name}
-            onChange={(e) => setForm({ ...form, Category_Name: e.target.value })}
+            value={form.categoryName}
+            onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -1539,8 +1538,8 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           <span className={styles.fieldLabel}>Description</span>
           <textarea
             rows={3}
-            value={form.Description}
-            onChange={(e) => setForm({ ...form, Description: e.target.value })}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -1549,11 +1548,11 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete Category?"
-        message={`Remove "${deleteTarget?.Category_Name}"? Books in this category will remain in the catalog.`}
+        message={`Remove "${deleteTarget?.categoryName}"? Books in this category will remain in the catalog.`}
         confirmLabel="Delete Category"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
-          await onDeleteCategory(deleteTarget.Category_ID);
+          await onDeleteCategory(deleteTarget.categoryId);
           setDeleteTarget(null);
         }}
       />

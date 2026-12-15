@@ -6,8 +6,8 @@ import TableBookingForm from './TableBookingForm';
 
 export default function HobbyBookingDrawer({ listing, onClose }) {
   const { hubs, rooms } = useHobby();
-  const hub = hubs.find((item) => item.Hub_ID === listing.Hub_ID);
-  const room = rooms.find((item) => item.Room_ID === listing.Room_ID);
+  const hub = hubs.find((item) => item.hubId === listing.hubId);
+  const room = rooms.find((item) => item.roomId === listing.roomId);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -35,18 +35,18 @@ export default function HobbyBookingDrawer({ listing, onClose }) {
         className={BookingModalStyles.drawer}
         role="dialog"
         aria-modal="true"
-        aria-label={`Reserve ${listing.Type}`}
+        aria-label={`Reserve ${listing.type}`}
       >
         <header className={BookingModalStyles.drawerHeader}>
           <div>
             <p className={BookingModalStyles.eyebrow}>
-              {hub?.Location || 'Hobby Hub'}
+              {hub?.location || 'Hobby Hub'}
             </p>
-            <h2 className={BookingModalStyles.title}>{listing.Type}</h2>
+            <h2 className={BookingModalStyles.title}>{listing.type}</h2>
             <p className={BookingModalStyles.address}>
-              {hub?.Hub_Name || listing.Hub_Name} · {room?.Name || listing.Room_Name}
+              {hub?.hubName || listing.hubName} · {room?.name || listing.roomName}
               {' · '}
-              {listing.Available_Places} places · ${listing.Price_per_hour}/hr
+              {listing.availablePlaces} places · ${listing.pricePerHour}/hr
             </p>
           </div>
           <button
@@ -61,8 +61,8 @@ export default function HobbyBookingDrawer({ listing, onClose }) {
         <div className={BookingModalStyles.drawerBody}>
           <TableBookingForm
             drawer
-            initialHubId={listing.Hub_ID}
-            initialListingId={listing.Listing_ID}
+            initialHubId={listing.hubId}
+            initialListingId={listing.listingId}
           />
         </div>
       </section>

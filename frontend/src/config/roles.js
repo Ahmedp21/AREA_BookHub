@@ -4,50 +4,34 @@
  */
 
 export const ROLES = {
-  SYSTEM_ADMIN: 'system_admin',
-  LIBRARY_ADMIN: 'library_admin',
-  HUB_ADMIN: 'hub_admin',
-  CLIENT: 'client',
-  PROVIDER: 'provider',
+  SYSTEM_ADMIN: 'SystemAdmin',
+  LIBRARY_ADMIN: 'LibraryAdmin',
+  HUB_ADMIN: 'HubAdmin',
+  CLIENT: 'Client',
+  // Backend providers are Clients/private sellers; keep the alias aligned with the API role.
+  PROVIDER: 'Client',
 };
 
 export const HUB_TYPES = {
-  HOBBY: 'Hobby_Hub',
-  READING_SPACE: 'Reading_Space_Hub',
+  HOBBY: 'Hobby Hub',
+  READING_SPACE: 'Reading Space',
 };
 
+const readEnvEmail = (key) =>
+  String(import.meta.env?.[key] || '')
+    .trim()
+    .toLowerCase();
+
 export const ADMIN_ENV_EMAILS = {
-  [ROLES.SYSTEM_ADMIN]: (
-    import.meta.env?.VITE_SYSTEM_ADMIN_EMAIL || 'admin@yourdomain.com'
-  )
-    .trim()
-    .toLowerCase(),
-  [ROLES.LIBRARY_ADMIN]: (
-    import.meta.env?.VITE_LIBRARY_ADMIN_EMAIL || 'library.admin@area.library'
-  )
-    .trim()
-    .toLowerCase(),
-  [ROLES.HUB_ADMIN]: (
-    import.meta.env?.VITE_HUB_ADMIN_EMAIL || 'hub.admin@area.library'
-  )
-    .trim()
-    .toLowerCase(),
-  HOBBY_HUB_ADMIN: (
-    import.meta.env?.VITE_HOBBY_HUB_ADMIN_EMAIL || 'hobby.admin@area.library'
-  )
-    .trim()
-    .toLowerCase(),
-  READING_SPACE_ADMIN: (
-    import.meta.env?.VITE_READING_SPACE_ADMIN_EMAIL || 'reading.admin@area.library'
-  )
-    .trim()
-    .toLowerCase(),
+  [ROLES.SYSTEM_ADMIN]: readEnvEmail('VITE_SYSTEM_ADMIN_EMAIL'),
+  [ROLES.LIBRARY_ADMIN]: readEnvEmail('VITE_LIBRARY_ADMIN_EMAIL'),
+  [ROLES.HUB_ADMIN]: readEnvEmail('VITE_HUB_ADMIN_EMAIL'),
+  HOBBY_HUB_ADMIN: readEnvEmail('VITE_HOBBY_HUB_ADMIN_EMAIL'),
+  READING_SPACE_ADMIN: readEnvEmail('VITE_READING_SPACE_ADMIN_EMAIL'),
 };
 
 export const PUBLIC_SIGNUP_USER_TYPES = [
   { value: ROLES.CLIENT, label: 'Client' },
-  { value: ROLES.LIBRARY_ADMIN, label: 'Library Admin' },
-  { value: ROLES.HUB_ADMIN, label: 'Hub Admin' },
 ];
 
 export const ROLE_LABELS = {
@@ -55,20 +39,28 @@ export const ROLE_LABELS = {
   [ROLES.LIBRARY_ADMIN]: 'Library Admin',
   [ROLES.HUB_ADMIN]: 'Hub Admin',
   [ROLES.CLIENT]: 'Client',
-  [ROLES.PROVIDER]: 'Provider',
 };
+
+function isReadingSpaceHubType(value) {
+  const low = String(value || '').trim().toLowerCase();
+  return (
+    low === HUB_TYPES.READING_SPACE.toLowerCase() ||
+    low === 'reading space hub' ||
+    low === 'reading_space_hub'
+  );
+}
+
+export function normalizeHubType(value) {
+  return isReadingSpaceHubType(value) ? HUB_TYPES.READING_SPACE : HUB_TYPES.HOBBY;
+}
 
 export function getHubAdminType(userOrType) {
   if (typeof userOrType === 'string') {
-    return userOrType === HUB_TYPES.READING_SPACE
-      ? HUB_TYPES.READING_SPACE
-      : HUB_TYPES.HOBBY;
+    return normalizeHubType(userOrType);
   }
   const hubType =
     userOrType?.hubAdminType || userOrType?.pendingVenueApplication?.hubType;
-  return hubType === HUB_TYPES.READING_SPACE
-    ? HUB_TYPES.READING_SPACE
-    : HUB_TYPES.HOBBY;
+  return normalizeHubType(hubType);
 }
 
 /**
@@ -80,31 +72,37 @@ export function normalizeRole(userOrRole) {
     typeof userOrRole === 'string'
       ? userOrRole
       : userOrRole.role || userOrRole.userType || '';
-  const low = String(raw).trim().toLowerCase();
+  const compact = String(raw).trim().toLowerCase().replace(/[\s_-]+/g, '');
 
-  if (low === 'system_admin' || low === 'system_administrator') {
+  if (compact === 'systemadmin' || compact === 'systemadministrator') {
     return ROLES.SYSTEM_ADMIN;
   }
-  if (low === 'library_admin' || low === 'library_administrator') {
+  if (compact === 'libraryadmin' || compact === 'libraryadministrator') {
     return ROLES.LIBRARY_ADMIN;
   }
   if (
-    low === 'hub_admin' ||
-    low === 'hobby_space_administrator' ||
-    low === 'hub_administrator'
+    compact === 'hubadmin' ||
+    compact === 'hubadministrator' ||
+    compact === 'hobbyhubadmin' ||
+    compact === 'hobbyspaceadmin' ||
+    compact === 'hobbyspaceadministrator' ||
+    compact === 'readingspaceadmin'
   ) {
     return ROLES.HUB_ADMIN;
   }
-  if (low === 'provider') {
+  if (compact === 'provider') {
     return ROLES.PROVIDER;
   }
 
-  // Fallback check against env-provisioned admin emails
+  // Fallback check against env-configured admin emails (empty values ignored)
   if (typeof userOrRole === 'object' && userOrRole.email) {
     const emailKey = userOrRole.email.trim().toLowerCase();
-    if (emailKey === ADMIN_ENV_EMAILS[ROLES.SYSTEM_ADMIN]) return ROLES.SYSTEM_ADMIN;
-    if (emailKey === ADMIN_ENV_EMAILS[ROLES.LIBRARY_ADMIN]) return ROLES.LIBRARY_ADMIN;
-    if (emailKey === ADMIN_ENV_EMAILS[ROLES.HUB_ADMIN]) return ROLES.HUB_ADMIN;
+    const systemAdminEmail = ADMIN_ENV_EMAILS[ROLES.SYSTEM_ADMIN];
+    const libraryAdminEmail = ADMIN_ENV_EMAILS[ROLES.LIBRARY_ADMIN];
+    const hubAdminEmail = ADMIN_ENV_EMAILS[ROLES.HUB_ADMIN];
+    if (systemAdminEmail && emailKey === systemAdminEmail) return ROLES.SYSTEM_ADMIN;
+    if (libraryAdminEmail && emailKey === libraryAdminEmail) return ROLES.LIBRARY_ADMIN;
+    if (hubAdminEmail && emailKey === hubAdminEmail) return ROLES.HUB_ADMIN;
   }
 
   return ROLES.CLIENT;

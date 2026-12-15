@@ -125,9 +125,9 @@ export function AuthProvider({ children }) {
     expiryNotices.forEach((n) => {
       sendExpiryEmailNotice({
         email: user.email,
-        title: n.Title,
+        title: n.title,
         kind: n.kind,
-        endDate: n.End_Date,
+        endDate: n.endDate,
       });
     });
   }, [user?.email, expiryNotices]);
@@ -213,7 +213,7 @@ export function AuthProvider({ children }) {
       if (!user?.email) throw new Error('Please sign in first.');
       const updated = await sellService.updateListing(user.email, listingId, updates);
       setSellerListings((prev) =>
-        prev.map((item) => (item.Listing_ID === listingId ? updated : item))
+        prev.map((item) => (item.listingId === listingId ? updated : item))
       );
       return updated;
     },

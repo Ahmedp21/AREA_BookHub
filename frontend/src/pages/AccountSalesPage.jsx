@@ -45,13 +45,13 @@ export default function AccountSalesPage() {
 
   const filtered = useMemo(() => {
     return sellerListings.filter((item) => {
-      if (tab !== 'all' && item.Status !== tab) return false;
+      if (tab !== 'all' && item.status !== tab) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         return (
-          item.Title.toLowerCase().includes(q) ||
-          item.Author.toLowerCase().includes(q) ||
-          item.Listing_ID.toLowerCase().includes(q)
+          item.title.toLowerCase().includes(q) ||
+          item.author.toLowerCase().includes(q) ||
+          item.listingId.toLowerCase().includes(q)
         );
       }
       return true;
@@ -160,21 +160,21 @@ export default function AccountSalesPage() {
           <div className={styles.listStack}>
             {filtered.map((listing) => (
               <ListingCard
-                key={listing.Listing_ID}
+                key={listing.listingId}
                 listing={listing}
-                pendingRemoval={isPendingRemoval(`listed-book:${listing.Listing_ID}`)}
+                pendingRemoval={isPendingRemoval(`listed-book:${listing.listingId}`)}
                 onEdit={(id) => navigate(`/sell/new?edit=${encodeURIComponent(id)}`)}
                 onToggleStatus={async (item) => {
-                  const nextStatus = item.Status === 'Available' ? 'Paused' : 'Available';
-                  await updateSellListing(item.Listing_ID, { Status: nextStatus });
-                  notify(`Listing ${item.Listing_ID} set to ${nextStatus}`);
+                  const nextStatus = item.status === 'Available' ? 'Paused' : 'Available';
+                  await updateSellListing(item.listingId, { status: nextStatus });
+                  notify(`Listing ${item.listingId} set to ${nextStatus}`);
                 }}
                 onRemove={(item) => {
                   scheduleUndoableAction({
-                    key: `listed-book:${item.Listing_ID}`,
-                    label: `Listed_Book "${item.Title}" removed`,
+                    key: `listed-book:${item.listingId}`,
+                    label: `Listed_Book "${item.title}" removed`,
                     commit: async () => {
-                      await deleteSellListing(item.Listing_ID);
+                      await deleteSellListing(item.listingId);
                     },
                   });
                 }}

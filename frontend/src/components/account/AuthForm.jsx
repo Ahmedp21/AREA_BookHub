@@ -5,21 +5,19 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '../../context/RouterContext';
-import { DEMO_CREDENTIALS } from '../../services/accountService';
+import { ROLES } from '../../config/roles';
 import AdminPortalAuthSection from '../AdminPortalAuthSection';
 import styles from './AuthForm.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const USER_TYPES = [
-  { value: 'client', label: 'Client (Neighborhood Reader)' },
-  { value: 'provider', label: 'Book Provider' },
+  { value: ROLES.CLIENT, label: 'Client (Neighborhood Reader)' },
 ];
 
 /**
@@ -41,7 +39,7 @@ export default function AuthForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [userType, setUserType] = useState('client');
+  const [userType, setUserType] = useState(ROLES.CLIENT);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -93,21 +91,6 @@ export default function AuthForm({
       onSuccess?.(account);
     } catch (err) {
       setFormError(err.message || 'Authentication failed. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDemoSignIn = async () => {
-    setFormError('');
-    setErrors({});
-    setSubmitting(true);
-    try {
-      const account = await signIn(DEMO_CREDENTIALS);
-      notify(`Signed in as ${account.name}`);
-      onSuccess?.(account);
-    } catch (err) {
-      setFormError(err.message || 'Could not sign in to demo account.');
     } finally {
       setSubmitting(false);
     }
@@ -173,30 +156,7 @@ export default function AuthForm({
         />
       ) : (
         <>
-          {!isSignUp && (
-        <div className={styles.demoBox}>
-          <div className={styles.demoCopy}>
-            <p className={styles.demoTitle}>
-              <Sparkles size={15} aria-hidden="true" />
-              <span>Preview with a populated reader account</span>
-            </p>
-            <p className={styles.demoHint}>
-              Demo: <code>{DEMO_CREDENTIALS.email}</code> /{' '}
-              <code>{DEMO_CREDENTIALS.password}</code>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleDemoSignIn}
-            disabled={submitting}
-            className={styles.demoBtn}
-          >
-            Use Demo Account
-          </button>
-        </div>
-      )}
-
-      {formError && (
+          {formError && (
         <div className={styles.errorAlert} role="alert">
           {formError}
         </div>

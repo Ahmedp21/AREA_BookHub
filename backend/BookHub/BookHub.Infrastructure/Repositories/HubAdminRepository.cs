@@ -422,6 +422,17 @@ namespace BookHub.Infrastructure.Repositories
         }
 
         ///////4//////////
+
+        public async Task<List<EquipmentNameDTO>> GetEquipmentNamesAsync()
+        {
+            return await _context.Equipment
+                .Select(e => new EquipmentNameDTO
+                {
+                    Name = e.Name
+                })
+                .OrderBy(e => e.Name)
+                .ToListAsync();
+        }
         public async Task<List<AvailableEquipmentDTO>> GetAvailableEquipmentsAsync(
         int hubId,
         Guid userId)
@@ -715,6 +726,9 @@ namespace BookHub.Infrastructure.Repositories
             if (request.Price < 0)
                 throw new Exception("Price cannot be negative.");
 
+            if (request.Date < DateOnly.FromDateTime(DateTime.Today))
+                throw new Exception("Listing date cannot be in the past.");
+
             // 4. Calculate already booked places
             var bookedPlaces = await _context.Bookings
                 .Where(b => b.ListingId == listingId &&
@@ -738,6 +752,7 @@ namespace BookHub.Infrastructure.Repositories
             // 6. Update listing and room
             listing.AvailablePlaces = request.AvailablePlaces;
             room.PricePerHour = request.Price;
+            listing.Date = request.Date;
 
             await _context.SaveChangesAsync();
         }

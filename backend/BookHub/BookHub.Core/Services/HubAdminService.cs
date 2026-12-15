@@ -119,6 +119,10 @@ namespace BookHub.Services
         // 4. Equipment Inventory
         // =========================
 
+        public async Task<List<EquipmentNameDTO>> GetEquipmentNamesAsync()
+        {
+            return await _hubAdminRepository.GetEquipmentNamesAsync();
+        }
         public async Task<List<AvailableEquipmentDTO>> GetAvailableEquipmentsAsync(
             int hubId,
             Guid userId)

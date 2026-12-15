@@ -3,7 +3,7 @@
  *
  * Entities reflected:
  * - Library (Library_ID, Name, Phone, Library_Location)
- * - Provider (Provider_ID, type = 'library' | 'user')
+ * - Provider (Provider_ID, type = 'Library' | 'Client')
  * - Book (Book_ID, Author, Description, URL, Digital_or_Physical)
  * - Book_Category (Category_ID, Category_Name, Description)
  * - Listed_Book (Listing_ID, Book_ID, Provider_ID, Price, Status, Quantity, Rent_Capability, Rent_Price_Per_Week)
@@ -26,24 +26,24 @@ const EMAIL_PLACEHOLDER_OUTBOX_KEY = 'area_email_outbox_placeholder_v1';
 /** ERD Library records */
 export const LIBRARIES = [
   {
-    Library_ID: 'lib-oakwood',
-    Name: 'Central Oakwood Library',
-    Phone: '(555) 284-1940',
-    Library_Location: '214 Elmwood Ave, Oakwood',
+    libraryId: 'lib-oakwood',
+    name: 'Central Oakwood Library',
+    phone: '(555) 284-1940',
+    libraryLocation: '214 Elmwood Ave, Oakwood',
     distanceKm: 0.6,
   },
   {
-    Library_ID: 'lib-riverside',
-    Name: 'Riverside Mezzanine Library',
-    Phone: '(555) 391-8840',
-    Library_Location: '88 Canal Walk, Riverside',
+    libraryId: 'lib-riverside',
+    name: 'Riverside Mezzanine Library',
+    phone: '(555) 391-8840',
+    libraryLocation: '88 Canal Walk, Riverside',
     distanceKm: 1.9,
   },
   {
-    Library_ID: 'lib-oldtown',
-    Name: 'Old Town Heritage Archive',
-    Phone: '(555) 480-2210',
-    Library_Location: '19 Lantern Square, Old Town',
+    libraryId: 'lib-oldtown',
+    name: 'Old Town Heritage Archive',
+    phone: '(555) 480-2210',
+    libraryLocation: '19 Lantern Square, Old Town',
     distanceKm: 3.4,
   },
 ];
@@ -114,15 +114,15 @@ function buildLibraryListingsForCatalog() {
 
     if (format === 'Digital') {
       listings.push({
-        Listing_ID: `LIB-DIG-${idx + 1}`,
-        Book_ID: book.id,
-        Provider_Type: 'library',
-        Provider_ID: 'lib-oakwood',
-        Price: basePrice,
-        Status: 'Available',
-        Quantity: 99,
-        Rent_Capability: true,
-        Rent_Price_Per_Week: weekly || 3,
+        listingId: `LIB-DIG-${idx + 1}`,
+        bookId: book.id,
+        providerType: 'Library',
+        providerId: 'lib-oakwood',
+        price: basePrice,
+        status: 'Available',
+        quantity: 99,
+        rentCapability: true,
+        rentPricePerWeek: weekly || 3,
       });
       return;
     }
@@ -130,43 +130,43 @@ function buildLibraryListingsForCatalog() {
     // Multiple library sources per physical / dual-format book
     const oakQty = idx === 2 ? 0 : 4 - (idx % 2);
     listings.push({
-      Listing_ID: `LIB-OAK-${idx + 1}`,
-      Book_ID: book.id,
-      Provider_Type: 'library',
-      Provider_ID: 'lib-oakwood',
-      Price: basePrice,
-      Status: oakQty === 0 ? 'Out of Stock' : 'Available',
-      Quantity: oakQty,
-      Rent_Capability: Boolean(weekly),
-      Rent_Price_Per_Week: weekly || 0,
+      listingId: `LIB-OAK-${idx + 1}`,
+      bookId: book.id,
+      providerType: 'Library',
+      providerId: 'lib-oakwood',
+      price: basePrice,
+      status: oakQty === 0 ? 'Out of Stock' : 'Available',
+      quantity: oakQty,
+      rentCapability: Boolean(weekly),
+      rentPricePerWeek: weekly || 0,
     });
 
     // Second library source (sometimes slightly cheaper, sometimes out of stock for edge-case testing)
     const rivQty = idx === 5 ? 0 : 2 + (idx % 3);
     listings.push({
-      Listing_ID: `LIB-RIV-${idx + 1}`,
-      Book_ID: book.id,
-      Provider_Type: 'library',
-      Provider_ID: 'lib-riverside',
-      Price: Math.max(8, basePrice - 1),
-      Status: rivQty === 0 ? 'Out of Stock' : 'Available',
-      Quantity: rivQty,
-      Rent_Capability: Boolean(weekly),
-      Rent_Price_Per_Week: weekly ? Math.max(2, weekly - 1) : 0,
+      listingId: `LIB-RIV-${idx + 1}`,
+      bookId: book.id,
+      providerType: 'Library',
+      providerId: 'lib-riverside',
+      price: Math.max(8, basePrice - 1),
+      status: rivQty === 0 ? 'Out of Stock' : 'Available',
+      quantity: rivQty,
+      rentCapability: Boolean(weekly),
+      rentPricePerWeek: weekly ? Math.max(2, weekly - 1) : 0,
     });
 
     // Third library for selected books (e.g. out-of-stock showcase on book-botanical or purchase-only copy)
     if (idx % 2 === 1) {
       listings.push({
-        Listing_ID: `LIB-OLD-${idx + 1}`,
-        Book_ID: book.id,
-        Provider_Type: 'library',
-        Provider_ID: 'lib-oldtown',
-        Price: basePrice + 2,
-        Status: idx === 5 ? 'Paused' : 'Available',
-        Quantity: idx === 5 ? 0 : 3,
-        Rent_Capability: Boolean(weekly),
-        Rent_Price_Per_Week: weekly || 0,
+        listingId: `LIB-OLD-${idx + 1}`,
+        bookId: book.id,
+        providerType: 'Library',
+        providerId: 'lib-oldtown',
+        price: basePrice + 2,
+        status: idx === 5 ? 'Paused' : 'Available',
+        quantity: idx === 5 ? 0 : 3,
+        rentCapability: Boolean(weekly),
+        rentPricePerWeek: weekly || 0,
       });
     }
   });
@@ -183,12 +183,12 @@ export function getCatalogBooks() {
   const catalog = BOOKS.map((b) => {
     const format = determineFormat(b);
     return {
-      Book_ID: b.id,
-      Title: b.title,
-      Author: b.author,
-      Description: b.summary,
-      Category_Name: b.category,
-      Digital_or_Physical: format,
+      bookId: b.id,
+      title: b.title,
+      author: b.author,
+      description: b.summary,
+      categoryName: b.category,
+      digitalOrPhysical: format,
       hasSoftCopy: format !== 'Physical',
       excerpt: b.excerpt,
       coverTone: b.coverTone,
@@ -199,16 +199,16 @@ export function getCatalogBooks() {
 
   // Include user-created books that don't match an existing catalog Book_ID
   userListings.forEach((ul) => {
-    if (!catalog.some((b) => b.Book_ID === ul.Book_ID)) {
+    if (!catalog.some((b) => b.bookId === ul.bookId)) {
       catalog.push({
-        Book_ID: ul.Book_ID,
-        Title: ul.Title,
-        Author: ul.Author,
-        Description: ul.Description,
-        Category_Name: ul.Category_Name || 'Fiction',
-        Digital_or_Physical: ul.Digital_or_Physical || 'Physical',
-        hasSoftCopy: (ul.Digital_or_Physical || 'Physical') !== 'Physical',
-        excerpt: ul.Description,
+        bookId: ul.bookId,
+        title: ul.title,
+        author: ul.author,
+        description: ul.description,
+        categoryName: ul.categoryName || 'Fiction',
+        digitalOrPhysical: ul.digitalOrPhysical || 'Physical',
+        hasSoftCopy: (ul.digitalOrPhysical || 'Physical') !== 'Physical',
+        excerpt: ul.description,
         coverTone: ul.coverTone || 'var(--area-sage-dark)',
         coverAccent: ul.coverAccent || 'var(--area-text-inverse)',
         isUserCreated: true,
@@ -223,7 +223,7 @@ export function getCatalogBooks() {
  * Finds a single public Book DTO (never includes Book.URL).
  */
 export function getPublicBookById(bookId) {
-  return getCatalogBooks().find((b) => b.Book_ID === bookId) || null;
+  return getCatalogBooks().find((b) => b.bookId === bookId) || null;
 }
 
 /**
@@ -235,71 +235,71 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   if (!book) return [];
 
   const allLibraries = getLibraries();
-  const libSources = LIBRARY_LISTINGS.filter((l) => l.Book_ID === bookId).map((l) => {
-    const lib = allLibraries.find((lb) => lb.Library_ID === l.Provider_ID);
-    const outOfStock = l.Status !== 'Available' || Number(l.Quantity || 0) <= 0;
+  const libSources = LIBRARY_LISTINGS.filter((l) => l.bookId === bookId).map((l) => {
+    const lib = allLibraries.find((lb) => lb.libraryId === l.providerId);
+    const outOfStock = l.status !== 'Available' || Number(l.quantity || 0) <= 0;
     const disabledReason =
-      l.Status === 'Paused'
+      l.status === 'Paused'
         ? 'Listing paused by library'
-        : Number(l.Quantity || 0) <= 0
+        : Number(l.quantity || 0) <= 0
           ? 'Out of stock at this branch'
           : '';
     return {
-      Listing_ID: l.Listing_ID,
-      Book_ID: l.Book_ID,
-      Book_Title: book.Title,
-      Book_Author: book.Author,
-      Digital_or_Physical: book.Digital_or_Physical,
+      listingId: l.listingId,
+      bookId: l.bookId,
+      bookTitle: book.title,
+      bookAuthor: book.author,
+      digitalOrPhysical: book.digitalOrPhysical,
       coverTone: book.coverTone,
       coverAccent: book.coverAccent,
-      Provider_Type: 'library',
-      Provider_ID: lib?.Library_ID || l.Provider_ID,
-      Provider_Name: lib?.Name || 'AREA Library',
-      Library_Location: lib?.Library_Location || '',
-      Phone: lib?.Phone || '',
+      providerType: 'Library',
+      providerId: lib?.libraryId || l.providerId,
+      providerName: lib?.name || 'AREA Library',
+      libraryLocation: lib?.libraryLocation || '',
+      phone: lib?.phone || '',
       distanceKm: lib?.distanceKm ?? 99,
-      Quantity: Number(l.Quantity || 0),
-      Status: l.Status,
-      Price: Number(l.Price),
-      Rent_Capability: Boolean(l.Rent_Capability),
-      Rent_Price_Per_Week: Number(l.Rent_Price_Per_Week || 0),
+      quantity: Number(l.quantity || 0),
+      status: l.status,
+      price: Number(l.price),
+      rentCapability: Boolean(l.rentCapability),
+      rentPricePerWeek: Number(l.rentPricePerWeek || 0),
       availableForBuy: !outOfStock,
-      availableForRent: !outOfStock && Boolean(l.Rent_Capability),
+      availableForRent: !outOfStock && Boolean(l.rentCapability),
       disabledReason,
     };
   });
 
   const userSources = getAllPublicUserListedBooks()
-    .filter((ul) => ul.Book_ID === bookId || ul.Title.toLowerCase() === book.Title.toLowerCase())
+    .filter((ul) => ul.bookId === bookId || ul.title.toLowerCase() === book.title.toLowerCase())
     .map((ul) => {
-      const outOfStock = ul.Status !== 'Available' || Number(ul.Quantity || 0) <= 0;
+      const outOfStock = ul.status !== 'Available' || Number(ul.quantity || 0) <= 0;
       const disabledReason =
-        ul.Status === 'Paused'
+        ul.status === 'Paused'
           ? 'Paused by Private seller'
-          : Number(ul.Quantity || 0) <= 0
+          : Number(ul.quantity || 0) <= 0
             ? 'Out of stock'
             : '';
       return {
-        Listing_ID: ul.Listing_ID,
-        Book_ID: book.Book_ID,
-        Book_Title: book.Title,
-        Book_Author: book.Author,
-        Digital_or_Physical: ul.Digital_or_Physical || book.Digital_or_Physical,
+        listingId: ul.listingId,
+        bookId: book.bookId,
+        bookTitle: book.title,
+        bookAuthor: book.author,
+        digitalOrPhysical: ul.digitalOrPhysical || book.digitalOrPhysical,
         coverTone: ul.coverTone || book.coverTone,
         coverAccent: ul.coverAccent || book.coverAccent,
-        Provider_Type: 'user',
-        Provider_ID: ul.Provider_Email,
-        Provider_Name: 'Private seller',
-        Library_Location: 'Neighborhood Exchange (Client Provider)',
-        Phone: 'Direct message on checkout',
+        providerType: 'Client',
+        providerId: ul.providerEmail,
+        providerName: 'Private seller',
+        libraryLocation: 'Neighborhood Exchange (Client Provider)',
+        phone: 'Direct message on checkout',
         distanceKm: 4.5,
-        Quantity: Number(ul.Quantity || 0),
-        Status: ul.Status,
-        Price: Number(ul.Price),
-        Rent_Capability: Boolean(ul.Rent_Capability),
-        Rent_Price_Per_Week: Number(ul.Rent_Price_Per_Week || 0),
+        quantity: Number(ul.quantity || 0),
+        status: ul.status,
+        price: Number(ul.price),
+        rentCapability: Boolean(ul.rentCapability),
+        rentPricePerWeek: Number(ul.rentPricePerWeek || 0),
         availableForBuy: !outOfStock,
-        availableForRent: !outOfStock && Boolean(ul.Rent_Capability),
+        availableForRent: !outOfStock && Boolean(ul.rentCapability),
         disabledReason,
       };
     });
@@ -309,9 +309,9 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   combined.sort((a, b) => {
     if (sortBy === 'nearest') {
       if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
-      return a.Price - b.Price;
+      return a.price - b.price;
     }
-    return a.Price - b.Price;
+    return a.price - b.price;
   });
 
   return combined;
@@ -319,15 +319,15 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
 
 export function getPublicListingById(listingId) {
   if (!listingId) return null;
-  const libMatch = LIBRARY_LISTINGS.find((l) => l.Listing_ID === listingId);
+  const libMatch = LIBRARY_LISTINGS.find((l) => l.listingId === listingId);
   if (libMatch) {
-    const sources = getSourcesForBook(libMatch.Book_ID);
-    return sources.find((s) => s.Listing_ID === listingId) || null;
+    const sources = getSourcesForBook(libMatch.bookId);
+    return sources.find((s) => s.listingId === listingId) || null;
   }
-  const userMatch = getAllPublicUserListedBooks().find((ul) => ul.Listing_ID === listingId);
+  const userMatch = getAllPublicUserListedBooks().find((ul) => ul.listingId === listingId);
   if (userMatch) {
-    const sources = getSourcesForBook(userMatch.Book_ID);
-    return sources.find((s) => s.Listing_ID === listingId) || null;
+    const sources = getSourcesForBook(userMatch.bookId);
+    return sources.find((s) => s.listingId === listingId) || null;
   }
   return null;
 }
@@ -351,8 +351,8 @@ export function resolveProtectedSoftCopy({
   todayIso = getTodayIso(),
 }) {
   const listing = getPublicListingById(listingId);
-  const matchingRental = rentals.find((r) => r.Listing_ID === listingId);
-  const targetBookId = listing?.Book_ID || matchingRental?.Book_ID;
+  const matchingRental = rentals.find((r) => r.listingId === listingId);
+  const targetBookId = listing?.bookId || matchingRental?.bookId;
   const book = targetBookId ? getPublicBookById(targetBookId) : null;
 
   if (!book && !listing) {
@@ -365,14 +365,14 @@ export function resolveProtectedSoftCopy({
   }
 
   const effectiveBook = book || {
-    Book_ID: targetBookId,
-    Title: matchingRental?.Title || 'AREA Soft Copy',
-    Author: matchingRental?.Author || 'AREA Author',
-    Digital_or_Physical: 'Digital',
+    bookId: targetBookId,
+    title: matchingRental?.title || 'AREA Soft Copy',
+    author: matchingRental?.author || 'AREA Author',
+    digitalOrPhysical: 'Digital',
     excerpt: 'Full digital text hosted in AREA Reader.',
   };
 
-  if (effectiveBook.Digital_or_Physical === 'Physical') {
+  if (effectiveBook.digitalOrPhysical === 'Physical') {
     return {
       allowed: false,
       reason: 'physical-only',
@@ -387,19 +387,19 @@ export function resolveProtectedSoftCopy({
 
   // 1) Check permanent purchase via completed Order + Order_Item + Transaction
   const paidPurchase = orders.find((ord) => {
-    if (!ord.Transaction || ord.Status === 'Cancelled') return false;
-    if (ord.Kind && ord.Kind !== 'Purchase') return false;
-    return (ord.Items || []).some(
+    if (!ord.transaction || ord.status === 'Cancelled') return false;
+    if (ord.kind && ord.kind !== 'Purchase') return false;
+    return (ord.items || []).some(
       (item) =>
-        item.Listing_ID === listingId &&
-        item.Digital_or_Physical !== 'Physical'
+        item.listingId === listingId &&
+        item.digitalOrPhysical !== 'Physical'
     );
   });
 
-  const userVaultEntry = getAllPublicUserListedBooks().find((ul) => ul.Listing_ID === listingId);
-  const vault = BOOK_URL_VAULT[effectiveBook.Book_ID] || {
-    url: userVaultEntry?.URL || `https://reader.area.library/protected/${effectiveBook.Book_ID}`,
-    chapters: [effectiveBook.excerpt || effectiveBook.Description || 'Digital reading copy.'],
+  const userVaultEntry = getAllPublicUserListedBooks().find((ul) => ul.listingId === listingId);
+  const vault = BOOK_URL_VAULT[effectiveBook.bookId] || {
+    url: userVaultEntry?.url || `https://reader.area.library/protected/${effectiveBook.bookId}`,
+    chapters: [effectiveBook.excerpt || effectiveBook.description || 'Digital reading copy.'],
   };
 
   if (paidPurchase) {
@@ -417,12 +417,12 @@ export function resolveProtectedSoftCopy({
   // 2) Check active paid Rent: Start_Date <= todayIso <= End_Date
   const matchingRentals = rentals.filter(
     (r) =>
-      (!r.Client_Email || r.Client_Email.toLowerCase() === normalizedEmail) &&
-      r.Listing_ID === listingId
+      (!r.clientEmail || r.clientEmail.toLowerCase() === normalizedEmail) &&
+      r.listingId === listingId
   );
 
   const activeRent = matchingRentals.find(
-    (r) => r.Transaction && isDateWithinInclusive(todayIso, r.Start_Date, r.End_Date)
+    (r) => r.transaction && isDateWithinInclusive(todayIso, r.startDate, r.endDate)
   );
 
   if (activeRent) {
@@ -439,8 +439,8 @@ export function resolveProtectedSoftCopy({
 
   // 3) Check if previously rented but now past End_Date
   const expiredRent = [...matchingRentals]
-    .filter((r) => r.Transaction && todayIso > String(r.End_Date).slice(0, 10))
-    .sort((a, b) => (a.End_Date < b.End_Date ? 1 : -1))[0];
+    .filter((r) => r.transaction && todayIso > String(r.endDate).slice(0, 10))
+    .sort((a, b) => (a.endDate < b.endDate ? 1 : -1))[0];
 
   if (expiredRent) {
     return {
@@ -449,7 +449,7 @@ export function resolveProtectedSoftCopy({
       book: effectiveBook,
       listing,
       expiredRent,
-      message: `Your rental access ended on ${expiredRent.End_Date}. Start a fresh borrow to read again.`,
+      message: `Your rental access ended on ${expiredRent.endDate}. Start a fresh borrow to read again.`,
       url: null,
     };
   }
@@ -580,41 +580,41 @@ export function computeRentalNotices(rentals = [], todayIso = getTodayIso()) {
   // base notices only on the latest End_Date per Listing_ID.
   const latestByListing = new Map();
   rentals.forEach((rent) => {
-    const existing = latestByListing.get(rent.Listing_ID);
-    if (!existing || rent.End_Date > existing.End_Date) {
-      latestByListing.set(rent.Listing_ID, rent);
+    const existing = latestByListing.get(rent.listingId);
+    if (!existing || rent.endDate > existing.endDate) {
+      latestByListing.set(rent.listingId, rent);
     }
   });
 
   const notices = [];
   latestByListing.forEach((rent) => {
-    const daysLeft = daysBetween(todayIso, rent.End_Date);
+    const daysLeft = daysBetween(todayIso, rent.endDate);
     if (daysLeft <= 0) {
-      const id = `exp-${rent.Listing_ID}-${rent.End_Date}`;
+      const id = `exp-${rent.listingId}-${rent.endDate}`;
       notices.push({
         id,
         kind: 'expired',
-        Listing_ID: rent.Listing_ID,
-        Title: rent.Title,
-        End_Date: rent.End_Date,
+        listingId: rent.listingId,
+        title: rent.title,
+        endDate: rent.endDate,
         daysLeft,
         dismissed: Boolean(dismissed[id]),
         message:
-          rent.Digital_or_Physical !== 'Physical'
-            ? `"${rent.Title}" reached its due date (${rent.End_Date}). Soft-copy reader access is closed.`
-            : `"${rent.Title}" is due/overdue (${rent.End_Date}). Please return or borrow again.`,
+          rent.digitalOrPhysical !== 'Physical'
+            ? `"${rent.title}" reached its due date (${rent.endDate}). Soft-copy reader access is closed.`
+            : `"${rent.title}" is due/overdue (${rent.endDate}). Please return or borrow again.`,
       });
     } else if (daysLeft <= 2) {
-      const id = `due-${rent.Listing_ID}-${rent.End_Date}`;
+      const id = `due-${rent.listingId}-${rent.endDate}`;
       notices.push({
         id,
         kind: 'due-soon',
-        Listing_ID: rent.Listing_ID,
-        Title: rent.Title,
-        End_Date: rent.End_Date,
+        listingId: rent.listingId,
+        title: rent.title,
+        endDate: rent.endDate,
         daysLeft,
         dismissed: Boolean(dismissed[id]),
-        message: `"${rent.Title}" is due in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${rent.End_Date}). Renew before expiry.`,
+        message: `"${rent.title}" is due in ${daysLeft} day${daysLeft === 1 ? '' : 's'} (${rent.endDate}). Renew before expiry.`,
       });
     }
   });

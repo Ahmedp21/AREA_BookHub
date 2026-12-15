@@ -31,7 +31,7 @@ export function SellWizardPage() {
 
   const editId = searchParams.get('edit');
   const existingListing = editId
-    ? sellerListings.find((item) => item.Listing_ID === editId) || null
+    ? sellerListings.find((item) => item.listingId === editId) || null
     : null;
 
   const prefill = {
@@ -44,7 +44,7 @@ export function SellWizardPage() {
   return (
     <div className={styles.wizardPage}>
       <SellWizard
-        key={existingListing?.Listing_ID || `${prefill.bookId}-${prefill.title}`}
+        key={existingListing?.listingId || `${prefill.bookId}-${prefill.title}`}
         prefill={prefill}
         existingListing={existingListing}
       />

@@ -38,7 +38,7 @@ export default function HubAdminPortal({
   hubType = HUB_TYPES.HOBBY,
   basePath = '/hobby-hub-admin',
 }) {
-  const { user, updateProfile, changePassword } = useAuth();
+  const { user, updateProfile, changePassword, refreshDashboard } = useAuth();
   const { notify } = useArea();
   const { pathname, searchParams, navigate } = useRouter();
   const venueIdParam = searchParams.get('venueId');
@@ -83,9 +83,10 @@ export default function HubAdminPortal({
         : assignedHubIds.length > 0
           ? assignedHubIds.slice(0, 1)
           : [defaultHubId];
+      const isApiMode = hubAdminService.isApiMode();
       const res = await hubAdminService.loadDashboard(
         assignedIds,
-        venueIdParam || assignedIds[0] || defaultHubId,
+        venueIdParam || (isApiMode ? null : assignedIds[0] || defaultHubId),
         { requiredHubType: hubType }
       );
       setData(res);
@@ -100,7 +101,7 @@ export default function HubAdminPortal({
     loadData();
   }, [loadData]);
 
-  const dataHubType = data?.hub?.Hub_Type || getHubAdminType(user);
+  const dataHubType = data?.hub?.hubType || getHubAdminType(user);
 
   useEffect(() => {
     if (dataHubType === HUB_TYPES.READING_SPACE && (section === 'equipment' || section === 'categories')) {
@@ -168,15 +169,15 @@ export default function HubAdminPortal({
     <AdminLayout
       roleBadge={isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'}
       roleTitle={isReadingSpace ? 'Reading Space Administrator' : 'Hobby Hub Administrator'}
-      scopeLabel={data.hub.Hub_Name}
+      scopeLabel={data.hub.hubName}
       pageTitle={activeNav.label}
-      breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.Hub_Name} / ${activeNav.label}`}
+      breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.hubName} / ${activeNav.label}`}
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
       notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.Hub_ID);
+        const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.hubId);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
         dismissApprovalNotice();
         notify('Notifications marked read');
@@ -237,21 +238,35 @@ export default function HubAdminPortal({
       {section === 'profile' && (
         <HubProfileSection
           hub={data.hub}
-          adminUser={user}
+          adminUser={data.adminUser || user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.updateHubProfile(data.hub.Hub_ID, updates);
-            notify('Hub profile updated');
-            await loadData();
+            try {
+              await hubAdminService.updateHubProfile(data.hub.hubId, updates);
+              notify('Hub profile updated');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not update hub profile.', 'error');
+            }
           }}
           onSaveAdmin={async (updates) => {
             if (blockIfReadOnly()) return;
-            await updateProfile(updates);
+            if (hubAdminService.isApiMode()) {
+              await hubAdminService.updateAdministratorDetails(updates, data.adminUser);
+              await refreshDashboard();
+              await loadData();
+            } else {
+              await updateProfile(updates);
+            }
             notify('Administrator details updated');
           }}
           onChangePassword={async (payload) => {
             if (blockIfReadOnly()) return;
-            await changePassword(payload);
+            if (hubAdminService.isApiMode()) {
+              await hubAdminService.changeAdminPassword(payload);
+            } else {
+              await changePassword(payload);
+            }
             notify('Password updated');
           }}
         />
@@ -263,24 +278,36 @@ export default function HubAdminPortal({
           rooms={data.rooms}
           onSaveRoom={async (payload, roomId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveRoom(data.hub.Hub_ID, payload, roomId);
-            notify(roomId ? 'Room updated' : 'Room added');
-            await loadData();
+            try {
+              await hubAdminService.saveRoom(data.hub.hubId, payload, roomId);
+              notify(roomId ? 'Room updated' : 'Room added');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not save room.', 'error');
+            }
           }}
           onDeleteRoom={async (roomId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.deleteRoom(roomId);
-            notify('Room removed');
-            await loadData();
+            try {
+              await hubAdminService.deleteRoom(data.hub.hubId, roomId);
+              notify('Room removed');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not delete room.', 'error');
+            }
           }}
           onSaveReadingSettings={async (rsUpdates) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.updateHubProfile(data.hub.Hub_ID, {
-              ...data.hub,
-              ...rsUpdates,
-            });
-            notify('Reading Space settings updated');
-            await loadData();
+            try {
+              await hubAdminService.updateHubProfile(data.hub.hubId, {
+                ...data.hub,
+                ...rsUpdates,
+              });
+              notify('Reading Space settings updated');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not update reading space settings.', 'error');
+            }
           }}
         />
       )}
@@ -291,15 +318,23 @@ export default function HubAdminPortal({
           categories={data.hobbyCategories}
           onToggleAttach={async (catId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.toggleCategoryAttach(data.hub.Hub_ID, catId);
-            notify('Hub category assignment updated');
-            await loadData();
+            try {
+              await hubAdminService.toggleCategoryAttach(data.hub.hubId, catId);
+              notify('Hub category assignment updated');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not update category assignment.', 'error');
+            }
           }}
           onCreateCategory={async (payload) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.createHobbyCategory(data.hub.Hub_ID, payload);
-            notify(`Created and attached "${payload.Name}"`);
-            await loadData();
+            try {
+              await hubAdminService.createHobbyCategory(data.hub.hubId, payload);
+              notify(`Created and attached "${payload.name}"`);
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not create category.', 'error');
+            }
           }}
         />
       )}
@@ -312,7 +347,7 @@ export default function HubAdminPortal({
           bookings={data.bookings}
           onSaveEquipment={async (payload, availId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveAvailableEquipment(data.hub.Hub_ID, payload, availId);
+            await hubAdminService.saveAvailableEquipment(data.hub.hubId, payload, availId);
             notify('Equipment inventory updated');
             await loadData();
           }}
@@ -322,29 +357,41 @@ export default function HubAdminPortal({
       {section === 'schedules' && (
         <HubSchedulesSection
           hubs={data.assignedHubs}
-          initialHubId={data.hub.Hub_ID}
+          initialHubId={data.hub.hubId}
           rooms={data.scheduleRooms}
           listedBookings={data.scheduleSlots}
           onSaveSlot={async (hubId, payload, slotId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveListedBooking(hubId, payload, slotId);
-            notify(slotId ? 'Schedule slot updated' : 'Schedule slot created');
-            await loadData();
+            try {
+              await hubAdminService.saveListedBooking(hubId, payload, slotId);
+              notify(slotId ? 'Schedule slot updated' : 'Schedule slot created');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not save schedule slot.', 'error');
+            }
           }}
           onBulkCreate={async (hubId, payload) => {
             if (blockIfReadOnly()) return;
-            const created = await hubAdminService.bulkCreateRecurringSlots(
-              hubId,
-              payload
-            );
-            notify(`Created ${created.length} recurring slot(s)`);
-            await loadData();
+            try {
+              const created = await hubAdminService.bulkCreateRecurringSlots(
+                hubId,
+                payload
+              );
+              notify(`Created ${created.length} recurring slot(s)`);
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not create recurring slots.', 'error');
+            }
           }}
-          onToggleSlot={async (slotId) => {
+          onToggleSlot={async (slotId, status) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.toggleSlotStatus(slotId);
-            notify('Slot availability toggled');
-            await loadData();
+            try {
+              await hubAdminService.toggleSlotStatus(slotId, status);
+              notify('Slot availability toggled');
+              await loadData();
+            } catch (err) {
+              notify(err.message || 'Could not toggle slot availability.', 'error');
+            }
           }}
         />
       )}

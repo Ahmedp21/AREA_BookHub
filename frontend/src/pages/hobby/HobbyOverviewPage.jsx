@@ -43,12 +43,12 @@ export default function HobbyOverviewPage() {
   );
   const [selectedHubId, setSelectedHubId] = useState(() => {
     const listingId = searchParams.get('listing');
-    const listing = listedBookings.find((item) => item.Listing_ID === listingId);
-    return listing?.Hub_ID || searchParams.get('hub') || null;
+    const listing = listedBookings.find((item) => item.listingId === listingId);
+    return listing?.hubId || searchParams.get('hub') || null;
   });
   const [bookingTarget, setBookingTarget] = useState(() => {
     const listingId = searchParams.get('listing');
-    return listedBookings.find((item) => item.Listing_ID === listingId) || null;
+    return listedBookings.find((item) => item.listingId === listingId) || null;
   });
   const roomsSectionRef = useRef(null);
 
@@ -60,27 +60,27 @@ export default function HobbyOverviewPage() {
 
   const filteredHubs = useMemo(() => {
     if (selectedCategory === 'All') return hubs;
-    return hubs.filter((h) => (h.Hobby_Category_IDs || []).includes(selectedCategory));
+    return hubs.filter((h) => (h.hobbyCategoryIds || []).includes(selectedCategory));
   }, [hubs, selectedCategory]);
 
   // Clear selected place if category change excludes it
   useEffect(() => {
-    if (selectedHubId && !filteredHubs.some((h) => h.Hub_ID === selectedHubId)) {
+    if (selectedHubId && !filteredHubs.some((h) => h.hubId === selectedHubId)) {
       setSelectedHubId(null);
     }
   }, [filteredHubs, selectedHubId]);
 
   const selectedHub = useMemo(
-    () => filteredHubs.find((h) => h.Hub_ID === selectedHubId) || null,
+    () => filteredHubs.find((h) => h.hubId === selectedHubId) || null,
     [filteredHubs, selectedHubId]
   );
 
   const roomsForSelectedPlace = useMemo(() => {
     if (!selectedHub) return [];
     return listedBookings.filter((lb) => {
-      if (lb.Hub_ID !== selectedHub.Hub_ID) return false;
+      if (lb.hubId !== selectedHub.hubId) return false;
       if (selectedCategory === 'All') return true;
-      return (lb.Hobby_Category_IDs || []).includes(selectedCategory);
+      return (lb.hobbyCategoryIds || []).includes(selectedCategory);
     });
   }, [listedBookings, selectedHub, selectedCategory]);
 
@@ -141,31 +141,31 @@ export default function HobbyOverviewPage() {
           ) : (
             <div className={styles.threeCol}>
               {filteredHubs.map((hub) => {
-                const hubRooms = rooms.filter((r) => r.Hub_ID === hub.Hub_ID);
-                const hubEquip = AVAILABLE_EQUIPMENT.filter((e) => e.Hub_ID === hub.Hub_ID);
+                const hubRooms = rooms.filter((r) => r.hubId === hub.hubId);
+                const hubEquip = AVAILABLE_EQUIPMENT.filter((e) => e.hubId === hub.hubId);
                 const hubCats = categories.filter((c) =>
-                  (hub.Hobby_Category_IDs || []).includes(c.Category_ID)
+                  (hub.hobbyCategoryIds || []).includes(c.categoryId)
                 );
-                const isSelected = hub.Hub_ID === selectedHubId;
+                const isSelected = hub.hubId === selectedHubId;
                 return (
                   <article
-                    key={hub.Hub_ID}
+                    key={hub.hubId}
                     className={`${styles.hubCard} ${isSelected ? styles.hubCardSelected : ''}`}
                   >
                     <div className={styles.hubCardBody}>
                       <span className={styles.bannerKicker}>
                         <MapPin size={13} aria-hidden="true" />
-                        <span>{hub.Location}</span>
+                        <span>{hub.location}</span>
                       </span>
-                      <h3 className={styles.hubCardTitle}>{hub.Hub_Name}</h3>
-                      <p className={styles.bannerDesc}>{hub.Summary}</p>
+                      <h3 className={styles.hubCardTitle}>{hub.hubName}</h3>
+                      <p className={styles.bannerDesc}>{hub.summary}</p>
                       <p className={styles.hubCardInfoLine}>
                         <Clock size={13} aria-hidden="true" />
-                        <span>{hub.Opening_Hours}</span>
+                        <span>{hub.openingHours}</span>
                       </p>
                       <p className={styles.hubCardInfoLine}>
                         <Phone size={13} aria-hidden="true" />
-                        <span>{hub.Phone}</span>
+                        <span>{hub.phone}</span>
                       </p>
                       <p className={styles.hubCardInfoLine}>
                         <Wrench size={13} aria-hidden="true" />
@@ -174,14 +174,14 @@ export default function HobbyOverviewPage() {
                         </span>
                       </p>
                       <p className={styles.hubCardCats}>
-                        {hubCats.map((c) => c.Name).join(' · ')}
+                        {hubCats.map((c) => c.name).join(' · ')}
                       </p>
                     </div>
 
                     <div className={styles.hubCardFooter}>
                       <button
                         type="button"
-                        onClick={() => handleSelectPlace(hub.Hub_ID)}
+                        onClick={() => handleSelectPlace(hub.hubId)}
                         aria-pressed={isSelected}
                         className={styles.bannerBtn}
                       >
@@ -217,13 +217,13 @@ export default function HobbyOverviewPage() {
                 <LayoutGrid size={20} className={styles.titleIcon} aria-hidden="true" />
                 <span>
                   {selectedHub
-                    ? `2. Available Rooms — ${selectedHub.Hub_Name}`
+                    ? `2. Available Rooms — ${selectedHub.hubName}`
                     : '2. Available Rooms'}
                 </span>
               </h2>
               <p className={styles.sectionSub}>
                 {selectedHub
-                  ? `Showing studio rooms currently available at ${selectedHub.Hub_Name} (${selectedHub.Location}).`
+                  ? `Showing studio rooms currently available at ${selectedHub.hubName} (${selectedHub.location}).`
                   : 'Select one of the available places above to browse its studio rooms.'}
               </p>
             </div>
@@ -247,7 +247,7 @@ export default function HobbyOverviewPage() {
             </div>
           ) : roomsForSelectedPlace.length === 0 ? (
             <div className={styles.placePromptBox}>
-              <p>No rooms at {selectedHub.Hub_Name} match the selected category filter.</p>
+              <p>No rooms at {selectedHub.hubName} match the selected category filter.</p>
               <button
                 type="button"
                 onClick={() => setSelectedCategory('All')}
@@ -259,21 +259,21 @@ export default function HobbyOverviewPage() {
           ) : (
             <div className={styles.threeCol}>
               {roomsForSelectedPlace.map((lb) => (
-                <article key={lb.Listing_ID} className={styles.hubCard}>
+                <article key={lb.listingId} className={styles.hubCard}>
                   <div className={styles.hubCardBody}>
                     <span className={styles.bannerKicker}>
                       <LayoutGrid size={13} aria-hidden="true" />
-                      <span>{lb.Room_Name}</span>
+                      <span>{lb.roomName}</span>
                     </span>
-                    <h3 className={styles.hubCardTitle}>{lb.Type}</h3>
-                    <p className={styles.hubCardMeta}>{lb.Hub_Name}</p>
-                    <p className={styles.bannerDesc}>{lb.Description}</p>
+                    <h3 className={styles.hubCardTitle}>{lb.type}</h3>
+                    <p className={styles.hubCardMeta}>{lb.hubName}</p>
+                    <p className={styles.bannerDesc}>{lb.description}</p>
                   </div>
 
                   <div className={styles.hubCardFooter}>
                     <span className={styles.hubCardStats}>
-                      <strong>{lb.Available_Places}</strong> places ·{' '}
-                      <strong>${lb.Price_per_hour}/hr</strong>
+                      <strong>{lb.availablePlaces}</strong> places ·{' '}
+                      <strong>${lb.pricePerHour}/hr</strong>
                     </span>
                     <button
                       type="button"

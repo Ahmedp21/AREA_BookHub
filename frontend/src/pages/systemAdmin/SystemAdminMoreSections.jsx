@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, CheckCheck, Download, Eye, EyeOff, Lock } from 'lucide-react';
 import { StatusBadge } from '../../components/systemAdmin/DashboardShell';
+import { normalizeRole, ROLES } from '../../config/roles';
 import { systemAdminService } from '../../services/systemAdminService';
 import { SectionHeading } from './SystemAdminSections';
 import styles from './SystemAdmin.module.css';
@@ -209,10 +210,10 @@ export function ReportsActivitySection({ activityLogs }) {
 }
 
 const PROFILE_ROLE_LABELS = {
-  system_admin: 'System Admin',
-  library_admin: 'Library Admin',
-  hub_admin: 'Hub Admin',
-  client: 'Client',
+  [ROLES.SYSTEM_ADMIN]: 'System Admin',
+  [ROLES.LIBRARY_ADMIN]: 'Library Admin',
+  [ROLES.HUB_ADMIN]: 'Hub Admin',
+  [ROLES.CLIENT]: 'Client',
 };
 
 function getInitials(name) {
@@ -317,7 +318,7 @@ export function ProfileSection({ user, loading = false, onSaveProfile, onNotify 
     setPhone(user?.phone || '');
   }, [user?.name, user?.phone]);
 
-  const roleKey = user?.role || user?.userType || 'system_admin';
+  const roleKey = normalizeRole(user);
   const roleDisplay = PROFILE_ROLE_LABELS[roleKey] || roleKey;
   const accountStatus = user?.readerCard?.status || 'Active';
   const memberSince = user?.readerCard?.joinDate;

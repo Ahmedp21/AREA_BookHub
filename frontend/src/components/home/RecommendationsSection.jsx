@@ -69,21 +69,21 @@ export default function RecommendationsSection() {
     }));
 
     const studioCards = featuredHubs.map((hub) => {
-      const catNames = (hub.Hobby_Category_IDs || [])
-        .map((id) => HOBBY_CATEGORIES.find((c) => c.Category_ID === id)?.Name)
+      const catNames = (hub.hobbyCategoryIds || [])
+        .map((id) => HOBBY_CATEGORIES.find((c) => c.categoryId === id)?.name)
         .filter(Boolean)
         .slice(0, 2)
         .join(' · ');
       return {
-        id: `rec-hub-${hub.Hub_ID}`,
+        id: `rec-hub-${hub.hubId}`,
         kind: 'studios',
         badge: 'Hobby Hub Studio',
-        title: hub.Hub_Name,
-        meta: hub.Location,
-        description: hub.Summary,
-        detail: `${catNames || 'Creative studio'} · ${hub.Opening_Hours}`,
+        title: hub.hubName,
+        meta: hub.location,
+        description: hub.summary,
+        detail: `${catNames || 'Creative studio'} · ${hub.openingHours}`,
         cta: 'See Available Rooms',
-        to: `/hobby-hub?hub=${encodeURIComponent(hub.Hub_ID)}`,
+        to: `/hobby-hub?hub=${encodeURIComponent(hub.hubId)}`,
         tone: 'sage',
         icon: Palette,
       };

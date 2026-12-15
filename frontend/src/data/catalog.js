@@ -1,4 +1,4 @@
-import { venueRegistry } from '../services/venueRegistry';
+import { venueRegistry } from '../services/venueRegistry.js';
 
 export const BOOK_CATEGORIES = [
   'All',

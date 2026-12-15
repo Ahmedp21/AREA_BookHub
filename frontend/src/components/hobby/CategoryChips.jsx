@@ -43,17 +43,17 @@ export default function CategoryChips({
 
       {HOBBY_CATEGORIES.map((cat) => {
         const Icon = ICON_MAP[cat.icon] || Sparkles;
-        const active = selectedCategory === cat.Category_ID;
+        const active = selectedCategory === cat.categoryId;
         return (
           <button
-            key={cat.Category_ID}
+            key={cat.categoryId}
             type="button"
-            onClick={() => onSelect?.(cat.Category_ID)}
+            onClick={() => onSelect?.(cat.categoryId)}
             aria-pressed={active}
             className={`${styles.chip} ${active ? styles.chipActive : ''}`}
           >
             <Icon size={14} aria-hidden="true" />
-            <span>{cat.Name}</span>
+            <span>{cat.name}</span>
           </button>
         );
       })}
