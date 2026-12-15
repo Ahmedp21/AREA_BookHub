@@ -7,7 +7,7 @@ using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
-    [Authorize("SystemAdmin,LibraryAdmin")]
+    [Authorize(Roles = "SystemAdmin,LibraryAdmin")]
     [Route("api/library-admin/profile")]
     [ApiController]
     public class LibraryProfileController : ControllerBase
