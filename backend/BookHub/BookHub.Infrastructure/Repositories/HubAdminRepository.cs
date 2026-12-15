@@ -422,6 +422,17 @@ namespace BookHub.Infrastructure.Repositories
         }
 
         ///////4//////////
+
+        public async Task<List<EquipmentNameDTO>> GetEquipmentNamesAsync()
+        {
+            return await _context.Equipment
+                .Select(e => new EquipmentNameDTO
+                {
+                    Name = e.Name
+                })
+                .OrderBy(e => e.Name)
+                .ToListAsync();
+        }
         public async Task<List<AvailableEquipmentDTO>> GetAvailableEquipmentsAsync(
         int hubId,
         Guid userId)

@@ -63,6 +63,7 @@ namespace BookHub.Core.Interfaces
         // 4. Equipment Inventory
         // =========================
 
+        Task<List<EquipmentNameDTO>> GetEquipmentNamesAsync();
         Task<List<AvailableEquipmentDTO>> GetAvailableEquipmentsAsync(
             int hubId,
             Guid userId);

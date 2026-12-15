@@ -62,6 +62,7 @@ namespace BookHub.Core.Domain.RepositoryContracts
         // =========================
         // 4. Equipment Inventory
         // =========================
+        Task<List<EquipmentNameDTO>> GetEquipmentNamesAsync();
 
         Task<List<AvailableEquipmentDTO>> GetAvailableEquipmentsAsync(
         int hubId,

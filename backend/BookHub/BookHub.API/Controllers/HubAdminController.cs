@@ -350,6 +350,20 @@ namespace BookHub.API.Controllers
         // 4. Equipment Inventory
         // =========================
 
+        [HttpGet("equipment-names")]
+        public async Task<IActionResult> GetEquipmentNames()
+        {
+            try
+            {
+                var result = await _hubAdminService.GetEquipmentNamesAsync();
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         [HttpGet("{hubId}/equipments")]
         [ProducesResponseType(typeof(List<AvailableEquipmentDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
