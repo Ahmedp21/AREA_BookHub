@@ -97,6 +97,11 @@ export default function HubAdminPortal({
     }
   }, [defaultHubId, hubType, venueIdParam, user?.assignedHubIds]);
 
+  const loadEquipmentCatalog = useCallback(
+    () => hubAdminService.getEquipmentCatalog(),
+    []
+  );
+
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -342,13 +347,22 @@ export default function HubAdminPortal({
       {section === 'equipment' && !isReadingSpace && (
         <HubEquipmentSection
           hub={data.hub}
-          equipmentCatalog={data.equipmentCatalog}
+          onLoadEquipmentCatalog={loadEquipmentCatalog}
           availableEquipment={data.availableEquipment}
           bookings={data.bookings}
           onSaveEquipment={async (payload, availId) => {
             if (blockIfReadOnly()) return;
             await hubAdminService.saveAvailableEquipment(data.hub.hubId, payload, availId);
             notify('Equipment inventory updated');
+            await loadData();
+          }}
+          onDeleteEquipment={async (availableEquipmentId) => {
+            if (blockIfReadOnly()) return;
+            await hubAdminService.deleteAvailableEquipment(
+              data.hub.hubId,
+              availableEquipmentId
+            );
+            notify('Equipment removed from inventory');
             await loadData();
           }}
         />

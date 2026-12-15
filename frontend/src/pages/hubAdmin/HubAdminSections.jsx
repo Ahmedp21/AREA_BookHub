@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Boxes,
@@ -983,19 +983,51 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
 /* 5. Equipment Inventory */
 export function HubEquipmentSection({
   hub,
-  equipmentCatalog,
+  onLoadEquipmentCatalog,
   availableEquipment,
   bookings,
   onSaveEquipment,
+  onDeleteEquipment,
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [equipmentCatalog, setEquipmentCatalog] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
   const [form, setForm] = useState({
-    equipmentId: equipmentCatalog[0]?.equipmentId || '',
+    equipmentId: '',
     quantity: 4,
     pricePerHour: 3,
   });
+
+  const loadCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+    setCatalogError('');
+    try {
+      setEquipmentCatalog(await onLoadEquipmentCatalog());
+    } catch (err) {
+      setCatalogError(err.message || 'Could not load the equipment catalog.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, [onLoadEquipmentCatalog]);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    if (!editing && !form.equipmentId && equipmentCatalog.length > 0) {
+      setForm((current) => ({
+        ...current,
+        equipmentId: equipmentCatalog[0].equipmentId,
+      }));
+    }
+  }, [editing, equipmentCatalog, form.equipmentId]);
 
   const getBookedQty = (eqId) =>
     bookings
@@ -1041,6 +1073,7 @@ export function HubEquipmentSection({
         </div>
         <button
           type="button"
+          disabled={catalogLoading || equipmentCatalog.length === 0}
           onClick={() => {
             setEditing(null);
             setFormError('');
@@ -1057,6 +1090,16 @@ export function HubEquipmentSection({
           <span>Add Equipment</span>
         </button>
       </div>
+
+      {catalogLoading && <p className={styles.pageSub} role="status">Loading equipment catalog…</p>}
+      {catalogError && (
+        <div role="alert" className={styles.fieldError}>
+          <p>Could not load equipment catalog: {catalogError}</p>
+          <button type="button" onClick={loadCatalog} className={`${styles.btnSecondary} ${styles.btnSm}`}>
+            Retry
+          </button>
+        </div>
+      )}
 
       <DataTable
         rowKey={(e) => e.availableEquipmentId}
@@ -1081,25 +1124,39 @@ export function HubEquipmentSection({
           { key: 'pricePerHour', header: 'Price_per_hour', render: (e) => `$${e.pricePerHour}/hr` },
         ]}
         renderActions={(e) => (
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(e);
-              setFormError('');
-              setForm({
-                equipmentId: e.equipmentId,
-                quantity: e.quantity,
-                pricePerHour: e.pricePerHour,
-              });
-              setDrawerOpen(true);
-            }}
-            className={`${styles.btnSecondary} ${styles.btnSm}`}
-          >
-            <Pencil size={13} aria-hidden="true" />
-            <span>Adjust</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(e);
+                setFormError('');
+                setForm({
+                  equipmentId: e.equipmentId,
+                  quantity: e.quantity,
+                  pricePerHour: e.pricePerHour,
+                });
+                setDrawerOpen(true);
+              }}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              <Pencil size={13} aria-hidden="true" />
+              <span>Adjust</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError('');
+                setDeleteTarget(e);
+              }}
+              className={`${styles.btnDanger} ${styles.btnSm}`}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              <span>Delete</span>
+            </button>
+          </>
         )}
       />
+      {deleteError && <p className={styles.fieldError} role="alert">{deleteError}</p>}
 
       <FormDrawer
         open={drawerOpen}
@@ -1110,7 +1167,12 @@ export function HubEquipmentSection({
             <button type="button" onClick={() => setDrawerOpen(false)} className={styles.btnSecondary}>
               Cancel
             </button>
-            <button type="button" onClick={handleSave} className={styles.btnPrimary}>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={!editing && (!form.equipmentId || catalogLoading || equipmentCatalog.length === 0)}
+              className={styles.btnPrimary}
+            >
               Save Equipment
             </button>
           </>
@@ -1124,9 +1186,14 @@ export function HubEquipmentSection({
             onChange={(e) => setForm({ ...form, equipmentId: e.target.value })}
             className={styles.fieldControl}
           >
+            {!equipmentCatalog.length && (
+              <option value="" disabled>
+                {catalogLoading ? 'Loading catalog…' : 'No catalog items available'}
+              </option>
+            )}
             {equipmentCatalog.map((eq) => (
               <option key={eq.equipmentId} value={eq.equipmentId}>
-                {eq.name} ({eq.equipmentId})
+                {eq.name}
               </option>
             ))}
           </select>
@@ -1154,6 +1221,27 @@ export function HubEquipmentSection({
         </label>
         {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
       </FormDrawer>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Equipment?"
+        message={`Remove "${deleteTarget?.name}" from ${hub.hubName}? Equipment linked to bookings cannot be deleted.`}
+        confirmLabel="Delete Equipment"
+        busy={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          setDeleting(true);
+          try {
+            await onDeleteEquipment(deleteTarget.availableEquipmentId);
+            setDeleteTarget(null);
+          } catch (err) {
+            setDeleteTarget(null);
+            setDeleteError(err.message || 'Could not delete equipment.');
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
     </div>
   );
 }
