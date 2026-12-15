@@ -1,11 +1,13 @@
 ﻿using BookHub.Core.DTOs.Books;
 using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
 {
-    [Route("api/[controller]")]
+    [AllowAnonymous]
+    [Route("api/books")]
     [ApiController]
     public class BooksController : ControllerBase
     {
@@ -17,7 +19,10 @@ namespace BookHub.API.Controllers
         }
 
 
+        // GET : api/books
         [HttpGet]
+        [ProducesResponseType(typeof(List<BookResponseDto>) , StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAllBooks(
             [FromQuery] string? search,
             [FromQuery] string? category,
@@ -33,7 +38,10 @@ namespace BookHub.API.Controllers
             return Ok(books);
         }
 
+        // GET : api/books/{id}
         [HttpGet("{id:int}")]
+        [ProducesResponseType(typeof(BookResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetBookById(int id)
         {
             var book = await _bookService.GetBookByIdAsync(id);

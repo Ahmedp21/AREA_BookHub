@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace BookHub.Core.DTOs.Client_Account
+namespace BookHub.Core.DTOs.Client_settings
 {
     public class ClientMyListingsDTO
     {

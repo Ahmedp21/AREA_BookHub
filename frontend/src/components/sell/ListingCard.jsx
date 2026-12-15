@@ -37,34 +37,34 @@ export default function ListingCard({
           aria-hidden="true"
         >
           <span className={styles.spine} />
-          <span>{getInitials(listing.Title)}</span>
+          <span>{getInitials(listing.title)}</span>
         </div>
 
         <div className={styles.main}>
           <div className={styles.titleLine}>
             <div>
-              <h3 className={styles.title}>{listing.Title}</h3>
+              <h3 className={styles.title}>{listing.title}</h3>
               <p className={styles.author}>
-                {listing.Author} · {listing.Digital_or_Physical} · {listing.Category_Name}
+                {listing.author} · {listing.digitalOrPhysical} · {listing.categoryName}
               </p>
             </div>
-            <StatusBadge status={pendingRemoval ? 'cancelling...' : listing.Status} />
+            <StatusBadge status={pendingRemoval ? 'cancelling...' : listing.status} />
           </div>
 
           <div className={styles.metaRow}>
-            <span>Listing_ID: {listing.Listing_ID}</span>
-            <span>Qty: {listing.Quantity}</span>
-            <span>Price: ${Number(listing.Price || 0).toFixed(2)}</span>
+            <span>Listing_ID: {listing.listingId}</span>
+            <span>Qty: {listing.quantity}</span>
+            <span>Price: ${Number(listing.price || 0).toFixed(2)}</span>
             <span>
-              {listing.Rent_Capability
-                ? `Rent: $${Number(listing.Rent_Price_Per_Week || 0).toFixed(2)}/wk`
+              {listing.rentCapability
+                ? `Rent: $${Number(listing.rentPricePerWeek || 0).toFixed(2)}/wk`
                 : 'Purchase only'}
             </span>
           </div>
 
-          {listing.Description && (
+          {listing.description && (
             <p className={styles.author} style={{ marginTop: 4 }}>
-              {listing.Description}
+              {listing.description}
             </p>
           )}
         </div>
@@ -74,7 +74,7 @@ export default function ListingCard({
         <button
           type="button"
           disabled={pendingRemoval}
-          onClick={() => onEdit?.(listing.Listing_ID)}
+          onClick={() => onEdit?.(listing.listingId)}
           className={styles.actionBtn}
         >
           <Edit3 size={14} aria-hidden="true" />
@@ -83,11 +83,11 @@ export default function ListingCard({
 
         <button
           type="button"
-          disabled={pendingRemoval || Number(listing.Quantity) === 0}
+          disabled={pendingRemoval || Number(listing.quantity) === 0}
           onClick={() => onToggleStatus?.(listing)}
           className={styles.actionBtn}
         >
-          {listing.Status === 'Available' ? (
+          {listing.status === 'Available' ? (
             <>
               <PauseCircle size={14} aria-hidden="true" />
               <span>Pause</span>

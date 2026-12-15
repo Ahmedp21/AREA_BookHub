@@ -27,24 +27,24 @@ const WIZARD_STEPS = [
 
 function createInitialForm(prefill = {}) {
   return {
-    Book_ID: prefill.bookId || '',
-    Title: prefill.title || '',
-    Author: prefill.author || '',
-    Category_Name: prefill.category || SELL_BOOK_CATEGORIES[0].Category_Name,
-    Digital_or_Physical: 'Physical',
-    URL: '',
-    Description: '',
-    Price: '15',
-    Quantity: 1,
-    Status: 'Available',
-    Rent_Capability: false,
-    Rent_Price_Per_Week: '4',
+    bookId: prefill.bookId || '',
+    title: prefill.title || '',
+    author: prefill.author || '',
+    categoryName: prefill.category || SELL_BOOK_CATEGORIES[0].categoryName,
+    digitalOrPhysical: 'Physical',
+    url: '',
+    description: '',
+    price: '15',
+    quantity: 1,
+    status: 'Available',
+    rentCapability: false,
+    rentPricePerWeek: '4',
     acceptedTerms: false,
   };
 }
 
 /**
- * 3-Step Sell / List Book Wizard mapped strictly to Book + Listed_Book under Provider(type='user').
+ * 3-Step Sell / List Book Wizard mapped strictly to Book + Listed_Book under Provider(type='Client').
  */
 export default function SellWizard({ prefill = {}, existingListing = null }) {
   const { user, submitSellListing, updateSellListing } = useAuth();
@@ -60,8 +60,8 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
       return {
         ...createInitialForm(),
         ...existingListing,
-        Price: String(existingListing.Price ?? '15'),
-        Rent_Price_Per_Week: String(existingListing.Rent_Price_Per_Week ?? '4'),
+        price: String(existingListing.price ?? '15'),
+        rentPricePerWeek: String(existingListing.rentPricePerWeek ?? '4'),
         acceptedTerms: true,
       };
     }
@@ -106,20 +106,20 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
   const validateStep = (targetStep) => {
     const errs = {};
     if (targetStep === 0) {
-      if (!formData.Title.trim()) errs.Title = 'Enter the book title.';
-      if (!formData.Author.trim()) errs.Author = 'Enter the author name.';
-      if (!formData.Description.trim()) {
-        errs.Description = 'Enter a short description (and any copy condition notes).';
+      if (!formData.title.trim()) errs.title = 'Enter the book title.';
+      if (!formData.author.trim()) errs.author = 'Enter the author name.';
+      if (!formData.description.trim()) {
+        errs.description = 'Enter a short description (and any copy condition notes).';
       }
-      if (formData.Digital_or_Physical !== 'Physical' && !formData.URL.trim()) {
-        errs.URL = 'Provide the digital reader URL for soft-copy books.';
+      if (formData.digitalOrPhysical !== 'Physical' && !formData.url.trim()) {
+        errs.url = 'Provide the digital reader URL for soft-copy books.';
       }
     } else if (targetStep === 1) {
-      const price = Number(formData.Price);
-      if (!price || price < 1) errs.Price = 'Enter a valid Price ($1 or more).';
-      if (Number(formData.Quantity) < 0) errs.Quantity = 'Quantity cannot be negative.';
-      if (formData.Rent_Capability && Number(formData.Rent_Price_Per_Week) < 1) {
-        errs.Rent_Price_Per_Week = 'Enter a weekly rental price ($1 or more).';
+      const price = Number(formData.price);
+      if (!price || price < 1) errs.price = 'Enter a valid Price ($1 or more).';
+      if (Number(formData.quantity) < 0) errs.quantity = 'Quantity cannot be negative.';
+      if (formData.rentCapability && Number(formData.rentPricePerWeek) < 1) {
+        errs.rentPricePerWeek = 'Enter a weekly rental price ($1 or more).';
       }
     } else if (targetStep === 2) {
       if (!formData.acceptedTerms) {
@@ -148,20 +148,20 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     try {
       const payload = {
         ...formData,
-        Price: Number(formData.Price),
-        Quantity: Number(formData.Quantity),
-        Rent_Price_Per_Week: formData.Rent_Capability
-          ? Number(formData.Rent_Price_Per_Week)
+        price: Number(formData.price),
+        quantity: Number(formData.quantity),
+        rentPricePerWeek: formData.rentCapability
+          ? Number(formData.rentPricePerWeek)
           : 0,
       };
       if (isEditing) {
-        const updated = await updateSellListing(existingListing.Listing_ID, payload);
+        const updated = await updateSellListing(existingListing.listingId, payload);
         setSubmittedListing(updated);
-        notify(`Listed_Book ${updated.Listing_ID} updated`);
+        notify(`Listed_Book ${updated.listingId} updated`);
       } else {
         const created = await submitSellListing(payload);
         setSubmittedListing(created);
-        notify(`Listed_Book ${created.Listing_ID} published`);
+        notify(`Listed_Book ${created.listingId} published`);
       }
     } catch (err) {
       setSubmitError(err.message || 'Unable to save your Listed_Book.');
@@ -180,30 +180,30 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
           {isEditing ? 'Listed_Book Updated' : 'Book Listed for Neighborhood Readers'}
         </h1>
         <p className={styles.confirmSub}>
-          Listing ID <strong>{submittedListing.Listing_ID}</strong> is published as{' '}
-          <strong>Private seller</strong> ({submittedListing.Status}).
+          Listing ID <strong>{submittedListing.listingId}</strong> is published as{' '}
+          <strong>Private seller</strong> ({submittedListing.status}).
         </p>
 
         <div className={styles.confirmSummary}>
           <div>
             <span>Book</span>
-            <strong>{submittedListing.Title}</strong>
+            <strong>{submittedListing.title}</strong>
           </div>
           <div>
             <span>Format</span>
-            <strong>{submittedListing.Digital_or_Physical}</strong>
+            <strong>{submittedListing.digitalOrPhysical}</strong>
           </div>
           <div>
             <span>Price &amp; Quantity</span>
             <strong>
-              ${Number(submittedListing.Price).toFixed(2)} · Qty {submittedListing.Quantity}
+              ${Number(submittedListing.price).toFixed(2)} · Qty {submittedListing.quantity}
             </strong>
           </div>
           <div>
             <span>Rent Capability</span>
             <strong>
-              {submittedListing.Rent_Capability
-                ? `Yes ($${Number(submittedListing.Rent_Price_Per_Week).toFixed(2)}/wk)`
+              {submittedListing.rentCapability
+                ? `Yes ($${Number(submittedListing.rentPricePerWeek).toFixed(2)}/wk)`
                 : 'Purchase only'}
             </strong>
           </div>
@@ -226,7 +226,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
       <div className={styles.topRow}>
         <div>
           <p className={styles.kicker}>
-            {isEditing ? `Edit Listed_Book · ${existingListing.Listing_ID}` : 'Create Listed_Book (Provider: Client)'}
+            {isEditing ? `Edit Listed_Book · ${existingListing.listingId}` : 'Create Listed_Book (Provider: Client)'}
           </p>
           <h1 className={styles.title}>{WIZARD_STEPS[step].label}</h1>
         </div>
@@ -289,11 +289,11 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                     type="button"
                     onClick={() =>
                       updateFields({
-                        Book_ID: bk.id,
-                        Title: bk.title,
-                        Author: bk.author,
-                        Category_Name: bk.category,
-                        Description: bk.summary,
+                        bookId: bk.id,
+                        title: bk.title,
+                        author: bk.author,
+                        categoryName: bk.category,
+                        description: bk.summary,
                       })
                     }
                     className={styles.catalogChip}
@@ -310,36 +310,36 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                 <span>Book Title *</span>
                 <input
                   type="text"
-                  value={formData.Title}
-                  onChange={(e) => updateFields({ Title: e.target.value })}
+                  value={formData.title}
+                  onChange={(e) => updateFields({ title: e.target.value })}
                   placeholder="e.g. Light in Timber Rooms"
                   className={styles.fieldInput}
                 />
-                {errors.Title && <span className={styles.errorText}>{errors.Title}</span>}
+                {errors.title && <span className={styles.errorText}>{errors.title}</span>}
               </label>
 
               <label className={styles.fieldLabel}>
                 <span>Author *</span>
                 <input
                   type="text"
-                  value={formData.Author}
-                  onChange={(e) => updateFields({ Author: e.target.value })}
+                  value={formData.author}
+                  onChange={(e) => updateFields({ author: e.target.value })}
                   placeholder="e.g. Kenji Sato"
                   className={styles.fieldInput}
                 />
-                {errors.Author && <span className={styles.errorText}>{errors.Author}</span>}
+                {errors.author && <span className={styles.errorText}>{errors.author}</span>}
               </label>
 
               <label className={styles.fieldLabel}>
                 <span>Book Category *</span>
                 <select
-                  value={formData.Category_Name}
-                  onChange={(e) => updateFields({ Category_Name: e.target.value })}
+                  value={formData.categoryName}
+                  onChange={(e) => updateFields({ categoryName: e.target.value })}
                   className={styles.fieldSelect}
                 >
                   {SELL_BOOK_CATEGORIES.map((cat) => (
-                    <option key={cat.Category_ID} value={cat.Category_Name}>
-                      {cat.Category_Name}
+                    <option key={cat.categoryId} value={cat.categoryName}>
+                      {cat.categoryName}
                     </option>
                   ))}
                 </select>
@@ -348,8 +348,8 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
               <label className={styles.fieldLabel}>
                 <span>Format (Digital_or_Physical) *</span>
                 <select
-                  value={formData.Digital_or_Physical}
-                  onChange={(e) => updateFields({ Digital_or_Physical: e.target.value })}
+                  value={formData.digitalOrPhysical}
+                  onChange={(e) => updateFields({ digitalOrPhysical: e.target.value })}
                   className={styles.fieldSelect}
                 >
                   <option value="Physical">Physical</option>
@@ -359,30 +359,30 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
               </label>
             </div>
 
-            {formData.Digital_or_Physical !== 'Physical' && (
+            {formData.digitalOrPhysical !== 'Physical' && (
               <label className={styles.fieldLabel}>
                 <span>Book Resource URL (protected behind checkout/rental) *</span>
                 <input
                   type="url"
-                  value={formData.URL}
-                  onChange={(e) => updateFields({ URL: e.target.value })}
+                  value={formData.url}
+                  onChange={(e) => updateFields({ url: e.target.value })}
                   placeholder="https://reader.area.library/books/..."
                   className={styles.fieldInput}
                 />
-                {errors.URL && <span className={styles.errorText}>{errors.URL}</span>}
+                {errors.url && <span className={styles.errorText}>{errors.url}</span>}
               </label>
             )}
 
             <label className={styles.fieldLabel}>
               <span>Description &amp; Copy Condition Notes *</span>
               <textarea
-                value={formData.Description}
-                onChange={(e) => updateFields({ Description: e.target.value })}
+                value={formData.description}
+                onChange={(e) => updateFields({ description: e.target.value })}
                 placeholder="Summarize the book and note any copy condition details (e.g., clean pages, minor spine wear)."
                 className={styles.fieldTextarea}
               />
-              {errors.Description && (
-                <span className={styles.errorText}>{errors.Description}</span>
+              {errors.description && (
+                <span className={styles.errorText}>{errors.description}</span>
               )}
             </label>
           </div>
@@ -396,11 +396,11 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                 type="number"
                 min="1"
                 step="0.5"
-                value={formData.Price}
-                onChange={(e) => updateFields({ Price: e.target.value })}
+                value={formData.price}
+                onChange={(e) => updateFields({ price: e.target.value })}
                 className={styles.fieldInput}
               />
-              {errors.Price && <span className={styles.errorText}>{errors.Price}</span>}
+              {errors.price && <span className={styles.errorText}>{errors.price}</span>}
             </label>
 
             <label className={styles.fieldLabel}>
@@ -409,18 +409,18 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                 type="number"
                 min="0"
                 max="50"
-                value={formData.Quantity}
-                onChange={(e) => updateFields({ Quantity: Number(e.target.value) })}
+                value={formData.quantity}
+                onChange={(e) => updateFields({ quantity: Number(e.target.value) })}
                 className={styles.fieldInput}
               />
-              {errors.Quantity && <span className={styles.errorText}>{errors.Quantity}</span>}
+              {errors.quantity && <span className={styles.errorText}>{errors.quantity}</span>}
             </label>
 
             <label className={styles.fieldLabel}>
               <span>Listed_Book Status</span>
               <select
-                value={formData.Status}
-                onChange={(e) => updateFields({ Status: e.target.value })}
+                value={formData.status}
+                onChange={(e) => updateFields({ status: e.target.value })}
                 className={styles.fieldSelect}
               >
                 {LISTED_BOOK_STATUSES.map((st) => (
@@ -436,26 +436,26 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
               <label className={styles.termsLabel}>
                 <input
                   type="checkbox"
-                  checked={Boolean(formData.Rent_Capability)}
-                  onChange={(e) => updateFields({ Rent_Capability: e.target.checked })}
+                  checked={Boolean(formData.rentCapability)}
+                  onChange={(e) => updateFields({ rentCapability: e.target.checked })}
                 />
                 <span>Allow readers to rent/borrow this listing per week</span>
               </label>
             </div>
 
-            {formData.Rent_Capability && (
+            {formData.rentCapability && (
               <label className={styles.fieldLabel}>
                 <span>Rent Price Per Week ($) *</span>
                 <input
                   type="number"
                   min="1"
                   step="0.5"
-                  value={formData.Rent_Price_Per_Week}
-                  onChange={(e) => updateFields({ Rent_Price_Per_Week: e.target.value })}
+                  value={formData.rentPricePerWeek}
+                  onChange={(e) => updateFields({ rentPricePerWeek: e.target.value })}
                   className={styles.fieldInput}
                 />
-                {errors.Rent_Price_Per_Week && (
-                  <span className={styles.errorText}>{errors.Rent_Price_Per_Week}</span>
+                {errors.rentPricePerWeek && (
+                  <span className={styles.errorText}>{errors.rentPricePerWeek}</span>
                 )}
               </label>
             )}
@@ -467,22 +467,22 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
             <div className={styles.summaryGrid}>
               <div className={styles.summaryBlock}>
                 <h3>Book</h3>
-                <p><strong>{formData.Title}</strong></p>
-                <p>{formData.Author} · {formData.Category_Name}</p>
-                <p>Format: {formData.Digital_or_Physical}</p>
-                <p>{formData.Description}</p>
+                <p><strong>{formData.title}</strong></p>
+                <p>{formData.author} · {formData.categoryName}</p>
+                <p>Format: {formData.digitalOrPhysical}</p>
+                <p>{formData.description}</p>
               </div>
 
               <div className={styles.summaryBlock}>
                 <h3>Listed_Book (Private seller)</h3>
-                <p>Price: <strong>${Number(formData.Price || 0).toFixed(2)}</strong></p>
-                <p>Quantity: <strong>{formData.Quantity}</strong></p>
-                <p>Status: <strong>{formData.Status}</strong></p>
+                <p>Price: <strong>${Number(formData.price || 0).toFixed(2)}</strong></p>
+                <p>Quantity: <strong>{formData.quantity}</strong></p>
+                <p>Status: <strong>{formData.status}</strong></p>
                 <p>
                   Rent Capability:{' '}
                   <strong>
-                    {formData.Rent_Capability
-                      ? `Yes · $${Number(formData.Rent_Price_Per_Week || 0).toFixed(2)}/week`
+                    {formData.rentCapability
+                      ? `Yes · $${Number(formData.rentPricePerWeek || 0).toFixed(2)}/week`
                       : 'Purchase only'}
                   </strong>
                 </p>

@@ -42,7 +42,9 @@ export function CartPage() {
       return sum + Number(item.unitPrice || 0) * Number(item.quantity || 1);
     }
     if (item.kind === 'book-borrow') {
-      return sum + Number(item.weeklyPrice || 0) * Number(item.weeks || 1);
+      return sum + Number(
+        item.total ?? Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
+      );
     }
     if (item.kind === 'hobby-table') {
       return sum + Number(item.total || 0);
@@ -64,11 +66,11 @@ export function CartPage() {
       const hobbyItems = activeItems.filter((i) => i.kind === 'hobby-table');
       for (const h of hobbyItems) {
         await createHobbyBooking({
-          Listing_ID: h.Listing_ID,
-          Date: h.Date,
-          Start_Hour: h.Start_Hour,
-          Duration_Hours: h.Duration_Hours,
-          Booked_Places: h.Booked_Places,
+          listingId: h.listingId,
+          date: h.date,
+          startHour: h.startHour,
+          durationHours: h.durationHours,
+          bookedPlaces: h.bookedPlaces,
           equipmentSelections: h.equipmentSelections || [],
         });
       }
@@ -97,22 +99,22 @@ export function CartPage() {
   const digitalLinks = [];
   if (confirmation) {
     (confirmation.orders || []).forEach((ord) => {
-      (ord.Items || []).forEach((item) => {
-        if (item.Digital_or_Physical !== 'Physical' && item.Listing_ID) {
+      (ord.items || []).forEach((item) => {
+        if (item.digitalOrPhysical !== 'Physical' && item.listingId) {
           digitalLinks.push({
-            listingId: item.Listing_ID,
-            title: item.Title,
+            listingId: item.listingId,
+            title: item.title,
             label: 'Purchased Soft Copy',
           });
         }
       });
     });
     (confirmation.rentals || []).forEach((r) => {
-      if (r.Digital_or_Physical !== 'Physical' && r.Listing_ID) {
+      if (r.digitalOrPhysical !== 'Physical' && r.listingId) {
         digitalLinks.push({
-          listingId: r.Listing_ID,
-          title: r.Title,
-          label: `Rented until ${r.End_Date}`,
+          listingId: r.listingId,
+          title: r.title,
+          label: `Rented until ${r.endDate}`,
         });
       }
     });
@@ -133,7 +135,7 @@ export function CartPage() {
           <h2 className={styles.cardTitle}>Checkout Confirmed</h2>
           <p className={styles.desc}>
             Paid via <strong>{confirmation.paymentMethod}</strong>.{' '}
-            {confirmation.orders.map((o) => o.Order_ID).join(', ') || 'Bookings recorded'}.
+            {confirmation.orders.map((o) => o.orderId).join(', ') || 'Bookings recorded'}.
           </p>
 
           {digitalLinks.length > 0 && (
@@ -202,7 +204,10 @@ export function CartPage() {
                 item.kind === 'book-buy'
                   ? Number(item.unitPrice || 0) * Number(item.quantity || 1)
                   : item.kind === 'book-borrow'
-                    ? Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
+                    ? Number(
+                        item.total ??
+                          Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
+                      )
                     : item.kind === 'hobby-table'
                       ? Number(item.total || 0)
                       : Number(item.hourlyPrice || 0) * Number(item.hours || 1) * Number(item.seats || 1);
@@ -232,13 +237,13 @@ export function CartPage() {
                     </p>
                     <p className={styles.itemSub}>
                       {item.kind === 'book-buy' &&
-                        `${item.author} · ${item.Provider_Name || 'AREA'} · Qty ${item.quantity || 1}`}
+                        `${item.author} · ${item.providerName || 'AREA'} · Qty ${item.quantity || 1}`}
                       {item.kind === 'book-borrow' &&
                         `${item.author} · ${item.weeks} wk(s) · ${item.startDate} – ${item.endDate}`}
                       {item.kind === 'reading-space' &&
                         `${item.dateLabel} · ${item.timeRange} · ${item.seats} seat(s)`}
                       {item.kind === 'hobby-table' &&
-                        `${item.dateLabel} · ${item.timeRange} · ${item.Booked_Places} place(s)`}
+                        `${item.dateLabel} · ${item.timeRange} · ${item.bookedPlaces} place(s)`}
                     </p>
                   </div>
                   <div className={styles.cartRight}>

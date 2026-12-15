@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using BookHub.Core.DTOs.Client_Account;
+using BookHub.Core.DTOs.Client_settings;
 
 namespace BookHub.Core.ServiceContracts
 {

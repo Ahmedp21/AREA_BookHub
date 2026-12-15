@@ -1,9 +1,14 @@
-﻿using BookHub.Core.ServiceContracts;
+﻿using BookHub.Core.DTOs.System_Admin;
+using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
 {
-    public class SystemAdminController : Controller
+    [Authorize(Roles = "SystemAdmin")]
+    [Route("api/system-admin/clients")]
+    [ApiController]
+    public class SystemAdminController : ControllerBase
     {
         private readonly ISystemAdminService _systemAdminService;
         public SystemAdminController(ISystemAdminService systemAdminService)
@@ -12,6 +17,8 @@ namespace BookHub.API.Controllers
         }
 
         [HttpGet("library-admins")]
+        [ProducesResponseType(typeof(List<SystemAdminAccountDTO>) , StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetLibraryAdmins()
         {
             try
@@ -26,6 +33,8 @@ namespace BookHub.API.Controllers
         }
 
         [HttpGet("hobby-hub-admins")]
+        [ProducesResponseType(typeof(List<SystemAdminAccountDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetHobbyHubAdmins()
         {
             try
@@ -40,6 +49,8 @@ namespace BookHub.API.Controllers
         }
 
         [HttpGet("reading-space-admins")]
+        [ProducesResponseType(typeof(List<SystemAdminAccountDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetReadingSpaceAdmins()
         {
             try
@@ -54,6 +65,10 @@ namespace BookHub.API.Controllers
         }
 
         [HttpPatch("admins/{adminId}/status")]
+        [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+
         public async Task<IActionResult> UpdateAdminStatus(
     Guid adminId,
     [FromQuery] string status)

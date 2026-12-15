@@ -1,11 +1,13 @@
 ﻿using BookHub.Core.DTOs.Library_Admin.BookCatalog;
 using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "LibraryAdmin,SystemAdmin")]
     [Route("api/library-admin/catalog")]
     [ApiController]
     public class BookCatalogController : ControllerBase
@@ -19,6 +21,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/catalog
         [HttpGet]
+        [ProducesResponseType(typeof(List<BookCatalogResponseDto>) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
             var adminId = GetLibraryAdminId();
@@ -28,6 +31,8 @@ namespace BookHub.API.Controllers
 
         // POST: api/library-admin/catalog (create Book button inside add book button)
         [HttpPost]
+        [ProducesResponseType(typeof(BookCatalogResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Create([FromBody] CreateBookRequestDto dto)
         {
             try
@@ -44,6 +49,8 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/catalog/{bookId} (Edit book catalog details)
         [HttpPut("{bookId:int}")]
+        [ProducesResponseType(typeof(BookCatalogResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Update([FromBody] UpdateBookRequestDto dto)
         {
             try
@@ -63,6 +70,9 @@ namespace BookHub.API.Controllers
 
         // DELETE: api/library-admin/catalog/{bookId} (delete this book from just this library)
         [HttpDelete("{bookId:int}")]
+        [ProducesResponseType(typeof(BookCatalogResponseDto), StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(int bookId)
         {
             try

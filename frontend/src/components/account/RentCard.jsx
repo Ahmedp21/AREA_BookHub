@@ -39,12 +39,12 @@ export default function RentCard({ rent, compact = false }) {
   const [busy, setBusy] = useState(false);
   const [renewError, setRenewError] = useState('');
 
-  const cancelling = isPendingRemoval(`rent:${rent.Rent_Key}`);
-  const isPendingStart = todayIso < String(rent.Start_Date).slice(0, 10);
-  const daysLeft = daysBetween(todayIso, rent.End_Date);
-  const isExpired = daysLeft < 0 || todayIso > String(rent.End_Date).slice(0, 10);
+  const cancelling = isPendingRemoval(`rent:${rent.rentKey}`);
+  const isPendingStart = todayIso < String(rent.startDate).slice(0, 10);
+  const daysLeft = daysBetween(todayIso, rent.endDate);
+  const isExpired = daysLeft < 0 || todayIso > String(rent.endDate).slice(0, 10);
   const isDueSoon = !isExpired && daysLeft <= 2 && !isPendingStart;
-  const isDigital = rent.Digital_or_Physical !== 'Physical';
+  const isDigital = rent.digitalOrPhysical !== 'Physical';
 
   const statusText = cancelling
     ? 'cancelling...'
@@ -58,18 +58,18 @@ export default function RentCard({ rent, compact = false }) {
 
   const eligibility = useMemo(() => {
     if (!renewOpen) return null;
-    return checkRenewalEligibility(rent.Rent_Key, weeks);
-  }, [renewOpen, rent.Rent_Key, weeks, checkRenewalEligibility]);
+    return checkRenewalEligibility(rent.rentKey, weeks);
+  }, [renewOpen, rent.rentKey, weeks, checkRenewalEligibility]);
 
   const handleConfirmRenew = async (e) => {
     e.preventDefault();
     setBusy(true);
     setRenewError('');
     try {
-      const res = await renewRent(rent.Rent_Key, { weeks, paymentMethod });
+      const res = await renewRent(rent.rentKey, { weeks, paymentMethod });
       setRenewOpen(false);
       notify(
-        `Renewed! New Rent (${res.newRent.Start_Date} → ${res.newRent.End_Date}) & Order ${res.newOrder.Order_ID} created.`
+        `Renewed! New Rent (${res.newRent.startDate} → ${res.newRent.endDate}) & Order ${res.newOrder.orderId} created.`
       );
     } catch (err) {
       setRenewError(err.message || 'Renewal failed.');
@@ -95,34 +95,34 @@ export default function RentCard({ rent, compact = false }) {
           aria-hidden="true"
         >
           <span className={styles.coverSpine} />
-          <span className={styles.coverMonogram}>{getInitials(rent.Title)}</span>
+          <span className={styles.coverMonogram}>{getInitials(rent.title)}</span>
         </div>
 
         <div className={styles.body}>
           <div className={styles.topLine}>
             <div>
               <h3 className={styles.title}>
-                {rent.Title}
-                {rent.Is_Renewal ? ' (Renewal Period)' : ''}
+                {rent.title}
+                {rent.isRenewal ? ' (Renewal Period)' : ''}
               </h3>
               <p className={styles.author}>
-                {rent.Author} · {rent.Digital_or_Physical} · {rent.Provider_Name}
+                {rent.author} · {rent.digitalOrPhysical} · {rent.providerName}
               </p>
             </div>
             <StatusBadge status={statusText} />
           </div>
 
           <div className={styles.dateRow}>
-            <span>Listing: {rent.Listing_ID}</span>
+            <span>Listing: {rent.listingId}</span>
             <span>
-              <Calendar size={12} aria-hidden="true" /> {rent.Start_Date} → {rent.End_Date}
+              <Calendar size={12} aria-hidden="true" /> {rent.startDate} → {rent.endDate}
             </span>
-            <span>Rate: ${Number(rent.Weekly_Price || 0).toFixed(2)}/wk</span>
-            {rent.Order_ID && <span>Receipt Order: {rent.Order_ID}</span>}
-            {rent.Transaction && (
+            <span>Rate: ${Number(rent.weeklyPrice || 0).toFixed(2)}/wk</span>
+            {rent.orderId && <span>Receipt Order: {rent.orderId}</span>}
+            {rent.transaction && (
               <span>
-                <CreditCard size={12} aria-hidden="true" /> {rent.Transaction.Payment_Method} ·{' '}
-                {String(rent.Transaction.Datetime).slice(0, 10)}
+                <CreditCard size={12} aria-hidden="true" /> {rent.transaction.paymentMethod} ·{' '}
+                {String(rent.transaction.datetime).slice(0, 10)}
               </span>
             )}
           </div>
@@ -130,7 +130,7 @@ export default function RentCard({ rent, compact = false }) {
           {isDueSoon && (
             <p className={styles.overdueBanner} role="note">
               <AlertCircle size={14} aria-hidden="true" />
-              <span>Due in {daysLeft} day(s) ({rent.End_Date}). Renew before expiry.</span>
+              <span>Due in {daysLeft} day(s) ({rent.endDate}). Renew before expiry.</span>
             </p>
           )}
           {isExpired && (
@@ -138,19 +138,19 @@ export default function RentCard({ rent, compact = false }) {
               <AlertCircle size={14} aria-hidden="true" />
               <span>
                 {isDigital
-                  ? `Access expired (${rent.End_Date}) — soft-copy link closed.`
-                  : `Due date (${rent.End_Date}) reached — rental period ended.`}
+                  ? `Access expired (${rent.endDate}) — soft-copy link closed.`
+                  : `Due date (${rent.endDate}) reached — rental period ended.`}
               </span>
             </p>
           )}
         </div>
 
         <div className={styles.rightCol}>
-          <span className={styles.price}>${Number(rent.Total_Price || 0).toFixed(2)}</span>
+          <span className={styles.price}>${Number(rent.totalPrice || 0).toFixed(2)}</span>
           <div className={styles.actions}>
             {isDigital && !isExpired && !isPendingStart && !cancelling && (
               <Link
-                to={`/read/${encodeURIComponent(rent.Listing_ID)}`}
+                to={`/read/${encodeURIComponent(rent.listingId)}`}
                 className={styles.secondaryBtn}
               >
                 <BookOpen size={13} aria-hidden="true" />
@@ -164,7 +164,7 @@ export default function RentCard({ rent, compact = false }) {
                 onClick={() => {
                   if (!isExpired) {
                     navigate(
-                      `/books?tab=borrow&search=${encodeURIComponent(rent.Title)}&listing=${encodeURIComponent(rent.Listing_ID)}`
+                      `/books?tab=borrow&search=${encodeURIComponent(rent.title)}&listing=${encodeURIComponent(rent.listingId)}`
                     );
                     return;
                   }
@@ -185,9 +185,9 @@ export default function RentCard({ rent, compact = false }) {
                 disabled={cancelling}
                 onClick={() =>
                   scheduleUndoableAction({
-                    key: `rent:${rent.Rent_Key}`,
-                    label: `Pending rental "${rent.Title}" cancelled`,
-                    commit: () => cancelPendingRent(rent.Rent_Key),
+                    key: `rent:${rent.rentKey}`,
+                    label: `Pending rental "${rent.title}" cancelled`,
+                    commit: () => cancelPendingRent(rent.rentKey),
                   })
                 }
                 className={styles.trackBtn}
@@ -205,7 +205,7 @@ export default function RentCard({ rent, compact = false }) {
           className={styles.modalBackdrop}
           role="dialog"
           aria-modal="true"
-          aria-label={`Renew ${rent.Title}`}
+          aria-label={`Renew ${rent.title}`}
           onClick={(e) => {
             if (e.target === e.currentTarget && !busy) setRenewOpen(false);
           }}
@@ -214,9 +214,9 @@ export default function RentCard({ rent, compact = false }) {
             <div className={styles.modalHeader}>
               <div>
                 <p className={styles.modalKicker}>
-                  Renew Rent · Composite Key ({rent.Listing_ID}, prev End {rent.End_Date})
+                  Renew Rent · Composite Key ({rent.listingId}, prev End {rent.endDate})
                 </p>
-                <h3 className={styles.modalTitle}>{rent.Title}</h3>
+                <h3 className={styles.modalTitle}>{rent.title}</h3>
               </div>
               <button
                 type="button"
@@ -234,7 +234,7 @@ export default function RentCard({ rent, compact = false }) {
                 <div className={styles.actions} style={{ marginTop: 12 }}>
                   {eligibility.reason === 'expired' && (
                     <Link
-                      to={`/books?tab=borrow&search=${encodeURIComponent(rent.Title)}`}
+                      to={`/books?tab=borrow&search=${encodeURIComponent(rent.title)}`}
                       className={styles.secondaryBtn}
                       onClick={() => setRenewOpen(false)}
                     >
@@ -259,7 +259,7 @@ export default function RentCard({ rent, compact = false }) {
                 </p>
 
                 <label className={styles.fieldLabel}>
-                  <span>Extra Weeks (${Number(rent.Weekly_Price || 0).toFixed(2)}/week)</span>
+                  <span>Extra Weeks (${Number(rent.weeklyPrice || 0).toFixed(2)}/week)</span>
                   <select
                     value={weeks}
                     onChange={(e) => setWeeks(Number(e.target.value))}
@@ -267,7 +267,7 @@ export default function RentCard({ rent, compact = false }) {
                     {[1, 2, 3, 4].map((w) => (
                       <option key={w} value={w}>
                         {w} week{w > 1 ? 's' : ''} — $
-                        {(w * Number(rent.Weekly_Price || 0)).toFixed(2)}
+                        {(w * Number(rent.weeklyPrice || 0)).toFixed(2)}
                       </option>
                     ))}
                   </select>

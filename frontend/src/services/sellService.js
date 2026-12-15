@@ -1,7 +1,7 @@
 /**
  * ERD-aligned Sell a Book Service Layer.
  *
- * A Client (acting as Provider with type = 'user') creates/updates/deletes a Listed_Book
+ * A Client (acting as Provider with type = 'Client') creates/updates/deletes a Listed_Book
  * associated with a Book and Book_Category.
  *
  * Removed non-ERD constructs:
@@ -25,60 +25,13 @@ export const LISTED_BOOK_STATUSES = ['Available', 'Paused', 'Out of Stock'];
 
 export const SELL_BOOK_CATEGORIES = BOOK_CATEGORIES.filter((c) => c !== 'All').map(
   (name, idx) => ({
-    Category_ID: `cat-${idx + 1}`,
-    Category_Name: name,
+    categoryId: `cat-${idx + 1}`,
+    categoryName: name,
   })
 );
 
 function createSeedListingsForDemo() {
-  const b1 = BOOKS[3];
-  const b2 = BOOKS[5];
-  const today = getTodayIso();
-
-  return [
-    {
-      Listing_ID: 'UL-201',
-      Provider_Type: 'user',
-      Provider_Email: 'clara@area.library',
-      Provider_Name: 'Private seller',
-      Book_ID: b1.id,
-      Title: b1.title,
-      Author: b1.author,
-      Category_Name: b1.category,
-      Description: `${b1.summary} (Copy note: Very Good condition, crisp spine.)`,
-      Digital_or_Physical: 'Physical',
-      URL: '',
-      Price: 19,
-      Quantity: 2,
-      Status: 'Available',
-      Rent_Capability: true,
-      Rent_Price_Per_Week: 5,
-      Created_Date: today,
-      coverTone: b1.coverTone,
-      coverAccent: b1.coverAccent,
-    },
-    {
-      Listing_ID: 'UL-202',
-      Provider_Type: 'user',
-      Provider_Email: 'clara@area.library',
-      Provider_Name: 'Private seller',
-      Book_ID: b2.id,
-      Title: b2.title,
-      Author: b2.author,
-      Category_Name: b2.category,
-      Description: `${b2.summary} (Copy note: Good condition, clean pages.)`,
-      Digital_or_Physical: 'Physical',
-      URL: '',
-      Price: 15,
-      Quantity: 1,
-      Status: 'Paused',
-      Rent_Capability: false,
-      Rent_Price_Per_Week: 0,
-      Created_Date: today,
-      coverTone: b2.coverTone,
-      coverAccent: b2.coverAccent,
-    },
-  ];
+  return [];
 }
 
 function readAllDb() {
@@ -106,8 +59,7 @@ function ensureUserListings(db, email) {
   const key = (email || '').toLowerCase();
   if (!key) return [];
   if (!db.byEmail[key]) {
-    db.byEmail[key] =
-      key === 'clara@area.library' ? createSeedListingsForDemo() : [];
+    db.byEmail[key] = createSeedListingsForDemo();
     writeAllDb(db);
   }
   return db.byEmail[key];
@@ -120,13 +72,13 @@ function ensureUserListings(db, email) {
 export function computeDerivedListingStats(listings = []) {
   const totalListings = listings.length;
   const activeListings = listings.filter(
-    (l) => l.Status === 'Available' && Number(l.Quantity || 0) > 0
+    (l) => l.status === 'Available' && Number(l.quantity || 0) > 0
   ).length;
   const totalCopiesListed = listings.reduce(
-    (sum, l) => sum + Number(l.Quantity || 0),
+    (sum, l) => sum + Number(l.quantity || 0),
     0
   );
-  const rentableListings = listings.filter((l) => Boolean(l.Rent_Capability)).length;
+  const rentableListings = listings.filter((l) => Boolean(l.rentCapability)).length;
   return {
     totalListings,
     activeListings,
@@ -141,7 +93,6 @@ export function computeDerivedListingStats(listings = []) {
  */
 export function getAllPublicUserListedBooks() {
   const db = readAllDb();
-  ensureUserListings(db, 'clara@area.library');
   const all = [];
   Object.values(db.byEmail || {}).forEach((arr) => {
     if (Array.isArray(arr)) {
@@ -177,31 +128,31 @@ export const sellService = {
     const db = readAllDb();
     const list = ensureUserListings(db, email);
 
-    const qty = Math.max(0, Number(payload.Quantity ?? 1));
-    const rentCap = Boolean(payload.Rent_Capability);
-    const rentWeekly = rentCap ? Math.max(1, Number(payload.Rent_Price_Per_Week || 4)) : 0;
+    const qty = Math.max(0, Number(payload.quantity ?? 1));
+    const rentCap = Boolean(payload.rentCapability);
+    const rentWeekly = rentCap ? Math.max(1, Number(payload.rentPricePerWeek || 4)) : 0;
 
     const record = {
-      Listing_ID: `UL-${Math.floor(1000 + Math.random() * 9000)}`,
-      Provider_Type: 'user',
-      Provider_Email: email.toLowerCase(),
-      Provider_Name: 'Private seller',
-      Book_ID: payload.Book_ID || `bk-user-${Date.now()}`,
-      Title: String(payload.Title || '').trim(),
-      Author: String(payload.Author || '').trim(),
-      Category_Name: payload.Category_Name || 'Fiction',
-      Description: String(payload.Description || '').trim(),
-      Digital_or_Physical: payload.Digital_or_Physical || 'Physical',
-      URL:
-        payload.Digital_or_Physical === 'Physical'
+      listingId: `UL-${Math.floor(1000 + Math.random() * 9000)}`,
+      providerType: 'Client',
+      providerEmail: email.toLowerCase(),
+      providerName: 'Private seller',
+      bookId: payload.bookId || `bk-user-${Date.now()}`,
+      title: String(payload.title || '').trim(),
+      author: String(payload.author || '').trim(),
+      categoryName: payload.categoryName || 'Fiction',
+      description: String(payload.description || '').trim(),
+      digitalOrPhysical: payload.digitalOrPhysical || 'Physical',
+      url:
+        payload.digitalOrPhysical === 'Physical'
           ? ''
-          : String(payload.URL || '').trim(),
-      Price: Number(Number(payload.Price || 14).toFixed(2)),
-      Quantity: qty,
-      Status: qty === 0 ? 'Out of Stock' : payload.Status || 'Available',
-      Rent_Capability: rentCap,
-      Rent_Price_Per_Week: rentWeekly,
-      Created_Date: getTodayIso(),
+          : String(payload.url || '').trim(),
+      price: Number(Number(payload.price || 14).toFixed(2)),
+      quantity: qty,
+      status: qty === 0 ? 'Out of Stock' : payload.status || 'Available',
+      rentCapability: rentCap,
+      rentPricePerWeek: rentWeekly,
+      createdDate: getTodayIso(),
       coverTone: payload.coverTone || 'var(--area-sage-dark)',
       coverAccent: payload.coverAccent || 'var(--area-text-inverse)',
     };
@@ -218,30 +169,30 @@ export const sellService = {
     if (!email) throw new Error('Sign in required.');
     const db = readAllDb();
     const list = ensureUserListings(db, email);
-    const idx = list.findIndex((item) => item.Listing_ID === listingId);
+    const idx = list.findIndex((item) => item.listingId === listingId);
     if (idx === -1) throw new Error('Listing not found.');
 
     const prev = list[idx];
     const nextQty =
-      patch.Quantity !== undefined ? Math.max(0, Number(patch.Quantity)) : prev.Quantity;
+      patch.quantity !== undefined ? Math.max(0, Number(patch.quantity)) : prev.quantity;
     const rentCap =
-      patch.Rent_Capability !== undefined
-        ? Boolean(patch.Rent_Capability)
-        : prev.Rent_Capability;
+      patch.rentCapability !== undefined
+        ? Boolean(patch.rentCapability)
+        : prev.rentCapability;
 
     const updated = {
       ...prev,
       ...patch,
-      Quantity: nextQty,
-      Status: nextQty === 0 ? 'Out of Stock' : patch.Status || prev.Status || 'Available',
-      Rent_Capability: rentCap,
-      Rent_Price_Per_Week: rentCap
-        ? Math.max(1, Number(patch.Rent_Price_Per_Week ?? prev.Rent_Price_Per_Week ?? 4))
+      quantity: nextQty,
+      status: nextQty === 0 ? 'Out of Stock' : patch.status || prev.status || 'Available',
+      rentCapability: rentCap,
+      rentPricePerWeek: rentCap
+        ? Math.max(1, Number(patch.rentPricePerWeek ?? prev.rentPricePerWeek ?? 4))
         : 0,
-      URL:
-        (patch.Digital_or_Physical || prev.Digital_or_Physical) === 'Physical'
+      url:
+        (patch.digitalOrPhysical || prev.digitalOrPhysical) === 'Physical'
           ? ''
-          : (patch.URL ?? prev.URL),
+          : (patch.url ?? prev.url),
     };
 
     const nextList = list.map((item, i) => (i === idx ? updated : item));
@@ -257,7 +208,7 @@ export const sellService = {
     const db = readAllDb();
     const key = email.toLowerCase();
     const list = ensureUserListings(db, key);
-    const nextList = list.filter((item) => item.Listing_ID !== listingId);
+    const nextList = list.filter((item) => item.listingId !== listingId);
     db.byEmail[key] = nextList;
     writeAllDb(db);
     return nextList;

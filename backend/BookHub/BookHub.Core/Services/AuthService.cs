@@ -41,6 +41,9 @@ namespace BookHub.Core.Services
             if (!string.Equals(user.AccountStatus, "Active", StringComparison.OrdinalIgnoreCase))
                 throw new UnauthorizedAccessException("This account is currently inactive.");
 
+            if (await _userManager.IsLockedOutAsync(user))
+                throw new UnauthorizedAccessException("This account is currently suspended.");
+
             var role = await _authRepository.GetUserRoleAsync(user.Id);
             return MapToDto(user, role);
         }

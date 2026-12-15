@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import areaLogo from '../../assets/area-logo.png';
+import { normalizeRole, ROLES } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
@@ -177,7 +178,7 @@ export function ProtectedSystemAdminRoute({ children }) {
   const { notify } = useArea();
   const { pathname, search, navigate } = useRouter();
 
-  const role = user?.role || user?.userType;
+  const role = normalizeRole(user);
 
   useEffect(() => {
     if (!authReady) return;
@@ -188,7 +189,7 @@ export function ProtectedSystemAdminRoute({ children }) {
       });
       return;
     }
-    if (role !== 'system_admin') {
+    if (role !== ROLES.SYSTEM_ADMIN) {
       notify('Access denied: System Administrator privileges required.', 'error');
       navigate('/account', { replace: true });
     }
@@ -202,7 +203,7 @@ export function ProtectedSystemAdminRoute({ children }) {
     );
   }
 
-  if (!isAuthenticated || role !== 'system_admin') {
+  if (!isAuthenticated || role !== ROLES.SYSTEM_ADMIN) {
     return null;
   }
 
@@ -486,7 +487,7 @@ export default function DashboardShell({
                       {user?.name || 'Clara Bennett'}
                     </p>
                     <p style={{ fontSize: '11px', color: 'var(--adm-muted-fg)' }}>
-                      {user?.email || 'admin@yourdomain.com'}
+                      {user?.email || ''}
                     </p>
                   </div>
                   <button

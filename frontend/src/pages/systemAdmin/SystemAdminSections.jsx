@@ -13,22 +13,22 @@ import {
 } from 'lucide-react';
 import { StatCard, StatusBadge } from '../../components/systemAdmin/DashboardShell';
 import { useRouter } from '../../context/RouterContext';
-import { HUB_TYPES } from '../../config/roles';
+import { HUB_TYPES, normalizeHubType, normalizeRole, ROLES } from '../../config/roles';
 import { systemAdminService } from '../../services/systemAdminService';
 import { buildSmoothSvgPath } from '../../utils/chartGeometry';
 import styles from './SystemAdmin.module.css';
 
 const ROLE_DISPLAY_LABELS = {
-  system_admin: 'System Admin',
-  library_admin: 'Library Admin',
-  hub_admin: 'Hub Admin',
-  client: 'Client',
+  [ROLES.SYSTEM_ADMIN]: 'System Admin',
+  [ROLES.LIBRARY_ADMIN]: 'Library Admin',
+  [ROLES.HUB_ADMIN]: 'Hub Admin',
+  [ROLES.CLIENT]: 'Client',
 };
 
 function getUserRoleLabel(user) {
-  const role = user?.role || user?.userType || '';
-  if (role === 'hub_admin') {
-    return user.hubAdminType === HUB_TYPES.READING_SPACE
+  const role = normalizeRole(user);
+  if (role === ROLES.HUB_ADMIN) {
+    return normalizeHubType(user?.hubAdminType) === HUB_TYPES.READING_SPACE
       ? 'Reading Space Admin'
       : 'Hobby Hub Admin';
   }
@@ -419,7 +419,7 @@ export function BarChartCard({ title, data, dataKey, color, animateBars = false 
 export function DashboardOverviewSection({ data, onNavigate }) {
   const { users, orders, oversight, userGrowth, salesRevenue } = data;
   const activeClients = users.filter(
-    (u) => (u.role || u.userType) === 'client' && u.readerCard?.status !== 'Suspended'
+    (u) => normalizeRole(u) === ROLES.CLIENT && u.readerCard?.status !== 'Suspended'
   ).length;
   const librariesCount = oversight.orgs.filter((o) => o.kind === 'Library').length;
   const hubsCount = oversight.orgs.filter((o) => o.kind === 'Hobby Hub').length;
@@ -614,32 +614,32 @@ export function DirectorySection({
       'library-admins': {
         title: 'Library Admins',
         subtitle: 'Open Library Administrator read-only oversight views and manage their status.',
-        match: (u) => (u.role || u.userType) === 'library_admin',
+        match: (u) => normalizeRole(u) === ROLES.LIBRARY_ADMIN,
       },
       'hobby-admins': {
         title: 'Hobby Hub Admins',
         subtitle: 'Open Hobby Hub Administrator read-only oversight views and manage their status.',
         match: (u) =>
-          (u.role || u.userType) === 'hub_admin' &&
-          u.hubAdminType !== HUB_TYPES.READING_SPACE,
+          normalizeRole(u) === ROLES.HUB_ADMIN &&
+          normalizeHubType(u.hubAdminType) !== HUB_TYPES.READING_SPACE,
       },
       'reading-admins': {
         title: 'Reading Space Admins',
         subtitle: 'Open Reading Space Administrator read-only oversight views and manage their status.',
         match: (u) =>
-          (u.role || u.userType) === 'hub_admin' &&
-          u.hubAdminType === HUB_TYPES.READING_SPACE,
+          normalizeRole(u) === ROLES.HUB_ADMIN &&
+          normalizeHubType(u.hubAdminType) === HUB_TYPES.READING_SPACE,
       },
     };
     const pageMeta = adminMetaByMode[mode];
     const admins = users.filter(pageMeta.match);
 
     const handleViewAsAdmin = (adminUser) => {
-      const role = adminUser?.role || adminUser?.userType;
+      const role = normalizeRole(adminUser);
       const baseRoute =
-        role === 'library_admin'
+        role === ROLES.LIBRARY_ADMIN
           ? '/library-admin'
-          : adminUser?.hubAdminType === HUB_TYPES.READING_SPACE
+          : normalizeHubType(adminUser?.hubAdminType) === HUB_TYPES.READING_SPACE
             ? '/reading-space-admin'
             : '/hobby-hub-admin';
       const venueId = resolveAdminVenueId(adminUser, orgs);
@@ -825,8 +825,7 @@ export function DirectorySection({
   }
 
   const list = users.filter((u) => {
-    const role = u.role || u.userType;
-    return role === 'client';
+    return normalizeRole(u) === ROLES.CLIENT;
   });
 
   return (
@@ -969,7 +968,7 @@ export function VerificationCenterSection({ verifications, onDecision }) {
   const [tab, setTab] = useState('Library');
   const [reasons, setReasons] = useState({});
   const getVerificationType = (item) =>
-    item.type === 'Hobby Hub' && item.hubType === HUB_TYPES.READING_SPACE
+    item.type === 'Hobby Hub' && normalizeHubType(item.hubType) === HUB_TYPES.READING_SPACE
       ? 'Reading Space'
       : item.type;
   const filtered = verifications.filter((item) => getVerificationType(item) === tab);

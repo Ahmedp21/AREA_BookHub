@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using BookHub.Core.Domain.RepositoryContracts;
-using BookHub.Core.DTOs.Client_Account;
+using BookHub.Core.DTOs.Client_settings;
 using BookHub.Core.ServiceContracts;
 
 namespace BookHub.Core.Services

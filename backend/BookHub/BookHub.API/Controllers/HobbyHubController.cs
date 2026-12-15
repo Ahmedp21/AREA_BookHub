@@ -1,6 +1,7 @@
 ﻿using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.ServiceContracts;
 using BookHub.Core.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
@@ -18,6 +19,7 @@ namespace BookHub.API.Controllers
 
         [HttpGet]
         [ProducesResponseType(typeof(HobbyHubPageDTO), StatusCodes.Status200OK)]
+        [AllowAnonymous]
         public async Task<IActionResult> GetHobbyHubs()
         {
             var result = await _HobbyHubService.GetHobbyHubPageAsync();
@@ -27,14 +29,17 @@ namespace BookHub.API.Controllers
 
         [HttpGet("{hubId}/rooms")]
         [ProducesResponseType(typeof(List<HobbyRoomDTO>), StatusCodes.Status200OK)]
+        [AllowAnonymous]
         public async Task<IActionResult> GetHubRooms(int hubId)
         {
             var result = await _HobbyHubService.GetHubAvailableRoomsAsync(hubId);
 
             return Ok(result);
         }
+
         [HttpPost("rooms/available-slots")]
         [ProducesResponseType(typeof(AvailableRoomSlotsResponseDTO), StatusCodes.Status200OK)]
+        [AllowAnonymous]
         public async Task<IActionResult> GetAvailableRoomSlots(
         AvailableRoomSlotsRequestDTO request)
         {
@@ -42,8 +47,10 @@ namespace BookHub.API.Controllers
 
             return Ok(result);
         }
+
         [HttpPost("rooms/reserve")]
         [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+        [Authorize(Roles = "Client")]
         public async Task<IActionResult> ReserveRoom(
         [FromBody] RoomBookingRequestDTO request)
         {

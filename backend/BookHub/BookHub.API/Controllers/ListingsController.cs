@@ -1,11 +1,14 @@
 ﻿using BookHub.Core.DTOs.Library_Admin.Listings;
+using BookHub.Core.DTOs.Library_Admin.Profile;
 using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "LibraryAdmin,SystemAdmin")]
     [Route("api/library-admin/listings")]
     [ApiController]
     public class ListingsController : ControllerBase
@@ -19,6 +22,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/listings
         [HttpGet]
+        [ProducesResponseType(typeof(List<ListingResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAll()
         {
             try
@@ -35,6 +40,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/listings
         [HttpPut]
+        [ProducesResponseType(typeof(ListingResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Update([FromBody] UpdateListingRequestDto dto)
         {
             try
