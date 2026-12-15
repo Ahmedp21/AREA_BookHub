@@ -1,11 +1,14 @@
 ﻿using BookHub.Core.DTOs.Library_Admin.Borrowing_Rentals;
+using BookHub.Core.DTOs.Library_Admin.Order_Transaction;
 using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "LibraryAdmin,SystemAdmin")]
     [Route("api/library-admin/rentals")]
     [ApiController]
     public class RentalsController : ControllerBase
@@ -30,6 +33,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/rentals
         [HttpGet]
+        [ProducesResponseType(typeof(RentalsOverviewResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAll()
         {
             try
@@ -46,6 +51,9 @@ namespace BookHub.API.Controllers
 
         // POST: api/library-admin/rentals/walk-in (+ New Walk-in Rent)
         [HttpPost("walk-in")]
+        [ProducesResponseType(typeof(RentResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CreateWalkIn([FromBody] CreateWalkInRentRequestDto dto)
         {
             try
@@ -66,6 +74,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/rentals/{rentId}/approve
         [HttpPut("{rentId:int}/approve")]
+        [ProducesResponseType(typeof(RentResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Approve(int rentId)
         {
             try
@@ -85,6 +96,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/rentals/{rentId}/reject
         [HttpPut("{rentId:int}/reject")]
+        [ProducesResponseType(typeof(RentResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Reject(int rentId)
         {
             try
@@ -104,6 +118,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/rentals/{rentId}/return (Mark Returned)
         [HttpPut("{rentId:int}/return")]
+        [ProducesResponseType(typeof(RentResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> MarkReturned(int rentId)
         {
             try

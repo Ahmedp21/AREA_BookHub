@@ -1,4 +1,5 @@
-﻿using BookHub.Core.ServiceContracts;
+﻿using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/overview
         [HttpGet]
+        [ProducesResponseType(typeof(ClientOverviewResponseDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetOverview()
         {
             var clientId = GetClientId();

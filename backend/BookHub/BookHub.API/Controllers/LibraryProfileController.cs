@@ -1,4 +1,5 @@
-﻿using BookHub.Core.DTOs.Library_Admin.Profile;
+﻿using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.Library_Admin.Profile;
 using BookHub.Core.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +22,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/profile
         [HttpGet]
+        [ProducesResponseType(typeof(LibraryProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProfile()
         {
             try
@@ -37,6 +40,8 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/profile/library
         [HttpPut("library")]
+        [ProducesResponseType(typeof(LibraryProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> UpdateLibraryDetails([FromBody] UpdateLibraryDetailsRequestDto dto)
         {
             try
@@ -53,6 +58,8 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/profile/admin
         [HttpPut("admin")]
+        [ProducesResponseType(typeof(LibraryProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> UpdateAdminDetails([FromBody] UpdateAdminDetailsRequestDto dto)
         {
             try
@@ -69,6 +76,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/profile/change-password
         [HttpPut("change-password")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto dto)
         {
             try

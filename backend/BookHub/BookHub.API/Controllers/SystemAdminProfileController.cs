@@ -32,6 +32,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/system-admin/profile
         [HttpGet]
+        [ProducesResponseType(typeof(SystemAdminProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProfile()
         {
             var adminId = GetAdminId();
@@ -44,6 +46,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/system-admin/profile
         [HttpPut]
+        [ProducesResponseType(typeof(SystemAdminProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateSystemAdminProfileDto dto)
         {
             try
@@ -63,6 +68,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/system-admin/profile/password
         [HttpPut("password")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> ChangePassword([FromBody] ChangeSystemAdminPasswordDto dto)
         {
             try

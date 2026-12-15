@@ -7,6 +7,7 @@ using Microsoft.Extensions.FileProviders;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "LibraryAdmin,SystemAdmin")]
     [Route("api/library-admin/[controller]")]
     [ApiController]
     public class CategoriesController : ControllerBase
@@ -20,6 +21,7 @@ namespace BookHub.API.Controllers
 
         // GET : api/library-admin/categories
         [HttpGet]
+        [ProducesResponseType(typeof(CategoryResponseDto) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
             var categories = await _categoryService.GetAllCategoriesAsync();
@@ -27,8 +29,9 @@ namespace BookHub.API.Controllers
         }
 
         // POST : api/library-admin/categories (at new category)
-        [Authorize]
         [HttpPost]
+        [ProducesResponseType(typeof(CategoryResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Create([FromBody] CreateCategoryRequestDto dto)
         {
             try
@@ -43,8 +46,9 @@ namespace BookHub.API.Controllers
         }
 
         // PUT : api/library-admin/categories (at edit category)
-        [Authorize]
         [HttpPut]
+        [ProducesResponseType(typeof(CategoryResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Update([FromBody] UpdateCategoryRequestDto dto)
         {
             try
@@ -64,6 +68,8 @@ namespace BookHub.API.Controllers
         // DELETE : api/library-admin/categories/{id}
         [Authorize]
         [HttpDelete("{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(int id)
         {
             var deleted = await _categoryService.DeleteCategoryAsync(id);

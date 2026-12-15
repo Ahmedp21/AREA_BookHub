@@ -1,4 +1,5 @@
-﻿using BookHub.Core.ServiceContracts;
+﻿using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/lendings/rentals
         [HttpGet("rentals")]
+        [ProducesResponseType(typeof(ClientRentalResponseDto) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRentals()
         {
             var clientId = GetClientId();
@@ -40,6 +42,8 @@ namespace BookHub.API.Controllers
 
         // PUT: api/client/lendings/rentals/{rentId}/renew
         [HttpPut("rentals/{rentId:int}/renew")]
+        [ProducesResponseType(typeof(ClientRentalResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> RenewRental(int rentId)
         {
             try
@@ -59,6 +63,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/client/lendings/rentals/{rentId}/cancel
         [HttpPut("rentals/{rentId:int}/cancel")]
+        [ProducesResponseType(typeof(ClientRentalResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CancelRental(int rentId)
         {
             try
@@ -78,6 +85,9 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/lendings/rentals/{rentId}/soft-copy
         [HttpGet("rentals/{rentId:int}/soft-copy")]
+        [ProducesResponseType(typeof(SoftCopyAccessDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetSoftCopy(int rentId)
         {
             try
@@ -97,6 +107,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/lendings/receipts
         [HttpGet("receipts")]
+        [ProducesResponseType(typeof(ClientOrderReceiptDto), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetReceipts()
         {
             var clientId = GetClientId();
@@ -106,6 +117,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/client/lendings/orders/{orderId}/cancel
         [HttpPut("orders/{orderId:int}/cancel")]
+        [ProducesResponseType(typeof(ClientOrderReceiptDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CancelOrder(int orderId)
         {
             try

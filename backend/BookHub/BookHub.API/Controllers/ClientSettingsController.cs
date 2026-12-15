@@ -32,6 +32,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/settings/profile
         [HttpGet("profile")]
+        [ProducesResponseType(typeof(ClientProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetProfile()
         {
             var clientId = GetClientId();
@@ -44,6 +46,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/client/settings/profile
         [HttpPut("profile")]
+        [ProducesResponseType(typeof(ClientProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateClientProfileDto dto)
         {
             try
@@ -63,6 +68,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/client/settings/password
         [HttpPut("password")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> ChangePassword([FromBody] ChangeClientPasswordDto dto)
         {
             try
@@ -83,6 +91,10 @@ namespace BookHub.API.Controllers
 
         // DELETE: api/client/settings/account
         [HttpDelete("account")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+
         public async Task<IActionResult> DeleteAccount()
         {
             try

@@ -1,11 +1,15 @@
-﻿using BookHub.Core.ServiceContracts;
+﻿using BookHub.Core.DTOs.Library_Admin.Listings;
+using BookHub.Core.DTOs.Library_Admin.Order_Transaction;
+using BookHub.Core.ServiceContracts;
 using BookHub.Core.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles ="LibraryAdmin,SystemAdmin")]
     [Route("api/library-admin/orders")]
     [ApiController]
     public class OrdersController : ControllerBase
@@ -30,6 +34,8 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/orders
         [HttpGet]
+        [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAll()
         {
             try
@@ -46,6 +52,9 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/orders/{orderId}
         [HttpGet("{orderId:int}")]
+        [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(int orderId)
         {
             try
@@ -65,6 +74,9 @@ namespace BookHub.API.Controllers
 
         // PUT: api/library-admin/orders/{orderId}/cancel
         [HttpPut("{orderId:int}/cancel")]
+        [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> CancelOrder(int orderId)
         {
             try

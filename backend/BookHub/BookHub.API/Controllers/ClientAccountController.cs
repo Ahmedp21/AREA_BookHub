@@ -5,12 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "Client")]
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
     public class ClientAccountController : Controller
     {
         private readonly IClientAccountService _clientService;
+
+        public ClientAccountController(IClientAccountService clientService)
+        {
+            _clientService = clientService;
+        }
 
         private Guid GetUserId()
         {
@@ -21,16 +26,11 @@ namespace BookHub.API.Controllers
 
             return Guid.Parse(userId);
         }
-        public ClientAccountController(IClientAccountService clientService)
-        {
-            _clientService = clientService;
-        }
-
          
         [HttpGet("my-listings")]
         public async Task<IActionResult> GetMyListings(
-    [FromQuery] string? status,
-    [FromQuery] string? search)
+                                                [FromQuery] string? status,
+                                                [FromQuery] string? search)
         {
             try
             {
