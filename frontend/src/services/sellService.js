@@ -31,54 +31,7 @@ export const SELL_BOOK_CATEGORIES = BOOK_CATEGORIES.filter((c) => c !== 'All').m
 );
 
 function createSeedListingsForDemo() {
-  const b1 = BOOKS[3];
-  const b2 = BOOKS[5];
-  const today = getTodayIso();
-
-  return [
-    {
-      listingId: 'UL-201',
-      providerType: 'Client',
-      providerEmail: 'clara@area.library',
-      providerName: 'Private seller',
-      bookId: b1.id,
-      title: b1.title,
-      author: b1.author,
-      categoryName: b1.category,
-      description: `${b1.summary} (Copy note: Very Good condition, crisp spine.)`,
-      digitalOrPhysical: 'Physical',
-      url: '',
-      price: 19,
-      quantity: 2,
-      status: 'Available',
-      rentCapability: true,
-      rentPricePerWeek: 5,
-      createdDate: today,
-      coverTone: b1.coverTone,
-      coverAccent: b1.coverAccent,
-    },
-    {
-      listingId: 'UL-202',
-      providerType: 'Client',
-      providerEmail: 'clara@area.library',
-      providerName: 'Private seller',
-      bookId: b2.id,
-      title: b2.title,
-      author: b2.author,
-      categoryName: b2.category,
-      description: `${b2.summary} (Copy note: Good condition, clean pages.)`,
-      digitalOrPhysical: 'Physical',
-      url: '',
-      price: 15,
-      quantity: 1,
-      status: 'Paused',
-      rentCapability: false,
-      rentPricePerWeek: 0,
-      createdDate: today,
-      coverTone: b2.coverTone,
-      coverAccent: b2.coverAccent,
-    },
-  ];
+  return [];
 }
 
 function readAllDb() {
@@ -106,8 +59,7 @@ function ensureUserListings(db, email) {
   const key = (email || '').toLowerCase();
   if (!key) return [];
   if (!db.byEmail[key]) {
-    db.byEmail[key] =
-      key === 'clara@area.library' ? createSeedListingsForDemo() : [];
+    db.byEmail[key] = createSeedListingsForDemo();
     writeAllDb(db);
   }
   return db.byEmail[key];
@@ -141,7 +93,6 @@ export function computeDerivedListingStats(listings = []) {
  */
 export function getAllPublicUserListedBooks() {
   const db = readAllDb();
-  ensureUserListings(db, 'clara@area.library');
   const all = [];
   Object.values(db.byEmail || {}).forEach((arr) => {
     if (Array.isArray(arr)) {

@@ -487,7 +487,7 @@ export default function DashboardShell({
                       {user?.name || 'Clara Bennett'}
                     </p>
                     <p style={{ fontSize: '11px', color: 'var(--adm-muted-fg)' }}>
-                      {user?.email || 'admin@yourdomain.com'}
+                      {user?.email || ''}
                     </p>
                   </div>
                   <button

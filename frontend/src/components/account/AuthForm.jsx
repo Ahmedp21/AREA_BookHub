@@ -5,14 +5,12 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Sparkles,
   Users,
 } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '../../context/RouterContext';
 import { ROLES } from '../../config/roles';
-import { DEMO_CREDENTIALS } from '../../services/accountService';
 import AdminPortalAuthSection from '../AdminPortalAuthSection';
 import styles from './AuthForm.module.css';
 
@@ -98,21 +96,6 @@ export default function AuthForm({
     }
   };
 
-  const handleDemoSignIn = async () => {
-    setFormError('');
-    setErrors({});
-    setSubmitting(true);
-    try {
-      const account = await signIn(DEMO_CREDENTIALS);
-      notify(`Signed in as ${account.name}`);
-      onSuccess?.(account);
-    } catch (err) {
-      setFormError(err.message || 'Could not sign in to demo account.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div className={styles.card}>
       <div className={styles.header}>
@@ -173,30 +156,7 @@ export default function AuthForm({
         />
       ) : (
         <>
-          {!isSignUp && (
-        <div className={styles.demoBox}>
-          <div className={styles.demoCopy}>
-            <p className={styles.demoTitle}>
-              <Sparkles size={15} aria-hidden="true" />
-              <span>Preview with a populated reader account</span>
-            </p>
-            <p className={styles.demoHint}>
-              Demo: <code>{DEMO_CREDENTIALS.email}</code> /{' '}
-              <code>{DEMO_CREDENTIALS.password}</code>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleDemoSignIn}
-            disabled={submitting}
-            className={styles.demoBtn}
-          >
-            Use Demo Account
-          </button>
-        </div>
-      )}
-
-      {formError && (
+          {formError && (
         <div className={styles.errorAlert} role="alert">
           {formError}
         </div>

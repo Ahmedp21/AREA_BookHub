@@ -24,25 +24,46 @@ import styles from '../../components/admin/AdminTheme.module.css';
 
 /* 1. Overview */
 export function HubOverviewSection({ data, onNavigate }) {
-  const { hub, bookings, availableEquipment, occupancyTrend } = data;
+  const { hub, bookings, availableEquipment, occupancyTrend, overview } = data;
   const isReadingSpace = hub.hubType === 'Reading Space';
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  const todaysBookings = bookings.filter((b) => b.date === todayStr && b.status !== 'Cancelled');
-  const upcomingBookings = bookings.filter((b) => b.date >= todayStr && b.status === 'Confirmed');
+  const todaysBookingsCount = overview
+    ? Number(overview.todaysBookings || 0)
+    : bookings.filter((b) => b.date === todayStr && b.status !== 'Cancelled').length;
+  const upcomingBookingsCount = overview
+    ? Number(overview.upcomingBookings || 0)
+    : bookings.filter((b) => b.date >= todayStr && b.status === 'Confirmed').length;
   const pendingCount = bookings.filter((b) => b.status === 'Pending').length;
-  const revenue = bookings
-    .filter((b) => b.status === 'Confirmed')
-    .reduce((s, b) => s + Number(b.totalPrice || 0), 0);
-
-  const equipInUse = isReadingSpace
-    ? 0
+  const revenue = overview
+    ? Number(overview.todaysRevenue || 0)
     : bookings
         .filter((b) => b.status === 'Confirmed')
-        .flatMap((b) => b.equipmentItems || [])
-        .reduce((s, e) => s + Number(e.bookedQuantity || 0), 0);
+        .reduce((s, b) => s + Number(b.totalPrice || 0), 0);
 
-  const lowEquip = isReadingSpace ? [] : availableEquipment.filter((e) => e.quantity <= 4);
+  const equipInUse = overview
+    ? Number(overview.equipmentInUse || 0)
+    : isReadingSpace
+      ? 0
+      : bookings
+          .filter((b) => b.status === 'Confirmed')
+          .flatMap((b) => b.equipmentItems || [])
+          .reduce((s, e) => s + Number(e.bookedQuantity || 0), 0);
+
+  const lowEquip = overview
+    ? (overview.lowEquipments || []).map((eq) => ({
+        availableEquipmentId: eq.availableEquipmentId,
+        name: eq.equipmentName,
+        quantity: eq.remainingQuantity,
+      }))
+    : isReadingSpace
+      ? []
+      : availableEquipment.filter((e) => e.quantity <= 4);
+
+  const calendarBookings =
+    overview?.upcomingCalendarBookings?.length
+      ? overview.upcomingCalendarBookings
+      : bookings.slice(0, 4);
 
   return (
     <div className={styles.pageStack}>
@@ -56,8 +77,8 @@ export function HubOverviewSection({ data, onNavigate }) {
       </div>
 
       <div className={styles.statsGrid}>
-        <StatCard label="Today's Bookings" value={todaysBookings.length} sublabel="Scheduled today" icon={<CalendarClock size={16} />} />
-        <StatCard label="Upcoming Bookings" value={upcomingBookings.length} sublabel="Confirmed sessions" icon={<Check size={16} />} />
+        <StatCard label="Today's Bookings" value={todaysBookingsCount} sublabel="Scheduled today" icon={<CalendarClock size={16} />} />
+        <StatCard label="Upcoming Bookings" value={upcomingBookingsCount} sublabel="Confirmed sessions" icon={<Check size={16} />} />
         <StatCard label="Revenue" value={`$${revenue.toFixed(0)}`} sublabel="Confirmed bookings" icon={<DollarSign size={16} />} />
         {!isReadingSpace && (
           <StatCard label="Equipment in Use" value={equipInUse} sublabel="Booked_Quantity total" icon={<Boxes size={16} />} />
@@ -99,12 +120,12 @@ export function HubOverviewSection({ data, onNavigate }) {
             </button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {bookings.length === 0 ? (
+            {calendarBookings.length === 0 ? (
               <p className={styles.pageSub}>
                 No reservations yet — your hub profile, rooms, and booking schedule are ready for neighborhood visitors.
               </p>
             ) : (
-              bookings.slice(0, 4).map((b) => (
+              calendarBookings.map((b) => (
                 <div
                   key={b.bookingId}
                   style={{
@@ -225,7 +246,7 @@ function HubAdministratorDetails({ adminUser, onSaveAdmin, onChangePassword }) {
   const [pwSuccess, setPwSuccess] = useState('');
   const [savingPw, setSavingPw] = useState(false);
 
-  const adminEmail = adminUser?.email || 'hub.admin@area.library';
+  const adminEmail = adminUser?.email || '';
   const adminUsername = adminUser?.username || adminEmail.split('@')[0];
   const registrationDate =
     adminUser?.readerCard?.joinDate || 'February 1, 2025';
@@ -984,11 +1005,18 @@ export function HubEquipmentSection({
       .reduce((s, i) => s + Number(i.bookedQuantity || 0), 0);
 
   const enriched = availableEquipment.map((ae) => {
-    const booked = getBookedQty(ae.equipmentId);
+    const hasBackendStats =
+      typeof ae.bookedQuantity === 'number' || typeof ae.freeNow === 'number';
+    const booked = hasBackendStats
+      ? Number(ae.bookedQuantity || 0)
+      : getBookedQty(ae.equipmentId);
+    const free = hasBackendStats
+      ? Number(ae.freeNow ?? Math.max(0, ae.quantity - booked))
+      : Math.max(0, ae.quantity - booked);
     return {
       ...ae,
       booked,
-      free: Math.max(0, ae.quantity - booked),
+      free,
     };
   });
 

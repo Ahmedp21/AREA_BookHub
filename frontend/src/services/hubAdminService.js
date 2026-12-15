@@ -1,10 +1,328 @@
 import { venueRegistry } from './venueRegistry';
-import { HUB_TYPES, normalizeHubType } from '../config/roles';
+import { HUB_TYPES, normalizeHubType, normalizeRole, ROLES } from '../config/roles';
 import { sendBookingCancellationNotice } from './bookCatalogService';
 import { canCancelBooking } from '../utils/reservationCancellation.js';
+import {
+  apiRequest,
+  getStoredApiAccount,
+  isApiSessionActive,
+  updateStoredApiAccount,
+} from './apiClient.js';
 
 const HUB_STORAGE_KEY = 'area_hub_admin_db_v1';
+const LISTING_UI_KEY = 'area_hub_admin_listing_ui_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
+
+function isHubAdminApiMode() {
+  return (
+    isApiSessionActive() &&
+    normalizeRole(getStoredApiAccount()) === ROLES.HUB_ADMIN
+  );
+}
+
+function readListingUiOverlay() {
+  try {
+    const raw = localStorage.getItem(LISTING_UI_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeListingUiMetadata(listingId, payload) {
+  if (listingId === undefined || listingId === null) return;
+  try {
+    const overlay = readListingUiOverlay();
+    const previous = overlay[String(listingId)] || {};
+    overlay[String(listingId)] = {
+      ...previous,
+      type: payload.type ?? previous.type,
+      startTime: payload.startTime ?? previous.startTime,
+      endTime: payload.endTime ?? previous.endTime,
+    };
+    localStorage.setItem(LISTING_UI_KEY, JSON.stringify(overlay));
+  } catch {
+    // Optional GUI-only metadata; ignore storage errors.
+  }
+}
+
+function toDateString(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.slice(0, 10);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function toTimeString(value) {
+  if (!value) return '';
+  const text = String(value);
+  const match = text.match(/^(\d{1,2}):(\d{2})/);
+  if (match) return `${match[1].padStart(2, '0')}:${match[2]}`;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return text;
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function offsetDateString(startDate, days) {
+  const base = new Date(`${startDate}T12:00:00`);
+  if (Number.isNaN(base.getTime())) return toDateString(startDate);
+  base.setDate(base.getDate() + days);
+  return toDateString(base);
+}
+
+function mapAdminUser(adminDetails, fallback) {
+  const details = adminDetails || {};
+  const email = details.email || fallback?.email || '';
+  return {
+    name: details.name || fallback?.name || '',
+    phone: details.phone || fallback?.phone || '',
+    address: details.address || fallback?.address || '',
+    city: details.city || fallback?.city || '',
+    email,
+    username: details.username || fallback?.username || email.split('@')[0] || '',
+    registrationDate: details.registrationDate || '',
+    accountStatus: details.accountStatus || fallback?.readerCard?.status || 'Active',
+    readerCard: {
+      joinDate: details.registrationDate
+        ? toDateString(details.registrationDate)
+        : fallback?.readerCard?.joinDate || '',
+      status: details.accountStatus || fallback?.readerCard?.status || 'Active',
+    },
+  };
+}
+
+function toApiEquipmentId(rawId) {
+  const direct = Number(rawId);
+  if (Number.isFinite(direct) && direct > 0) return direct;
+  const digits = String(rawId ?? '').replace(/\D/g, '');
+  const parsed = digits ? Number(digits) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+async function loadApiDashboard(activeHubId, requiredHubType) {
+  const hubType = requiredHubType ? normalizeHubType(requiredHubType) : HUB_TYPES.HOBBY;
+  const attached = await apiRequest('/api/HubAdmin/attached-hubs');
+  if (!Array.isArray(attached) || attached.length === 0) {
+    throw new Error('No hubs are attached to this administrator account.');
+  }
+
+  const assignedHubs = attached.map((item) => ({
+    hubId: String(item.hubId),
+    hubName: item.hubName || `Hub #${item.hubId}`,
+    hubType,
+  }));
+  const hubMeta =
+    assignedHubs.find((item) => item.hubId === String(activeHubId)) ||
+    assignedHubs[0];
+  const hubId = hubMeta.hubId;
+  const encodedHubId = encodeURIComponent(hubId);
+
+  const [profile, overviewRaw, roomsRaw, allCategoriesRaw, hubCategoriesRaw, equipmentRaw, listingsRaw, reservationsRaw] =
+    await Promise.all([
+      apiRequest(`/api/HubAdmin/${encodedHubId}/profile`),
+      apiRequest(`/api/HubAdmin/${encodedHubId}/overview`).catch(() => null),
+      apiRequest(`/api/HubAdmin/${encodedHubId}/rooms`),
+      apiRequest('/api/HubAdmin/categories'),
+      apiRequest(`/api/HubAdmin/${encodedHubId}/categories`),
+      apiRequest(`/api/HubAdmin/${encodedHubId}/equipments`),
+      apiRequest(`/api/HubAdmin/${encodedHubId}/listings`),
+      apiRequest(`/api/HubAdmin/${encodedHubId}/reservations`),
+    ]);
+
+  const adminUser = mapAdminUser(
+    profile?.administratorDetails,
+    getStoredApiAccount()
+  );
+  const locations = Array.isArray(profile?.locations)
+    ? profile.locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+    : [];
+  const hub = {
+    hubId: String(profile?.hubId ?? hubId),
+    hubName: profile?.hubName || hubMeta.hubName,
+    phone: profile?.phone || '',
+    openingHours: profile?.openingHours || '',
+    location: locations[0] || '',
+    locations,
+    hubType,
+    administratorDetails: profile?.administratorDetails || null,
+  };
+
+  const rooms = (roomsRaw || []).map((room) => {
+    const roomName = room.roomName || '';
+    return {
+      roomId: roomName,
+      name: roomName,
+      capacity: Number(room.capacity) || 0,
+      pricePerHour: Number(room.pricePerHour) || 0,
+      hubId: hub.hubId,
+    };
+  });
+  const roomByName = new Map(rooms.map((room) => [room.name, room]));
+
+  const attachedCategoryIds = new Set(
+    (hubCategoriesRaw || []).map((category) => String(category.categoryId))
+  );
+  const hobbyCategories = (allCategoriesRaw || []).map((category) => ({
+    categoryId: String(category.categoryId),
+    name: category.categoryName || '',
+    description: category.description || '',
+    attachedHubIds: attachedCategoryIds.has(String(category.categoryId))
+      ? [hub.hubId]
+      : [],
+  }));
+
+  const availableEquipment = (equipmentRaw || []).map((item) => ({
+    availableEquipmentId: String(item.availableEquipmentId),
+    hubId: hub.hubId,
+    equipmentId: String(item.equipmentId),
+    name: item.equipmentName || `Equipment #${item.equipmentId}`,
+    quantity: Number(item.quantity) || 0,
+    pricePerHour: Number(item.pricePerHour) || 0,
+    bookedQuantity: Number(item.bookedQuantity) || 0,
+    freeNow: Number(item.freeNow) || 0,
+  }));
+  const equipmentNameById = new Map(
+    availableEquipment.map((item) => [item.equipmentId, item.name])
+  );
+
+  const listingUiOverlay = readListingUiOverlay();
+  const listedBookings = (listingsRaw || []).map((listing) => {
+    const listingId = String(listing.listingId);
+    const roomName = listing.roomName || '';
+    const room = roomByName.get(roomName);
+    const uiMeta = listingUiOverlay[listingId] || {};
+    const isClosed = Boolean(listing.isClosed);
+    return {
+      listingId,
+      hubId: String(listing.hubId ?? hub.hubId),
+      roomId: roomName,
+      type: uiMeta.type || 'Room',
+      date: toDateString(listing.date),
+      startTime: uiMeta.startTime || '10:00',
+      endTime: uiMeta.endTime || '12:00',
+      availablePlaces: Number(listing.availablePlaces) || 0,
+      capacity: room?.capacity ?? (Number(listing.availablePlaces) || 0),
+      price: Number(listing.price) || 0,
+      status: isClosed ? 'Closed' : 'Open',
+      isClosed,
+    };
+  });
+
+  const bookings = (reservationsRaw || []).map((reservation) => ({
+    bookingId: String(reservation.bookingId),
+    listingId: String(reservation.listingId ?? ''),
+    hubId: hub.hubId,
+    clientId: reservation.clientId,
+    roomName: reservation.roomName || '',
+    clientName: reservation.clientName || '',
+    clientEmail: reservation.clientEmail || '',
+    date: toDateString(reservation.date),
+    startTime: toTimeString(reservation.startTime),
+    endTime: toTimeString(reservation.endTime),
+    totalPrice: Number(reservation.totalPrice) || 0,
+    bookingType: reservation.bookingType || 'Hobby_Booking',
+    // HubReservationDTO does not expose status yet; the Hub Admin cancel
+    // endpoint only allows confirmed reservations, so surface that state.
+    status: reservation.status || 'Confirmed',
+    equipmentItems: (reservation.bookedEquipments || []).map((item) => {
+      const equipmentKey = String(item.availableEquipmentId);
+      return {
+        equipmentId: equipmentKey,
+        name:
+          equipmentNameById.get(equipmentKey) || `Equipment #${equipmentKey}`,
+        bookedQuantity: Number(item.quantity) || 0,
+        pricePerHour: Number(item.pricePerHour) || 0,
+      };
+    }),
+  }));
+
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const trendByDate = new Map();
+  for (const item of overviewRaw?.weeklyBookings || []) {
+    const date = toDateString(item.date);
+    if (!date) continue;
+    const day = new Date(`${date}T12:00:00`);
+    trendByDate.set(date, {
+      date,
+      name: Number.isNaN(day.getTime()) ? date : dayNames[day.getDay()],
+      bookings: Number(item.bookingsCount) || 0,
+      revenue: trendByDate.get(date)?.revenue || 0,
+    });
+  }
+  for (const item of overviewRaw?.weeklyRevenue || []) {
+    const date = toDateString(item.date);
+    if (!date) continue;
+    const day = new Date(`${date}T12:00:00`);
+    const entry = trendByDate.get(date) || {
+      date,
+      name: Number.isNaN(day.getTime()) ? date : dayNames[day.getDay()],
+      bookings: 0,
+      revenue: 0,
+    };
+    entry.revenue = Number(item.revenue) || 0;
+    trendByDate.set(date, entry);
+  }
+  const occupancyTrend = [...trendByDate.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((entry) => ({
+      name: entry.name,
+      bookings: entry.bookings,
+      revenue: entry.revenue,
+    }));
+
+  const overview = overviewRaw
+    ? {
+        todaysBookings: Number(overviewRaw.todaysBookings) || 0,
+        upcomingBookings: Number(overviewRaw.upcomingBookings) || 0,
+        todaysRevenue: Number(overviewRaw.todaysRevenue) || 0,
+        equipmentInUse: Number(overviewRaw.equipmentInUse) || 0,
+        lowEquipments: (overviewRaw.lowEquipments || []).map((item) => ({
+          availableEquipmentId: String(item.availableEquipmentId),
+          equipmentName: item.equipmentName || '',
+          remainingQuantity: Number(item.remainingQuantity) || 0,
+        })),
+        upcomingCalendarBookings: (overviewRaw.upcomingCalendarBookings || []).map((item) => ({
+          bookingId: String(item.bookingId),
+          roomName: item.roomName || '',
+          clientName: item.clientName || '',
+          date: toDateString(item.date),
+          startTime: toTimeString(item.startTime),
+          endTime: toTimeString(item.endTime),
+        })),
+      }
+    : null;
+
+  const scheduleSlots = listedBookings.map((slot) => ({
+    ...slot,
+    hubName: hub.hubName,
+    hubType,
+  }));
+
+  return {
+    hub,
+    adminUser,
+    assignedHubs,
+    rooms,
+    scheduleRooms: rooms,
+    // Equipment catalog has no backend endpoint yet; keep the GUI catalog.
+    equipmentCatalog: loadDb().equipmentCatalog || [],
+    availableEquipment,
+    hobbyCategories,
+    listedBookings,
+    scheduleSlots,
+    bookings,
+    // Notifications remain GUI/local-only until the backend exposes them.
+    notifications: [],
+    occupancyTrend,
+    overview,
+  };
+}
 
 function offsetDate(days) {
   const d = new Date();
@@ -130,7 +448,7 @@ function createInitialHubDb() {
         roomId: 'rm-1',
         roomName: 'North Window Easel Studio',
         clientName: 'Clara Vance',
-        clientEmail: 'clara@area.library',
+        clientEmail: '',
         date: today,
         startTime: '10:00',
         endTime: '12:00',
@@ -149,7 +467,7 @@ function createInitialHubDb() {
         roomId: 'rm-1',
         roomName: 'North Window Easel Studio',
         clientName: 'Tomasz Kowalski',
-        clientEmail: 'tomasz@area.library',
+        clientEmail: '',
         date: today,
         startTime: '10:00',
         endTime: '12:00',
@@ -167,7 +485,7 @@ function createInitialHubDb() {
         roomId: 'rm-2',
         roomName: 'Oak Stitch & Yarn Table',
         clientName: 'Marta Lindqvist',
-        clientEmail: 'marta@area.library',
+        clientEmail: '',
         date: tomorrow,
         startTime: '14:00',
         endTime: '16:00',
@@ -185,7 +503,7 @@ function createInitialHubDb() {
         roomId: 'rm-3',
         roomName: 'Ceramics & Wash Sink Nook',
         clientName: 'Elena Rostova',
-        clientEmail: 'elena@area.library',
+        clientEmail: '',
         date: day3,
         startTime: '11:00',
         endTime: '13:00',
@@ -201,7 +519,7 @@ function createInitialHubDb() {
         roomId: 'rm-4',
         roomName: 'Mezzanine Quiet Bay',
         clientName: 'Dr. Nadia Farid',
-        clientEmail: 'nadia@area.library',
+        clientEmail: '',
         date: today,
         startTime: '11:00',
         endTime: '13:00',
@@ -285,11 +603,21 @@ export const hubAdminService = {
     return Object.values(loadDb().hubs);
   },
 
+  isApiMode() {
+    return isHubAdminApiMode();
+  },
+
   async loadDashboard(
     assignedHubIds = ['hub-willow', 'hub-riverside'],
     activeHubId = null,
     { simulateError = false, requiredHubType = '' } = {}
   ) {
+    if (isHubAdminApiMode()) {
+      if (simulateError) {
+        throw new Error('Could not reach Hub management service.');
+      }
+      return loadApiDashboard(activeHubId, requiredHubType);
+    }
     await delay(180);
     if (simulateError) {
       throw new Error('Could not reach Hub management service.');
@@ -452,6 +780,23 @@ export const hubAdminService = {
   },
 
   async updateHubProfile(hubId, updates) {
+    if (isHubAdminApiMode()) {
+      const primary = String(updates.location || '').trim();
+      const submitted = Array.isArray(updates.locations) ? updates.locations : [];
+      const locations = Array.from(
+        new Set([primary, ...submitted].map((entry) => String(entry || '').trim()).filter(Boolean))
+      );
+      await apiRequest(`/api/HubAdmin/${encodeURIComponent(hubId)}/profile`, {
+        method: 'PUT',
+        body: {
+          hubName: String(updates.hubName || '').trim(),
+          phone: String(updates.phone || '').trim(),
+          openingHours: String(updates.openingHours || '').trim(),
+          locations,
+        },
+      });
+      return { ...updates, hubId, location: locations[0] || '', locations };
+    }
     await delay(140);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
@@ -495,6 +840,29 @@ export const hubAdminService = {
   },
 
   async saveRoom(hubId, payload, existingRoomId = null) {
+    if (isHubAdminApiMode()) {
+      const capacity = Number(payload.capacity);
+      const pricePerHour = Number(payload.pricePerHour);
+      if (existingRoomId) {
+        await apiRequest(
+          `/api/HubAdmin/${encodeURIComponent(hubId)}/rooms/${encodeURIComponent(existingRoomId)}`,
+          {
+            method: 'PUT',
+            body: { capacity, pricePerHour },
+          }
+        );
+      } else {
+        await apiRequest(`/api/HubAdmin/${encodeURIComponent(hubId)}/rooms`, {
+          method: 'POST',
+          body: {
+            roomName: String(payload.name || '').trim(),
+            capacity,
+            pricePerHour,
+          },
+        });
+      }
+      return true;
+    }
     await delay(130);
     const db = loadDb();
     if (existingRoomId) {
@@ -524,7 +892,17 @@ export const hubAdminService = {
     return db.rooms;
   },
 
-  async deleteRoom(roomId) {
+  async deleteRoom(hubIdOrRoomId, maybeRoomId) {
+    if (isHubAdminApiMode()) {
+      const hubId = hubIdOrRoomId;
+      const roomId = maybeRoomId;
+      await apiRequest(
+        `/api/HubAdmin/${encodeURIComponent(hubId)}/rooms/${encodeURIComponent(roomId)}`,
+        { method: 'DELETE' }
+      );
+      return true;
+    }
+    const roomId = maybeRoomId ?? hubIdOrRoomId;
     await delay(120);
     const db = loadDb();
     db.rooms = db.rooms.filter((r) => r.roomId !== roomId);
@@ -533,6 +911,19 @@ export const hubAdminService = {
   },
 
   async toggleCategoryAttach(hubId, categoryId) {
+    if (isHubAdminApiMode()) {
+      const attachedRaw = await apiRequest(
+        `/api/HubAdmin/${encodeURIComponent(hubId)}/categories`
+      );
+      const isAttached = (attachedRaw || []).some(
+        (category) => String(category.categoryId) === String(categoryId)
+      );
+      await apiRequest(
+        `/api/HubAdmin/${encodeURIComponent(hubId)}/categories/${encodeURIComponent(categoryId)}`,
+        { method: isAttached ? 'DELETE' : 'POST' }
+      );
+      return true;
+    }
     await delay(110);
     const db = loadDb();
     db.hobbyCategories = db.hobbyCategories.map((c) => {
@@ -550,6 +941,34 @@ export const hubAdminService = {
   },
 
   async createHobbyCategory(hubId, { name, description }) {
+    if (isHubAdminApiMode()) {
+      const trimmedName = String(name || '').trim();
+      const trimmedDescription = String(description || '').trim();
+      const response = await apiRequest('/api/HubAdmin/categories', {
+        method: 'POST',
+        body: {
+          categoryName: trimmedName,
+          description: trimmedDescription,
+        },
+      });
+      const categoryId =
+        typeof response === 'number'
+          ? response
+          : response?.categoryId ?? response?.id;
+      if (categoryId === undefined || categoryId === null) {
+        throw new Error('Category was created but the server did not return its id.');
+      }
+      await apiRequest(
+        `/api/HubAdmin/${encodeURIComponent(hubId)}/categories/${encodeURIComponent(categoryId)}`,
+        { method: 'POST' }
+      );
+      return {
+        categoryId: String(categoryId),
+        name: trimmedName,
+        description: trimmedDescription,
+        attachedHubIds: [String(hubId)],
+      };
+    }
     await delay(130);
     const db = loadDb();
     const newCat = {
@@ -572,6 +991,29 @@ export const hubAdminService = {
   },
 
   async saveAvailableEquipment(hubId, payload, existingAvailId = null) {
+    if (isHubAdminApiMode()) {
+      const quantity = Number(payload.quantity);
+      const pricePerHour = Number(payload.pricePerHour);
+      if (existingAvailId) {
+        await apiRequest(
+          `/api/HubAdmin/equipments/${encodeURIComponent(existingAvailId)}`,
+          {
+            method: 'PUT',
+            body: { quantity, pricePerHour },
+          }
+        );
+      } else {
+        const equipmentId = toApiEquipmentId(payload.equipmentId);
+        if (!equipmentId) {
+          throw new Error('Select a valid equipment catalog item.');
+        }
+        await apiRequest(`/api/HubAdmin/${encodeURIComponent(hubId)}/equipments`, {
+          method: 'POST',
+          body: { equipmentId, quantity, pricePerHour },
+        });
+      }
+      return true;
+    }
     await delay(130);
     const db = loadDb();
     const bookedQty = this.getBookedEquipmentCount(db, hubId, payload.equipmentId);
@@ -617,6 +1059,51 @@ export const hubAdminService = {
   },
 
   async saveListedBooking(hubId, payload, existingId = null) {
+    if (isHubAdminApiMode()) {
+      const roomName = String(payload.roomName || payload.roomId || '').trim();
+      if (!roomName) {
+        throw new Error('Select a room or space that belongs to the selected hub.');
+      }
+      const availablePlaces = Number(payload.availablePlaces ?? payload.capacity);
+      const price = Number(payload.price);
+      if (!Number.isFinite(availablePlaces) || availablePlaces <= 0) {
+        throw new Error('Available places must be greater than zero.');
+      }
+      if (existingId) {
+        await apiRequest(
+          `/api/HubAdmin/listings/${encodeURIComponent(existingId)}`,
+          {
+            method: 'PUT',
+            body: {
+              availablePlaces,
+              price: Number.isFinite(price) ? price : 0,
+            },
+          }
+        );
+        writeListingUiMetadata(existingId, payload);
+        return true;
+      }
+      const response = await apiRequest(
+        `/api/HubAdmin/${encodeURIComponent(hubId)}/slots`,
+        {
+          method: 'POST',
+          body: {
+            roomName,
+            date: toDateString(payload.date),
+            availablePlaces,
+            price: Number.isFinite(price) ? price : 0,
+          },
+        }
+      );
+      const listingId =
+        typeof response === 'number'
+          ? response
+          : response?.listingId ?? response?.id;
+      if (listingId !== undefined && listingId !== null) {
+        writeListingUiMetadata(listingId, payload);
+      }
+      return true;
+    }
     await delay(130);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
@@ -670,6 +1157,61 @@ export const hubAdminService = {
   },
 
   async bulkCreateRecurringSlots(hubId, { roomId, type, startDate, daysCount, startTime, endTime, availablePlaces, capacity, price }) {
+    if (isHubAdminApiMode()) {
+      const roomName = String(roomId || '').trim();
+      if (!roomName) {
+        throw new Error('Select a room or space that belongs to the selected hub.');
+      }
+      const count = Math.max(1, Math.min(14, Number(daysCount) || 1));
+      const places = Number(availablePlaces ?? capacity);
+      const numericPrice = Number(price);
+      if (!Number.isFinite(places) || places <= 0) {
+        throw new Error('Available places must be greater than zero.');
+      }
+      const created = [];
+      for (let index = 0; index < count; index += 1) {
+        const date = offsetDateString(startDate, index);
+        try {
+          const response = await apiRequest(
+            `/api/HubAdmin/${encodeURIComponent(hubId)}/slots`,
+            {
+              method: 'POST',
+              body: {
+                roomName,
+                date,
+                availablePlaces: places,
+                price: Number.isFinite(numericPrice) ? numericPrice : 0,
+              },
+            }
+          );
+          const listingId =
+            typeof response === 'number'
+              ? response
+              : response?.listingId ?? response?.id;
+          if (listingId !== undefined && listingId !== null) {
+            writeListingUiMetadata(listingId, { type, startTime, endTime });
+          }
+          created.push({
+            listingId: String(listingId ?? ''),
+            hubId: String(hubId),
+            roomId: roomName,
+            type,
+            date,
+            startTime,
+            endTime,
+            availablePlaces: places,
+            capacity: Number(capacity) || places,
+            price: numericPrice,
+            status: 'Open',
+          });
+        } catch (err) {
+          throw new Error(
+            `${err.message} (${created.length} of ${count} slot(s) were created before this error.)`
+          );
+        }
+      }
+      return created;
+    }
     await delay(160);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
@@ -712,7 +1254,15 @@ export const hubAdminService = {
     return created;
   },
 
-  async toggleSlotStatus(listingId) {
+  async toggleSlotStatus(listingId, currentStatus) {
+    if (isHubAdminApiMode()) {
+      const action = currentStatus === 'Closed' ? 'open' : 'close';
+      await apiRequest(
+        `/api/HubAdmin/listings/${encodeURIComponent(listingId)}/${action}`,
+        { method: 'PATCH' }
+      );
+      return true;
+    }
     await delay(110);
     const db = loadDb();
     db.listedBookings = db.listedBookings.map((s) =>
@@ -725,6 +1275,13 @@ export const hubAdminService = {
   },
 
   async cancelBooking(bookingId) {
+    if (isHubAdminApiMode()) {
+      await apiRequest(
+        `/api/HubAdmin/reservations/${encodeURIComponent(bookingId)}/cancel`,
+        { method: 'PATCH' }
+      );
+      return true;
+    }
     await delay(140);
     const db = loadDb();
     const target = db.bookings.find((b) => b.bookingId === bookingId);
@@ -754,6 +1311,56 @@ export const hubAdminService = {
       startTime: target.startTime,
     });
     return db.bookings;
+  },
+
+  async updateAdministratorDetails(payload, existingAdmin = null) {
+    if (!isHubAdminApiMode()) {
+      throw new Error('Administrator profile updates require a backend Hub Admin session.');
+    }
+    const name = String(payload.name || '').trim();
+    const parts = name.split(/\s+/).filter(Boolean);
+    const fname = parts[0] || name;
+    const lname = parts.slice(1).join(' ');
+    const storedAccount = getStoredApiAccount();
+    const existing = existingAdmin || {};
+    const email = existing.email || storedAccount?.email || '';
+    const userName = existing.username || email;
+    const body = {
+      fname,
+      lname,
+      phoneNumber: String(payload.phone || '').trim(),
+      street: String(payload.address || '').trim(),
+      city: String(payload.city || '').trim(),
+      email,
+      userName,
+    };
+    await apiRequest('/api/HubAdmin/administrator-details', {
+      method: 'PUT',
+      body,
+    });
+    updateStoredApiAccount({
+      name,
+      phone: body.phoneNumber,
+      address: body.street,
+      city: body.city,
+    });
+    return body;
+  },
+
+  async changeAdminPassword(payload) {
+    if (!isHubAdminApiMode()) {
+      throw new Error('Password changes require a backend Hub Admin session.');
+    }
+    const newPassword = payload.newPassword;
+    await apiRequest('/api/HubAdmin/change-password', {
+      method: 'PUT',
+      body: {
+        currentPassword: payload.currentPassword,
+        newPassword,
+        confirmNewPassword: payload.confirmPassword || newPassword,
+      },
+    });
+    return true;
   },
 
   markAllNotificationsRead(hubId = 'hub-willow') {

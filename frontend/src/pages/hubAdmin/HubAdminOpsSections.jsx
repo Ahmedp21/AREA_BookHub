@@ -332,7 +332,7 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              onClick={() => onToggleSlot(s.listingId)}
+              onClick={() => onToggleSlot(s.listingId, s.status)}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
             >
               {s.status === 'Open' ? 'Close' : 'Open'}
