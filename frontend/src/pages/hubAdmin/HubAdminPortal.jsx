@@ -400,6 +400,14 @@ export default function HubAdminPortal({
         <HubReservationsSection
           isReadingSpace={isReadingSpace}
           bookings={data.bookings}
+          onGetReservationDetails={async (bookingId) => {
+            try {
+              return await hubAdminService.getReservationDetails(bookingId);
+            } catch (err) {
+              notify(err.message || 'Could not load reservation details.', 'error');
+              return null;
+            }
+          }}
           onCancelBooking={async (bookingId) => {
             if (blockIfReadOnly()) return false;
             try {

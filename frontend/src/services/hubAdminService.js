@@ -1077,6 +1077,7 @@ export const hubAdminService = {
             body: {
               availablePlaces,
               price: Number.isFinite(price) ? price : 0,
+              date: toDateString(payload.date),
             },
           }
         );
@@ -1272,6 +1273,39 @@ export const hubAdminService = {
     );
     saveDb(db);
     return db.listedBookings;
+  },
+
+  async getReservationDetails(bookingId) {
+    if (isHubAdminApiMode()) {
+      const reservation = await apiRequest(
+        `/api/HubAdmin/reservations/${encodeURIComponent(bookingId)}`
+      );
+      return {
+        bookingId: String(reservation.bookingId),
+        roomName: reservation.roomName || '',
+        clientName: reservation.clientName || '',
+        date: toDateString(reservation.date),
+        startTime: toTimeString(reservation.startTime),
+        endTime: toTimeString(reservation.endTime),
+        totalPrice: Number(reservation.totalPrice) || 0,
+        equipmentItems: (reservation.bookedEquipments || []).map((item) => {
+          const equipmentId = String(item.availableEquipmentId);
+          return {
+            equipmentId,
+            name: `Equipment #${equipmentId}`,
+            bookedQuantity: Number(item.quantity) || 0,
+            pricePerHour: Number(item.pricePerHour) || 0,
+          };
+        }),
+      };
+    }
+
+    await delay(100);
+    const reservation = loadDb().bookings.find(
+      (booking) => String(booking.bookingId) === String(bookingId)
+    );
+    if (!reservation) throw new Error('Booking not found.');
+    return reservation;
   },
 
   async cancelBooking(bookingId) {
