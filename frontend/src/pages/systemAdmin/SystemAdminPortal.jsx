@@ -10,6 +10,7 @@ import {
   UserCog,
 } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { ROLES } from '../../config/roles';
 import { Skeleton } from '../../components/admin/AdminPrimitives';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
@@ -43,10 +44,10 @@ const VALID_ADMIN_SECTIONS = new Set([
 ]);
 
 const ROLE_DISPLAY_LABELS = {
-  system_admin: 'System Admin',
-  library_admin: 'Library Admin',
-  hub_admin: 'Hub Admin',
-  client: 'Client',
+  [ROLES.SYSTEM_ADMIN]: 'System Admin',
+  [ROLES.LIBRARY_ADMIN]: 'Library Admin',
+  [ROLES.HUB_ADMIN]: 'Hub Admin',
+  [ROLES.CLIENT]: 'Client',
 };
 
 function sectionFromPathname(pathname) {

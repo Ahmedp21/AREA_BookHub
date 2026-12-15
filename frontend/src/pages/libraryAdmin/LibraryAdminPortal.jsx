@@ -115,8 +115,8 @@ export default function LibraryAdminPortal() {
     );
   }
 
-  const overdueCount = data.rents.filter((r) => r.Status === 'Overdue').length;
-  const pendingCount = data.rents.filter((r) => r.Status === 'Pending').length;
+  const overdueCount = data.rents.filter((r) => r.status === 'Overdue').length;
+  const pendingCount = data.rents.filter((r) => r.status === 'Pending').length;
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -143,15 +143,15 @@ export default function LibraryAdminPortal() {
     <AdminLayout
       roleBadge="Library Admin"
       roleTitle="Library Administrator"
-      scopeLabel={data.library.Name}
+      scopeLabel={data.library.name}
       pageTitle={activeNav.label}
-      breadcrumb={`Library Admin / ${data.library.Name} / ${activeNav.label}`}
+      breadcrumb={`Library Admin / ${data.library.name} / ${activeNav.label}`}
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
       notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = libraryAdminService.markAllNotificationsRead(data.library.Library_ID);
+        const nextNotifs = libraryAdminService.markAllNotificationsRead(data.library.libraryId);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
         dismissApprovalNotice();
         notify('Notifications marked read');
@@ -215,7 +215,7 @@ export default function LibraryAdminPortal() {
           adminUser={user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.updateLibraryProfile(data.library.Library_ID, updates);
+            await libraryAdminService.updateLibraryProfile(data.library.libraryId, updates);
             notify('Library profile updated');
             await loadData();
           }}
@@ -242,7 +242,7 @@ export default function LibraryAdminPortal() {
             await libraryAdminService.saveBook(
               payload,
               existingId,
-              data.library.Library_ID,
+              data.library.libraryId,
               listingPayload
             );
             notify(existingId ? 'Book updated' : 'Book added to catalog');
@@ -304,7 +304,7 @@ export default function LibraryAdminPortal() {
             if (blockIfReadOnly()) return;
             try {
               await libraryAdminService.updateRentStatus(rentRecord, nextStatus);
-              notify(`Rental for "${rentRecord.Book_Title}" marked ${nextStatus}`);
+              notify(`Rental for "${rentRecord.bookTitle}" marked ${nextStatus}`);
               await loadData();
             } catch (err) {
               notify(err.message, 'error');
@@ -312,7 +312,7 @@ export default function LibraryAdminPortal() {
           }}
           onCreateRent={async (payload) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.createRentRecord(payload, data.library.Library_ID);
+            await libraryAdminService.createRentRecord(payload, data.library.libraryId);
             notify('Rental created');
             await loadData();
           }}

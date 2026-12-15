@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
+import { ROLES } from '../config/roles';
 import styles from './AuthForms.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -72,7 +73,7 @@ export default function SignUpForm({
         email: email.trim(),
         phone: phone.trim(),
         password,
-        userType: 'client',
+        userType: ROLES.CLIENT,
       });
       notify(`Welcome to AREA, ${account.name}!`);
       const rawRedirect = searchParams.get('redirect');

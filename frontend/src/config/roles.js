@@ -4,16 +4,17 @@
  */
 
 export const ROLES = {
-  SYSTEM_ADMIN: 'system_admin',
-  LIBRARY_ADMIN: 'library_admin',
-  HUB_ADMIN: 'hub_admin',
-  CLIENT: 'client',
-  PROVIDER: 'provider',
+  SYSTEM_ADMIN: 'SystemAdmin',
+  LIBRARY_ADMIN: 'LibraryAdmin',
+  HUB_ADMIN: 'HubAdmin',
+  CLIENT: 'Client',
+  // Backend providers are Clients/private sellers; keep the alias aligned with the API role.
+  PROVIDER: 'Client',
 };
 
 export const HUB_TYPES = {
-  HOBBY: 'Hobby_Hub',
-  READING_SPACE: 'Reading_Space_Hub',
+  HOBBY: 'Hobby Hub',
+  READING_SPACE: 'Reading Space',
 };
 
 export const ADMIN_ENV_EMAILS = {
@@ -46,8 +47,6 @@ export const ADMIN_ENV_EMAILS = {
 
 export const PUBLIC_SIGNUP_USER_TYPES = [
   { value: ROLES.CLIENT, label: 'Client' },
-  { value: ROLES.LIBRARY_ADMIN, label: 'Library Admin' },
-  { value: ROLES.HUB_ADMIN, label: 'Hub Admin' },
 ];
 
 export const ROLE_LABELS = {
@@ -55,20 +54,28 @@ export const ROLE_LABELS = {
   [ROLES.LIBRARY_ADMIN]: 'Library Admin',
   [ROLES.HUB_ADMIN]: 'Hub Admin',
   [ROLES.CLIENT]: 'Client',
-  [ROLES.PROVIDER]: 'Provider',
 };
+
+function isReadingSpaceHubType(value) {
+  const low = String(value || '').trim().toLowerCase();
+  return (
+    low === HUB_TYPES.READING_SPACE.toLowerCase() ||
+    low === 'reading space hub' ||
+    low === 'reading_space_hub'
+  );
+}
+
+export function normalizeHubType(value) {
+  return isReadingSpaceHubType(value) ? HUB_TYPES.READING_SPACE : HUB_TYPES.HOBBY;
+}
 
 export function getHubAdminType(userOrType) {
   if (typeof userOrType === 'string') {
-    return userOrType === HUB_TYPES.READING_SPACE
-      ? HUB_TYPES.READING_SPACE
-      : HUB_TYPES.HOBBY;
+    return normalizeHubType(userOrType);
   }
   const hubType =
     userOrType?.hubAdminType || userOrType?.pendingVenueApplication?.hubType;
-  return hubType === HUB_TYPES.READING_SPACE
-    ? HUB_TYPES.READING_SPACE
-    : HUB_TYPES.HOBBY;
+  return normalizeHubType(hubType);
 }
 
 /**
@@ -80,22 +87,25 @@ export function normalizeRole(userOrRole) {
     typeof userOrRole === 'string'
       ? userOrRole
       : userOrRole.role || userOrRole.userType || '';
-  const low = String(raw).trim().toLowerCase();
+  const compact = String(raw).trim().toLowerCase().replace(/[\s_-]+/g, '');
 
-  if (low === 'system_admin' || low === 'system_administrator') {
+  if (compact === 'systemadmin' || compact === 'systemadministrator') {
     return ROLES.SYSTEM_ADMIN;
   }
-  if (low === 'library_admin' || low === 'library_administrator') {
+  if (compact === 'libraryadmin' || compact === 'libraryadministrator') {
     return ROLES.LIBRARY_ADMIN;
   }
   if (
-    low === 'hub_admin' ||
-    low === 'hobby_space_administrator' ||
-    low === 'hub_administrator'
+    compact === 'hubadmin' ||
+    compact === 'hubadministrator' ||
+    compact === 'hobbyhubadmin' ||
+    compact === 'hobbyspaceadmin' ||
+    compact === 'hobbyspaceadministrator' ||
+    compact === 'readingspaceadmin'
   ) {
     return ROLES.HUB_ADMIN;
   }
-  if (low === 'provider') {
+  if (compact === 'provider') {
     return ROLES.PROVIDER;
   }
 

@@ -4,6 +4,8 @@
  * public storefront views stay synchronized immediately.
  */
 
+import { HUB_TYPES, normalizeHubType } from '../config/roles.js';
+
 const STOREFRONT_VENUES_KEY = 'area_approved_storefront_venues_v1';
 
 function readStore() {
@@ -59,25 +61,25 @@ export const venueRegistry = {
   },
 
   upsertApprovedLibrary(payload) {
-    if (!payload?.Library_ID) return null;
+    if (!payload?.libraryId) return null;
     const store = readStore();
-    const id = String(payload.Library_ID).trim();
+    const id = String(payload.libraryId).trim();
     const prev = store.libraries[id] || {};
     const primaryLocation = String(
-      payload.Library_Location || prev.Library_Location || 'Main Street'
+      payload.libraryLocation || prev.libraryLocation || 'Main Street'
     ).trim();
-    const locations = Array.isArray(payload.Locations)
-      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
-      : prev.Locations || [primaryLocation];
+    const locations = Array.isArray(payload.locations)
+      ? payload.locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : prev.locations || [primaryLocation];
     const record = {
       ...prev,
-      Library_ID: id,
-      Name: String(payload.Name || prev.Name || 'AREA Library Branch').trim(),
-      Phone: String(payload.Phone || prev.Phone || '(555) 284-1000').trim(),
-      Library_Location: primaryLocation,
-      Locations: locations.length ? locations : [primaryLocation],
-      Opening_Hours: String(
-        payload.Opening_Hours || prev.Opening_Hours || '9:00 AM – 8:00 PM'
+      libraryId: id,
+      name: String(payload.name || prev.name || 'AREA Library Branch').trim(),
+      phone: String(payload.phone || prev.phone || '(555) 284-1000').trim(),
+      libraryLocation: primaryLocation,
+      locations: locations.length ? locations : [primaryLocation],
+      openingHours: String(
+        payload.openingHours || prev.openingHours || '9:00 AM – 8:00 PM'
       ).trim(),
       distanceKm: payload.distanceKm ?? prev.distanceKm ?? 2.1,
       updatedAt: new Date().toISOString(),
@@ -93,13 +95,13 @@ export const venueRegistry = {
     const linkedSpaceId = libToSpaceMap[id];
     if (linkedSpaceId) {
       const prevSpace = store.readingSpaces[linkedSpaceId] || {};
-      const { startHour, endHour } = parseOpeningHoursRange(record.Opening_Hours);
+      const { startHour, endHour } = parseOpeningHoursRange(record.openingHours);
       store.readingSpaces[linkedSpaceId] = {
         ...prevSpace,
         id: linkedSpaceId,
-        name: record.Name,
-        address: record.Library_Location,
-        openingHours: record.Opening_Hours,
+        name: record.name,
+        address: record.libraryLocation,
+        openingHours: record.openingHours,
         startHour,
         endHour,
         ...(payload.capacity ? { capacity: Number(payload.capacity) } : {}),
@@ -111,30 +113,31 @@ export const venueRegistry = {
   },
 
   upsertApprovedHub(payload) {
-    if (!payload?.Hub_ID) return null;
+    if (!payload?.hubId) return null;
     const store = readStore();
-    const id = String(payload.Hub_ID).trim();
-    const { startHour, endHour } = parseOpeningHoursRange(payload.Opening_Hours);
-    const primaryLocation = String(payload.Location || 'Neighborhood District').trim();
-    const locations = Array.isArray(payload.Locations)
-      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
+    const id = String(payload.hubId).trim();
+    const { startHour, endHour } = parseOpeningHoursRange(payload.openingHours);
+    const primaryLocation = String(payload.location || 'Neighborhood District').trim();
+    const locations = Array.isArray(payload.locations)
+      ? payload.locations.map((location) => String(location || '').trim()).filter(Boolean)
       : [primaryLocation];
 
-    if (payload.Hub_Type === 'Reading_Space_Hub' || id === 'hub-riverside') {
+    const payloadHubType = normalizeHubType(payload.hubType);
+    if (payloadHubType === HUB_TYPES.READING_SPACE || id === 'hub-riverside') {
       const spaceId = id === 'hub-riverside' ? 'loc-riverside' : id;
       const prevSpace = store.readingSpaces[spaceId] || {};
       store.readingSpaces[spaceId] = {
         ...prevSpace,
         id: spaceId,
-        name: String(payload.Hub_Name || prevSpace.name || 'Reading Space Hub').trim(),
-        district: String(payload.Location || prevSpace.district || 'Neighborhood').split(',').pop().trim(),
-        address: String(payload.Location || prevSpace.address || 'Main Avenue').trim(),
-        Locations: locations,
-        openingHours: String(payload.Opening_Hours || prevSpace.openingHours || '9:00 AM – 8:00 PM').trim(),
+        name: String(payload.hubName || prevSpace.name || 'Reading Space Hub').trim(),
+        district: String(payload.location || prevSpace.district || 'Neighborhood').split(',').pop().trim(),
+        address: String(payload.location || prevSpace.address || 'Main Avenue').trim(),
+        locations: locations,
+        openingHours: String(payload.openingHours || prevSpace.openingHours || '9:00 AM – 8:00 PM').trim(),
         startHour,
         endHour,
-        capacity: Number(payload.Capacity ?? prevSpace.capacity ?? 12),
-        hourlyPrice: Number(payload.Price_per_Hour ?? prevSpace.hourlyPrice ?? 9),
+        capacity: Number(payload.capacity ?? prevSpace.capacity ?? 12),
+        hourlyPrice: Number(payload.pricePerHour ?? prevSpace.hourlyPrice ?? 9),
         closedWeekdays: prevSpace.closedWeekdays || [],
         accentColor: prevSpace.accentColor || '#526B40',
         amenities: prevSpace.amenities || ['Verified study desks', 'Reading lamps', 'Quiet zone'],
@@ -143,47 +146,47 @@ export const venueRegistry = {
             id: 'quiet-desk',
             name: 'Quiet Desk',
             description: 'Dedicated individual reading desk',
-            hourlyPrice: Number(payload.Price_per_Hour ?? 9),
+            hourlyPrice: Number(payload.pricePerHour ?? 9),
             maxSeats: 2,
           },
           {
             id: 'group-table',
             name: 'Group Table',
             description: 'Shared reading table for study sessions',
-            hourlyPrice: Math.max(5, Number(payload.Price_per_Hour ?? 9) - 1),
-            maxSeats: Math.max(4, Math.min(8, Number(payload.Capacity ?? 6))),
+            hourlyPrice: Math.max(5, Number(payload.pricePerHour ?? 9) - 1),
+            maxSeats: Math.max(4, Math.min(8, Number(payload.capacity ?? 6))),
           },
         ],
       };
     }
 
-    // Register in Hobby Hubs store too if it's a Hobby_Hub (or existing hub-willow/lantern/cedar)
-    if (payload.Hub_Type !== 'Reading_Space_Hub' || id.startsWith('hub-')) {
+    // Register in Hobby Hubs store too if it's a Hobby Hub (or existing hub-willow/lantern/cedar)
+    if (payloadHubType !== HUB_TYPES.READING_SPACE || id.startsWith('hub-')) {
       const prevHub = store.hubs[id] || {};
       store.hubs[id] = {
         ...prevHub,
-        Hub_ID: id,
-        Hub_Name: String(payload.Hub_Name || prevHub.Hub_Name || 'Neighborhood Hobby Hub').trim(),
-        Phone: String(payload.Phone || prevHub.Phone || '(555) 284-3000').trim(),
-        Opening_Hours: String(
-          payload.Opening_Hours || prevHub.Opening_Hours || '9:00 AM – 8:00 PM'
+        hubId: id,
+        hubName: String(payload.hubName || prevHub.hubName || 'Neighborhood Hobby Hub').trim(),
+        phone: String(payload.phone || prevHub.phone || '(555) 284-3000').trim(),
+        openingHours: String(
+          payload.openingHours || prevHub.openingHours || '9:00 AM – 8:00 PM'
         ).trim(),
-        Location: String(payload.Location || prevHub.Location || primaryLocation).trim(),
-        Locations: locations.length ? locations : [primaryLocation],
-        Hub_Type: payload.Hub_Type || prevHub.Hub_Type || 'Hobby_Hub',
-        Summary: String(
-          payload.Summary ||
-            prevHub.Summary ||
+        location: String(payload.location || prevHub.location || primaryLocation).trim(),
+        locations: locations.length ? locations : [primaryLocation],
+        hubType: normalizeHubType(payload.hubType || prevHub.hubType || HUB_TYPES.HOBBY),
+        summary: String(
+          payload.summary ||
+            prevHub.summary ||
             'Verified neighborhood studio space with shared worktables and tools.'
         ).trim(),
         startHour,
         endHour,
         closedWeekdays: prevHub.closedWeekdays || [],
-        Hobby_Category_IDs:
-          payload.Hobby_Category_IDs ||
-          prevHub.Hobby_Category_IDs || ['hc-watercolor', 'hc-writing'],
-        Price_per_Hour: Number(payload.Price_per_Hour ?? prevHub.Price_per_Hour ?? 14),
-        Capacity: Number(payload.Capacity ?? prevHub.Capacity ?? 16),
+        hobbyCategoryIds:
+          payload.hobbyCategoryIds ||
+          prevHub.hobbyCategoryIds || ['hc-watercolor', 'hc-writing'],
+        pricePerHour: Number(payload.pricePerHour ?? prevHub.pricePerHour ?? 14),
+        capacity: Number(payload.capacity ?? prevHub.capacity ?? 16),
       };
     }
 
@@ -195,12 +198,12 @@ export const venueRegistry = {
     const store = readStore();
     const map = new Map();
     baseLibraries.forEach((lib) => {
-      const override = store.libraries[lib.Library_ID];
-      map.set(lib.Library_ID, override ? { ...lib, ...override } : lib);
+      const override = store.libraries[lib.libraryId];
+      map.set(lib.libraryId, override ? { ...lib, ...override } : lib);
     });
     Object.values(store.libraries).forEach((extra) => {
-      if (!map.has(extra.Library_ID)) {
-        map.set(extra.Library_ID, extra);
+      if (!map.has(extra.libraryId)) {
+        map.set(extra.libraryId, extra);
       }
     });
     return Array.from(map.values());
@@ -225,12 +228,20 @@ export const venueRegistry = {
     const store = readStore();
     const map = new Map();
     baseHubs.forEach((hub) => {
-      const override = store.hubs[hub.Hub_ID];
-      map.set(hub.Hub_ID, override ? { ...hub, ...override } : hub);
+      const override = store.hubs[hub.hubId];
+      map.set(
+        hub.hubId,
+        override
+          ? { ...hub, ...override, hubType: normalizeHubType(override.hubType ?? hub.hubType) }
+          : hub
+      );
     });
     Object.values(store.hubs).forEach((extra) => {
-      if (!map.has(extra.Hub_ID) && extra.Hub_Type !== 'Reading_Space_Hub') {
-        map.set(extra.Hub_ID, extra);
+      if (!map.has(extra.hubId) && normalizeHubType(extra.hubType) !== HUB_TYPES.READING_SPACE) {
+        map.set(extra.hubId, {
+          ...extra,
+          hubType: normalizeHubType(extra.hubType),
+        });
       }
     });
     return Array.from(map.values());

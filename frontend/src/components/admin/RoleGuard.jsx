@@ -18,7 +18,7 @@ import styles from './AdminTheme.module.css';
 export function ForbiddenPage({ requiredRole, currentRole, currentUser }) {
   const homePath = getDashboardPathForRole(currentUser || currentRole);
   const homeLabel =
-    currentRole === 'client' || currentRole === 'provider'
+    currentRole === ROLES.CLIENT || currentRole === ROLES.PROVIDER
       ? 'Go to AREA Storefront'
       : `Go to ${ROLE_LABELS[currentRole] || 'My'} Dashboard`;
 

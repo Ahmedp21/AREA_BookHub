@@ -96,34 +96,34 @@ export default function BooksPage() {
   useEffect(() => {
     if (!listingParam) return;
     const sourceBook = catalogBooks.find((book) =>
-      getSourcesForBook(book.Book_ID).some(
-        (source) => source.Listing_ID === listingParam
+      getSourcesForBook(book.bookId).some(
+        (source) => source.listingId === listingParam
       )
     );
     if (!sourceBook) return;
 
     setMode('borrow');
-    setQuery(sourceBook.Title);
+    setQuery(sourceBook.title);
     setSourcesBook(sourceBook);
     setSourcesSort('price');
   }, [catalogBooks, listingParam]);
 
   const filteredBooks = useMemo(() => {
     return catalogBooks.filter((book) => {
-      const sources = getSourcesForBook(book.Book_ID, { sortBy: 'price' });
-      const hasRent = sources.some((s) => s.Rent_Capability);
+      const sources = getSourcesForBook(book.bookId, { sortBy: 'price' });
+      const hasRent = sources.some((s) => s.rentCapability);
 
-      if (mode === 'read' && book.Digital_or_Physical === 'Physical') return false;
+      if (mode === 'read' && book.digitalOrPhysical === 'Physical') return false;
       if (mode === 'buy' && sources.length === 0) return false;
       if (mode === 'borrow' && !hasRent) return false;
 
-      if (category !== 'All' && book.Category_Name !== category) return false;
+      if (category !== 'All' && book.categoryName !== category) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         return (
-          book.Title.toLowerCase().includes(q) ||
-          book.Author.toLowerCase().includes(q) ||
-          book.Category_Name.toLowerCase().includes(q)
+          book.title.toLowerCase().includes(q) ||
+          book.author.toLowerCase().includes(q) ||
+          book.categoryName.toLowerCase().includes(q)
         );
       }
       return true;
@@ -132,11 +132,11 @@ export default function BooksPage() {
 
   const activeSourcesList = useMemo(() => {
     if (!sourcesBook) return [];
-    return getSourcesForBook(sourcesBook.Book_ID, { sortBy: sourcesSort });
+    return getSourcesForBook(sourcesBook.bookId, { sortBy: sourcesSort });
   }, [sourcesBook, sourcesSort]);
   const softCopyRentalSource = activeSourcesList.find(
     (source) =>
-      source.availableForRent && source.Digital_or_Physical !== 'Physical'
+      source.availableForRent && source.digitalOrPhysical !== 'Physical'
   );
 
   const handleBuySource = (source, book) => {
@@ -145,17 +145,17 @@ export default function BooksPage() {
       return;
     }
     addToCart({
-      id: `buy-${source.Listing_ID}`,
+      id: `buy-${source.listingId}`,
       kind: 'book-buy',
-      Listing_ID: source.Listing_ID,
-      Book_ID: book.Book_ID,
-      title: book.Title,
-      author: book.Author,
-      Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
-      Provider_Type: source.Provider_Type,
-      Provider_Name: source.Provider_Name,
-      Library_Location: source.Library_Location,
-      unitPrice: source.Price,
+      listingId: source.listingId,
+      bookId: book.bookId,
+      title: book.title,
+      author: book.author,
+      digitalOrPhysical: source.digitalOrPhysical || book.digitalOrPhysical,
+      providerType: source.providerType,
+      providerName: source.providerName,
+      libraryLocation: source.libraryLocation,
+      unitPrice: source.price,
       quantity: 1,
       coverTone: book.coverTone,
       coverAccent: book.coverAccent,
@@ -180,7 +180,7 @@ export default function BooksPage() {
     : 0;
   const borrowWeeksCount = borrowDays > 0 ? Math.ceil(borrowDays / 7) : 0;
   const borrowTotal = borrowTarget
-    ? Number((borrowWeeksCount * borrowTarget.source.Rent_Price_Per_Week).toFixed(2))
+    ? Number((borrowWeeksCount * borrowTarget.source.rentPricePerWeek).toFixed(2))
     : 0;
   const borrowDateRangeValid =
     Boolean(borrowStartDate && borrowEndDate) &&
@@ -222,17 +222,17 @@ export default function BooksPage() {
     const { source, book } = borrowTarget;
     if (borrowTarget.rentalMode === 'borrow') {
       addToCart({
-        id: `rent-${source.Listing_ID}-${Date.now()}`,
+        id: `rent-${source.listingId}-${Date.now()}`,
         kind: 'book-borrow',
         rentalMode: 'borrow',
-        Listing_ID: source.Listing_ID,
-        Book_ID: book.Book_ID,
-        title: book.Title,
-        author: book.Author,
-        Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
-        Provider_Name: source.Provider_Name,
+        listingId: source.listingId,
+        bookId: book.bookId,
+        title: book.title,
+        author: book.author,
+        digitalOrPhysical: source.digitalOrPhysical || book.digitalOrPhysical,
+        providerName: source.providerName,
         format: 'Shared / Library Rental',
-        weeklyPrice: source.Rent_Price_Per_Week,
+        weeklyPrice: source.rentPricePerWeek,
         weeks: borrowWeeksCount,
         startDate: borrowStartDate,
         endDate: borrowEndDate,
@@ -248,16 +248,16 @@ export default function BooksPage() {
     const startIso = getTodayIso();
     const endIso = offsetIso(borrowWeeks * 7, startIso);
     addToCart({
-      id: `rent-${source.Listing_ID}-${Date.now()}`,
+      id: `rent-${source.listingId}-${Date.now()}`,
       kind: 'book-borrow',
-      Listing_ID: source.Listing_ID,
-      Book_ID: book.Book_ID,
-      title: book.Title,
-      author: book.Author,
-      Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
-      Provider_Name: source.Provider_Name,
-      format: book.Digital_or_Physical === 'Digital' ? 'Soft Copy Rental' : 'Shared / Library Rental',
-      weeklyPrice: source.Rent_Price_Per_Week,
+      listingId: source.listingId,
+      bookId: book.bookId,
+      title: book.title,
+      author: book.author,
+      digitalOrPhysical: source.digitalOrPhysical || book.digitalOrPhysical,
+      providerName: source.providerName,
+      format: book.digitalOrPhysical === 'Digital' ? 'Soft Copy Rental' : 'Shared / Library Rental',
+      weeklyPrice: source.rentPricePerWeek,
       weeks: borrowWeeks,
       startDate: startIso,
       endDate: endIso,
@@ -357,13 +357,13 @@ export default function BooksPage() {
       ) : (
         <div className={styles.grid}>
           {filteredBooks.map((book) => {
-            const sources = getSourcesForBook(book.Book_ID, { sortBy: 'price' });
+            const sources = getSourcesForBook(book.bookId, { sortBy: 'price' });
             const firstAvailable = sources.find((s) => s.availableForBuy) || sources[0];
             const firstRentable = sources.find((s) => s.availableForRent);
-            const isDigitalOnly = book.Digital_or_Physical === 'Digital';
+            const isDigitalOnly = book.digitalOrPhysical === 'Digital';
 
             return (
-              <article key={book.Book_ID} className={styles.card}>
+              <article key={book.bookId} className={styles.card}>
                 <div>
                   <div
                     className={styles.cover}
@@ -374,19 +374,19 @@ export default function BooksPage() {
                   >
                     <div className={styles.coverSpine} aria-hidden="true" />
                     <div className={styles.coverContent}>
-                      <span className={styles.coverTag}>{book.Category_Name}</span>
-                      <p className={styles.coverTitle}>{book.Title}</p>
-                      <p className={styles.coverAuthor}>{book.Author}</p>
+                      <span className={styles.coverTag}>{book.categoryName}</span>
+                      <p className={styles.coverTitle}>{book.title}</p>
+                      <p className={styles.coverAuthor}>{book.author}</p>
                     </div>
                   </div>
 
                   <div className={styles.badges}>
-                    <span className={styles.catBadge}>{book.Category_Name}</span>
+                    <span className={styles.catBadge}>{book.categoryName}</span>
                     <span className={styles.conditionBadge}>
-                      {book.Digital_or_Physical === 'Digital' ? 'Soft Copy' : book.Digital_or_Physical}
+                      {book.digitalOrPhysical === 'Digital' ? 'Soft Copy' : book.digitalOrPhysical}
                     </span>
                     <Link
-                      to={`/sell/new?bookId=${encodeURIComponent(book.Book_ID)}&title=${encodeURIComponent(book.Title)}&author=${encodeURIComponent(book.Author)}&category=${encodeURIComponent(book.Category_Name)}`}
+                      to={`/sell/new?bookId=${encodeURIComponent(book.bookId)}&title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}&category=${encodeURIComponent(book.categoryName)}`}
                       className={styles.sellShortcut}
                     >
                       <Tag size={11} aria-hidden="true" />
@@ -394,9 +394,9 @@ export default function BooksPage() {
                     </Link>
                   </div>
 
-                  <h2 className={styles.bookTitle}>{book.Title}</h2>
-                  <p className={styles.bookAuthor}>{book.Author}</p>
-                  <p className={styles.bookSummary}>{book.Description}</p>
+                  <h2 className={styles.bookTitle}>{book.title}</h2>
+                  <p className={styles.bookAuthor}>{book.author}</p>
+                  <p className={styles.bookSummary}>{book.description}</p>
                 </div>
 
                 <div className={`${styles.cardFooter} ${mode === 'read' ? styles.cardFooterRead : ''}`}>
@@ -404,9 +404,9 @@ export default function BooksPage() {
                     <div>
                     <span className={styles.price}>
                       {mode === 'borrow' && firstRentable
-                        ? `$${Number(firstRentable.Rent_Price_Per_Week).toFixed(2)}/wk`
+                        ? `$${Number(firstRentable.rentPricePerWeek).toFixed(2)}/wk`
                         : firstAvailable
-                          ? `$${Number(firstAvailable.Price).toFixed(2)}`
+                          ? `$${Number(firstAvailable.price).toFixed(2)}`
                           : 'Unavailable'}
                     </span>
                     {mode === 'borrow' && !isDigitalOnly && (
@@ -421,7 +421,7 @@ export default function BooksPage() {
                     {/* Primary action strictly scoped by current mode */}
                     {mode === 'read' ? (
                       <Link
-                        to={`/read/${encodeURIComponent(firstAvailable.Listing_ID)}`}
+                        to={`/read/${encodeURIComponent(firstAvailable.listingId)}`}
                         className={styles.actionBtn}
                       >
                         <BookOpen size={14} aria-hidden="true" />
@@ -495,10 +495,10 @@ export default function BooksPage() {
               <div>
                 <p className={styles.modalEyebrow}>Where to get it · Borrow &amp; Reserve</p>
                 <h2 id="sources-sidebar-title" className={styles.modalTitle}>
-                  {sourcesBook.Title}
+                  {sourcesBook.title}
                 </h2>
                 <p className={styles.modalAuthor}>
-                  {sourcesBook.Author} · {sourcesBook.Digital_or_Physical}
+                  {sourcesBook.author} · {sourcesBook.digitalOrPhysical}
                 </p>
               </div>
               <button
@@ -514,7 +514,7 @@ export default function BooksPage() {
               </button>
             </div>
 
-            {sourcesBook.Digital_or_Physical === 'Both' && softCopyRentalSource && (
+            {sourcesBook.digitalOrPhysical === 'Both' && softCopyRentalSource && (
               <button
                 type="button"
                 onClick={() => openBorrowModal(softCopyRentalSource, sourcesBook)}
@@ -526,7 +526,7 @@ export default function BooksPage() {
                   <span>Read digitally right away</span>
                 </span>
                 <strong className={styles.softCopyOptionPrice}>
-                  ${Number(softCopyRentalSource.Rent_Price_Per_Week).toFixed(2)}/wk
+                  ${Number(softCopyRentalSource.rentPricePerWeek).toFixed(2)}/wk
                 </strong>
               </button>
             )}
@@ -554,28 +554,28 @@ export default function BooksPage() {
                   const disabled = !src.availableForBuy;
                   return (
                     <article
-                      key={src.Listing_ID}
+                      key={src.listingId}
                       className={`${styles.sourceRow} ${disabled ? styles.sourceRowDisabled : ''}`}
                     >
                       <div className={styles.sourceInfo}>
                         <div className={styles.sourceTitleLine}>
                           <Building2 size={15} aria-hidden="true" />
-                          <strong>{src.Provider_Name}</strong>
-                          <span className={styles.sourceBadge}>{src.Status}</span>
+                          <strong>{src.providerName}</strong>
+                          <span className={styles.sourceBadge}>{src.status}</span>
                         </div>
                         <p className={styles.sourceDetail}>
-                          <MapPin size={13} aria-hidden="true" /> {src.Library_Location}
+                          <MapPin size={13} aria-hidden="true" /> {src.libraryLocation}
                         </p>
                         <p className={styles.sourceDetail}>
-                          <Phone size={13} aria-hidden="true" /> {src.Phone}
+                          <Phone size={13} aria-hidden="true" /> {src.phone}
                         </p>
                         <p className={styles.sourceMetrics}>
-                          <span>Listing: {src.Listing_ID}</span>
-                          <span>Qty: {src.Quantity}</span>
-                          <span>Buy: ${src.Price.toFixed(2)}</span>
+                          <span>Listing: {src.listingId}</span>
+                          <span>Qty: {src.quantity}</span>
+                          <span>Buy: ${src.price.toFixed(2)}</span>
                           <span>
-                            {src.Rent_Capability
-                              ? `Rent: $${src.Rent_Price_Per_Week.toFixed(2)}/wk`
+                            {src.rentCapability
+                              ? `Rent: $${src.rentPricePerWeek.toFixed(2)}/wk`
                               : 'No Rent'}
                           </span>
                         </p>
@@ -585,7 +585,7 @@ export default function BooksPage() {
                       </div>
 
                       <div className={styles.sourceActions}>
-                        {src.Rent_Capability && (
+                        {src.rentCapability && (
                           <button
                             type="button"
                             disabled={!src.availableForRent}
@@ -630,10 +630,10 @@ export default function BooksPage() {
             <div className={styles.modalHeader}>
               <div>
                 <p className={styles.modalEyebrow}>
-                  Rent · {borrowTarget.source.Provider_Name} ({borrowTarget.source.Listing_ID})
+                  Rent · {borrowTarget.source.providerName} ({borrowTarget.source.listingId})
                 </p>
                 <h2 id="borrow-modal-title" className={styles.modalTitle}>
-                  {borrowTarget.book.Title}
+                  {borrowTarget.book.title}
                 </h2>
               </div>
               <button
@@ -702,7 +702,7 @@ export default function BooksPage() {
               <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
                   <span>
-                    Rental Duration (Weeks at ${borrowTarget.source.Rent_Price_Per_Week}/wk)
+                    Rental Duration (Weeks at ${borrowTarget.source.rentPricePerWeek}/wk)
                   </span>
                   <select
                     value={borrowWeeks}
@@ -712,7 +712,7 @@ export default function BooksPage() {
                     {[1, 2, 3, 4].map((w) => (
                       <option key={w} value={w}>
                         {w} week{w > 1 ? 's' : ''} — $
-                        {(w * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
+                        {(w * borrowTarget.source.rentPricePerWeek).toFixed(2)}
                       </option>
                     ))}
                   </select>
@@ -726,7 +726,7 @@ export default function BooksPage() {
                 <div className={styles.totalBox}>
                   <span>Rental Total</span>
                   <strong className={styles.totalAmount}>
-                    ${(borrowWeeks * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
+                    ${(borrowWeeks * borrowTarget.source.rentPricePerWeek).toFixed(2)}
                   </strong>
                 </div>
 

@@ -34,22 +34,22 @@ export function HobbyRoomsBookingsTab() {
   const { navigate } = useRouter();
 
   const handleCancelWithUndo = (tb) => {
-    const cancellationMessage = getBookingCancellationMessage(tb.Date, tb.Start_Hour);
+    const cancellationMessage = getBookingCancellationMessage(tb.date, tb.startHour);
     if (cancellationMessage) {
       notify(cancellationMessage, 'info');
       return;
     }
 
     scheduleUndoableAction({
-      key: `hobby-booking:${tb.Booking_ID}`,
-      label: `Room booking "${tb.Room_Name}" cancelled`,
+      key: `hobby-booking:${tb.bookingId}`,
+      label: `Room booking "${tb.roomName}" cancelled`,
       commit: async () => {
-        const cancellationMessage = getBookingCancellationMessage(tb.Date, tb.Start_Hour);
+        const cancellationMessage = getBookingCancellationMessage(tb.date, tb.startHour);
         if (cancellationMessage) {
           notify(cancellationMessage, 'info');
           return;
         }
-        await cancelTableBooking(tb.Booking_ID);
+        await cancelTableBooking(tb.bookingId);
       },
     });
   };
@@ -74,10 +74,10 @@ export function HobbyRoomsBookingsTab() {
         ) : (
           <div className={styles.listStack}>
             {tableBookings.map((tb) => {
-              const cancelling = isPendingRemoval(`hobby-booking:${tb.Booking_ID}`);
+              const cancelling = isPendingRemoval(`hobby-booking:${tb.bookingId}`);
               return (
                 <article
-                  key={tb.Booking_ID}
+                  key={tb.bookingId}
                   className={`${styles.itemCard} ${cancelling ? styles.itemCancelling : ''}`}
                 >
                   <div className={styles.itemMain}>
@@ -85,32 +85,32 @@ export function HobbyRoomsBookingsTab() {
                       <span className={styles.catPill}>
                         {cancelling ? 'cancelling...' : 'Confirmed'}
                       </span>
-                      <span className={styles.refPill}>{tb.Booking_ID}</span>
-                      <span className={styles.refPill}>Listing {tb.Listing_ID}</span>
+                      <span className={styles.refPill}>{tb.bookingId}</span>
+                      <span className={styles.refPill}>Listing {tb.listingId}</span>
                     </div>
                     <h3 className={styles.itemTitle}>
-                      {tb.Listing_Type} · {tb.Hub_Name}
+                      {tb.listingType} · {tb.hubName}
                     </h3>
                     <p className={styles.itemMeta}>
                       <span>
-                        <MapPin size={13} aria-hidden="true" /> {tb.Room_Name}
+                        <MapPin size={13} aria-hidden="true" /> {tb.roomName}
                       </span>
                       <span>
                         <Calendar size={13} aria-hidden="true" />{' '}
-                        {tb.Date_Label || tb.Date}
+                        {tb.dateLabel || tb.date}
                       </span>
                       <span>
-                        <Clock size={13} aria-hidden="true" /> {tb.Start_Time} – {tb.End_Time} ({tb.Duration_Hours}h)
+                        <Clock size={13} aria-hidden="true" /> {tb.startTime} – {tb.endTime} ({tb.durationHours}h)
                       </span>
                       <span>
-                        <Users size={13} aria-hidden="true" /> {tb.Booked_Places} place(s)
+                        <Users size={13} aria-hidden="true" /> {tb.bookedPlaces} place(s)
                       </span>
                     </p>
-                    {tb.Equipment_Bookings?.length > 0 && (
+                    {tb.equipmentBookings?.length > 0 && (
                       <p className={styles.itemSub}>
                         Equipment:{' '}
-                        {tb.Equipment_Bookings.map(
-                          (eq) => `${eq.Name} ×${eq.Booked_Quantity}`
+                        {tb.equipmentBookings.map(
+                          (eq) => `${eq.name} ×${eq.bookedQuantity}`
                         ).join(', ')}
                       </p>
                     )}
@@ -118,15 +118,15 @@ export function HobbyRoomsBookingsTab() {
 
                   <div className={styles.itemActions}>
                     <strong className={styles.price}>
-                      ${Number(tb.Total_Price || 0).toFixed(2)}
+                      ${Number(tb.totalPrice || 0).toFixed(2)}
                     </strong>
                     <button
                       type="button"
                       disabled={cancelling}
                       onClick={() => {
                         const params = new URLSearchParams({
-                          hub: tb.Hub_ID || '',
-                          listing: tb.Listing_ID || '',
+                          hub: tb.hubId || '',
+                          listing: tb.listingId || '',
                         });
                         navigate(`/hobby-hub?${params.toString()}`);
                       }}

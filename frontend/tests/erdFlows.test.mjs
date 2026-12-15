@@ -43,29 +43,29 @@ test('Physical sources list groups Listed_Books by Provider, sorts, hides URLs, 
   const catalog = getCatalogBooks();
   assert.ok(catalog.length >= 8);
   catalog.forEach((b) => {
-    assert.equal(b.URL, undefined, 'Public Book DTO must not expose Book.URL');
+    assert.equal(b.url, undefined, 'Public Book DTO must not expose Book.url');
   });
 
   // Publish a Private seller Listed_Book for book-botanical
   await sellService.createListing('clara@area.library', {
-    Book_ID: 'book-botanical',
-    Title: 'The Botanical Sketchbook',
-    Author: 'Clara Lindholm',
-    Category_Name: 'Volumes',
-    Digital_or_Physical: 'Physical',
-    Description: 'Gently read copy on oak shelf.',
-    Price: 9,
-    Quantity: 1,
-    Status: 'Available',
-    Rent_Capability: true,
-    Rent_Price_Per_Week: 2,
+    bookId: 'book-botanical',
+    title: 'The Botanical Sketchbook',
+    author: 'Clara Lindholm',
+    categoryName: 'Volumes',
+    digitalOrPhysical: 'Physical',
+    description: 'Gently read copy on oak shelf.',
+    price: 9,
+    quantity: 1,
+    status: 'Available',
+    rentCapability: true,
+    rentPricePerWeek: 2,
   });
 
   const byPrice = getSourcesForBook('book-botanical', { sortBy: 'price' });
-  assert.ok(byPrice.some((s) => s.Provider_Type === 'library'));
-  assert.ok(byPrice.some((s) => s.Provider_Name === 'Private seller'));
+  assert.ok(byPrice.some((s) => s.providerType === 'Library'));
+  assert.ok(byPrice.some((s) => s.providerName === 'Private seller'));
   assert.ok(byPrice.some((s) => !s.availableForBuy && s.disabledReason));
-  assert.ok(byPrice[0].Price <= byPrice[byPrice.length - 1].Price);
+  assert.ok(byPrice[0].price <= byPrice[byPrice.length - 1].price);
 
   const byNearest = getSourcesForBook('book-botanical', { sortBy: 'nearest' });
   assert.ok(byNearest[0].distanceKm <= byNearest[byNearest.length - 1].distanceKm);
@@ -77,11 +77,11 @@ test('Guarded Soft Copy reader enforces active Rent dates, fires 2-day & expiry 
 
   // Seeded digital rental LIB-DIG-5 ends in +2 days (2026-12-05)
   const noticesSoon = computeRentalNotices(dash.rentals, getTodayIso());
-  const dueNotice = noticesSoon.find((n) => n.Listing_ID === 'LIB-DIG-5');
+  const dueNotice = noticesSoon.find((n) => n.listingId === 'LIB-DIG-5');
   assert.ok(dueNotice);
   assert.equal(dueNotice.kind, 'due-soon');
 
-  // Allowed while today <= End_Date
+  // Allowed while today <= endDate
   const activeAccess = resolveProtectedSoftCopy({
     listingId: 'LIB-DIG-5',
     clientEmail: 'clara@area.library',
@@ -92,10 +92,10 @@ test('Guarded Soft Copy reader enforces active Rent dates, fires 2-day & expiry 
   assert.equal(activeAccess.allowed, true);
   assert.ok(activeAccess.url);
 
-  // Advance mocked clock past End_Date (2026-12-06)
+  // Advance mocked clock past endDate (2026-12-06)
   setMockedClock('2026-12-06T10:00:00Z');
   const expiredNotices = computeRentalNotices(dash.rentals, getTodayIso());
-  const exp = expiredNotices.find((n) => n.Listing_ID === 'LIB-DIG-5');
+  const exp = expiredNotices.find((n) => n.listingId === 'LIB-DIG-5');
   assert.equal(exp.kind, 'expired');
 
   const revokedAccess = resolveProtectedSoftCopy({
@@ -158,42 +158,42 @@ test('Hobby_Booking deducts Available_Places & Available_Equipment and deletion 
   const date = offsetIso(4);
 
   const beforeSnap = await hobbyService.getAvailabilitySnapshot({
-    Listing_ID: 'LB-301',
-    Date: date,
-    Start_Hour: 10,
-    Duration_Hours: 2,
+    listingId: 'LB-301',
+    date: date,
+    startHour: 10,
+    durationHours: 2,
   });
 
   const created = await hobbyService.createHobbyBooking('clara@area.library', {
-    Listing_ID: 'LB-301',
-    Date: date,
-    Start_Hour: 10,
-    Duration_Hours: 2,
-    Booked_Places: 2,
-    equipmentSelections: [{ Available_Equipment_ID: 'AE-101', Booked_Quantity: 2 }],
+    listingId: 'LB-301',
+    date: date,
+    startHour: 10,
+    durationHours: 2,
+    bookedPlaces: 2,
+    equipmentSelections: [{ availableEquipmentId: 'AE-101', bookedQuantity: 2 }],
   });
-  assert.equal(created.Booking_Subtype, 'Hobby_Booking');
+  assert.equal(created.bookingSubtype, 'Hobby_Booking');
   assert.equal('status' in created, false);
 
   const duringSnap = await hobbyService.getAvailabilitySnapshot({
-    Listing_ID: 'LB-301',
-    Date: date,
-    Start_Hour: 10,
-    Duration_Hours: 2,
+    listingId: 'LB-301',
+    date: date,
+    startHour: 10,
+    durationHours: 2,
   });
-  assert.equal(duringSnap.Remaining_Places, beforeSnap.Remaining_Places - 2);
-  const eqDuring = duringSnap.equipment.find((e) => e.Available_Equipment_ID === 'AE-101');
-  const eqBefore = beforeSnap.equipment.find((e) => e.Available_Equipment_ID === 'AE-101');
-  assert.equal(eqDuring.Remaining_Quantity, eqBefore.Remaining_Quantity - 2);
+  assert.equal(duringSnap.remainingPlaces, beforeSnap.remainingPlaces - 2);
+  const eqDuring = duringSnap.equipment.find((e) => e.availableEquipmentId === 'AE-101');
+  const eqBefore = beforeSnap.equipment.find((e) => e.availableEquipmentId === 'AE-101');
+  assert.equal(eqDuring.remainingQuantity, eqBefore.remainingQuantity - 2);
 
-  await hobbyService.deleteHobbyBooking('clara@area.library', created.Booking_ID);
+  await hobbyService.deleteHobbyBooking('clara@area.library', created.bookingId);
   const afterSnap = await hobbyService.getAvailabilitySnapshot({
-    Listing_ID: 'LB-301',
-    Date: date,
-    Start_Hour: 10,
-    Duration_Hours: 2,
+    listingId: 'LB-301',
+    date: date,
+    startHour: 10,
+    durationHours: 2,
   });
-  assert.equal(afterSnap.Remaining_Places, beforeSnap.Remaining_Places);
+  assert.equal(afterSnap.remainingPlaces, beforeSnap.remainingPlaces);
 });
 
 test('Rent Renewal creates a NEW Rent row (composite key) + NEW Order + NEW Transaction, extends soft copy, and detects conflicts', async () => {
@@ -201,18 +201,18 @@ test('Rent Renewal creates a NEW Rent row (composite key) + NEW Order + NEW Tran
   const dash = await accountService.getAccountDashboard('clara@area.library');
 
   // 1) Renewal succeeds for active LIB-DIG-5
-  const digRent = dash.rentals.find((r) => r.Listing_ID === 'LIB-DIG-5');
+  const digRent = dash.rentals.find((r) => r.listingId === 'LIB-DIG-5');
   const initialCount = dash.rentals.length;
-  const res = await accountService.renewRent('clara@area.library', digRent.Rent_Key, {
+  const res = await accountService.renewRent('clara@area.library', digRent.rentKey, {
     weeks: 1,
     paymentMethod: 'Card •• 4242',
   });
   assert.equal(res.rentals.length, initialCount + 1);
-  assert.equal(res.newRent.Start_Date, digRent.End_Date);
-  assert.equal(res.newOrder.Item_Count, 1);
-  assert.equal(res.newOrder.Transaction.Total_Price, res.newRent.Total_Price);
+  assert.equal(res.newRent.startDate, digRent.endDate);
+  assert.equal(res.newOrder.itemCount, 1);
+  assert.equal(res.newOrder.transaction.totalPrice, res.newRent.totalPrice);
 
-  // Verify old End_Date + 2 days stays unlocked seamlessly!
+  // Verify old endDate + 2 days stays unlocked seamlessly!
   setMockedClock('2026-12-07T10:00:00Z');
   const extendedAccess = resolveProtectedSoftCopy({
     listingId: 'LIB-DIG-5',
@@ -225,20 +225,20 @@ test('Rent Renewal creates a NEW Rent row (composite key) + NEW Order + NEW Tran
 
   // 2) Conflict check blocks renewal when Tomasz reserved LIB-RIV-8
   setMockedClock('2026-12-03T10:00:00Z');
-  const conflictRent = dash.rentals.find((r) => r.Listing_ID === 'LIB-RIV-8');
+  const conflictRent = dash.rentals.find((r) => r.listingId === 'LIB-RIV-8');
   const blockedConflict = accountService.checkRenewalEligibility(
     'clara@area.library',
-    conflictRent.Rent_Key,
+    conflictRent.rentKey,
     1
   );
   assert.equal(blockedConflict.eligible, false);
   assert.equal(blockedConflict.reason, 'reserved-conflict');
 
   // 3) Expired check blocks renewal for LIB-OAK-4
-  const expiredRent = dash.rentals.find((r) => r.Listing_ID === 'LIB-OAK-4');
+  const expiredRent = dash.rentals.find((r) => r.listingId === 'LIB-OAK-4');
   const blockedExpired = accountService.checkRenewalEligibility(
     'clara@area.library',
-    expiredRent.Rent_Key,
+    expiredRent.rentKey,
     1
   );
   assert.equal(blockedExpired.eligible, false);

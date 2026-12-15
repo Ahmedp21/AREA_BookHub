@@ -1,4 +1,5 @@
 import { BOOKS, BOOK_CATEGORIES, HOBBY_VENUES, READING_SPACES } from '../data/catalog';
+import { HUB_TYPES, normalizeHubType, ROLES } from '../config/roles';
 import { HOBBY_CATEGORIES, HOBBY_HUBS, HOBBY_LISTED_BOOKINGS } from '../data/hobbyData';
 import { accountService } from './accountService';
 import { hubAdminService } from './hubAdminService';
@@ -121,7 +122,7 @@ const DEFAULT_OVERSIGHT = {
   notifications: [
     {
       id: 'notif-1',
-      role: 'system_admin',
+      role: ROLES.SYSTEM_ADMIN,
       title: '3 Venue Verifications Pending',
       detail: 'Willow Stitch Atelier and 2 other venues await approval.',
       time: '12m ago',
@@ -129,7 +130,7 @@ const DEFAULT_OVERSIGHT = {
     },
     {
       id: 'notif-2',
-      role: 'system_admin',
+      role: ROLES.SYSTEM_ADMIN,
       title: 'High-Priority Listing Complaint',
       detail: 'Condition mismatch reported on Letters to a Young Novelist.',
       time: '1h ago',
@@ -137,7 +138,7 @@ const DEFAULT_OVERSIGHT = {
     },
     {
       id: 'notif-3',
-      role: 'system_admin',
+      role: ROLES.SYSTEM_ADMIN,
       title: 'System Backup Completed',
       detail: 'All reader records and catalog snapshots verified.',
       time: 'Yesterday',
@@ -228,16 +229,16 @@ export const systemAdminService = {
     const oversight = readOversight();
     const orgsById = new Map((oversight.orgs || []).map((org) => [org.id, org]));
     hubAdminService.getHubs().forEach((hub) => {
-      const current = orgsById.get(hub.Hub_ID) || {};
-      orgsById.set(hub.Hub_ID, {
+      const current = orgsById.get(hub.hubId) || {};
+      orgsById.set(hub.hubId, {
         ...current,
-        id: hub.Hub_ID,
-        name: hub.Hub_Name,
+        id: hub.hubId,
+        name: hub.hubName,
         kind: 'Hobby Hub',
-        hubType: hub.Hub_Type,
-        location: hub.Location,
-        locations: hub.Locations || [hub.Location],
-        capacity: hub.Capacity,
+        hubType: hub.hubType,
+        location: hub.location,
+        locations: hub.locations || [hub.location],
+        capacity: hub.capacity,
       });
     });
     oversight.orgs = Array.from(orgsById.values());
@@ -312,7 +313,7 @@ export const systemAdminService = {
     locations = [],
     openingHours = '9:00 AM – 8:00 PM',
     capacity = 16,
-    hubType = 'Hobby_Hub',
+    hubType = HUB_TYPES.HOBBY,
     notes = '',
   }) {
     const current = readOversight();
@@ -347,7 +348,7 @@ export const systemAdminService = {
 
     const notif = {
       id: `notif-${Date.now().toString(36)}`,
-      role: 'system_admin',
+      role: ROLES.SYSTEM_ADMIN,
       title: `New ${type} Admin Verification`,
       detail: `${item.applicant} (${item.applicantEmail}) requested access for "${item.name}". Review in Verification Center.`,
       time: 'Just now',
@@ -404,7 +405,7 @@ export const systemAdminService = {
     if (!matchedItem) return null;
     const notif = {
       id: `notif-${Date.now().toString(36)}`,
-      role: 'system_admin',
+      role: ROLES.SYSTEM_ADMIN,
       title: `Updated ${matchedItem.type} Verification`,
       detail: `${matchedItem.applicant} updated info for "${matchedItem.name}" and resubmitted.`,
       time: 'Just now',
@@ -454,7 +455,7 @@ export const systemAdminService = {
             status: 'Active',
             capacity: Number(targetItem.capacity) || nextOrgs[orgIdx].capacity || 18,
             ...(targetItem.type !== 'Library'
-              ? { hubType: targetItem.hubType || 'Hobby_Hub' }
+              ? { hubType: normalizeHubType(targetItem.hubType) }
               : {}),
           };
         } else {
@@ -469,41 +470,41 @@ export const systemAdminService = {
             status: 'Active',
             capacity: Number(targetItem.capacity) || 18,
             ...(targetItem.type !== 'Library'
-              ? { hubType: targetItem.hubType || 'Hobby_Hub' }
+              ? { hubType: normalizeHubType(targetItem.hubType) }
               : {}),
           });
         }
 
         if (targetItem.type === 'Library') {
           libraryAdminService.registerLibrary({
-            Library_ID: resolvedVenueId,
-            Name: targetItem.name,
-            Phone: targetItem.phone,
-            Library_Location: targetItem.location,
-            Locations: targetItem.locations,
-            Opening_Hours: targetItem.openingHours,
+            libraryId: resolvedVenueId,
+            name: targetItem.name,
+            phone: targetItem.phone,
+            libraryLocation: targetItem.location,
+            locations: targetItem.locations,
+            openingHours: targetItem.openingHours,
             capacity: targetItem.capacity,
           });
           libraryAdminService.addNotification({
-            Library_ID: resolvedVenueId,
+            libraryId: resolvedVenueId,
             title: 'Library Verification Approved',
             detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
           });
         } else {
           hubAdminService.registerHub({
-            Hub_ID: resolvedVenueId,
-            Hub_Name: targetItem.name,
-            Phone: targetItem.phone,
-            Opening_Hours: targetItem.openingHours,
-            Location: targetItem.location,
-            Locations: targetItem.locations,
-            Hub_Type: targetItem.hubType || 'Hobby_Hub',
-            Capacity: Number(targetItem.capacity) || 18,
+            hubId: resolvedVenueId,
+            hubName: targetItem.name,
+            phone: targetItem.phone,
+            openingHours: targetItem.openingHours,
+            location: targetItem.location,
+            locations: targetItem.locations,
+            hubType: normalizeHubType(targetItem.hubType),
+            capacity: Number(targetItem.capacity) || 18,
           });
           hubAdminService.addNotification({
-            Hub_ID: resolvedVenueId,
+            hubId: resolvedVenueId,
             title:
-              targetItem.hubType === 'Reading_Space_Hub'
+              normalizeHubType(targetItem.hubType) === HUB_TYPES.READING_SPACE
                 ? 'Reading Space Verification Approved'
                 : 'Hobby Hub Verification Approved',
             detail: `${targetItem.name} verified by ${actorName || actorEmail}.${reason ? ` Note: ${reason}` : ''}`,
@@ -716,7 +717,7 @@ export const systemAdminService = {
 
     const newNotification = {
       id: `notif-${Date.now().toString(36)}`,
-      role: 'system_admin',
+      role: ROLES.SYSTEM_ADMIN,
       title: `${cleanPriority}-Priority ${cleanType} Complaint`,
       detail: `${cleanTarget} — reported by ${reporterName || email}`,
       time: 'Just now',

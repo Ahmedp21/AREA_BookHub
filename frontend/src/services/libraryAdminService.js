@@ -13,11 +13,11 @@ function offsetDate(days) {
 function createInitialLibraryDb() {
   const defaultLibId = 'lib-oakwood';
   const categories = [
-    { Category_ID: 'cat-1', Category_Name: 'Art & Illustration', Description: 'Watercolor, drawing, and studio sketchbooks.' },
-    { Category_ID: 'cat-2', Category_Name: 'Science & Nature', Description: 'Astronomy, botany, and natural history essays.' },
-    { Category_ID: 'cat-3', Category_Name: 'Fiction & Novels', Description: 'Literary fiction, epistolary works, and neighborhood tales.' },
-    { Category_ID: 'cat-4', Category_Name: 'Architecture & Craft', Description: 'Timber craft, bookbinding, and design monographs.' },
-    { Category_ID: 'cat-5', Category_Name: 'Magazines & Journals', Description: 'Quarterly craft and neighborhood periodicals.' },
+    { categoryId: 'cat-1', categoryName: 'Art & Illustration', description: 'Watercolor, drawing, and studio sketchbooks.' },
+    { categoryId: 'cat-2', categoryName: 'Science & Nature', description: 'Astronomy, botany, and natural history essays.' },
+    { categoryId: 'cat-3', categoryName: 'Fiction & Novels', description: 'Literary fiction, epistolary works, and neighborhood tales.' },
+    { categoryId: 'cat-4', categoryName: 'Architecture & Craft', description: 'Timber craft, bookbinding, and design monographs.' },
+    { categoryId: 'cat-5', categoryName: 'Magazines & Journals', description: 'Quarterly craft and neighborhood periodicals.' },
   ];
 
   const categoryByCatalogName = {
@@ -32,156 +32,156 @@ function createInitialLibraryDb() {
   };
 
   const books = BOOKS.map((b, idx) => ({
-    Book_ID: b.id,
-    Title: b.title,
-    Author: b.author,
-    Description: b.summary,
-    Digital_or_Physical:
+    bookId: b.id,
+    title: b.title,
+    author: b.author,
+    description: b.summary,
+    digitalOrPhysical:
       b.modes.includes('read') && b.formats?.includes('Physical')
         ? 'Both'
         : b.modes.includes('read')
           ? 'Digital'
           : 'Physical',
-    URL: b.modes.includes('read')
+    url: b.modes.includes('read')
       ? `https://reader.area.library/books/${b.id}`
       : '',
-    Category_IDs: [categoryByCatalogName[b.category] || 'cat-3'],
-    Cover_Tone: b.coverTone,
-    Created_Order: idx + 1,
+    categoryIds: [categoryByCatalogName[b.category] || 'cat-3'],
+    coverTone: b.coverTone,
+    createdOrder: idx + 1,
   }));
 
   const listings = BOOKS.map((b, idx) => ({
-    Listing_ID: `LST-${1001 + idx}`,
-    Library_ID: defaultLibId,
-    Book_ID: b.id,
-    Price: b.buyPrice ?? 18,
-    Quantity: idx === 2 ? 0 : idx === 5 ? 1 : 3 + (idx % 4),
-    Status: idx === 2 ? 'Out of Stock' : 'Active',
-    Rent_Capability: b.weeklyBorrowPrice !== undefined,
-    Rent_Price_Per_Week: b.weeklyBorrowPrice ?? 4,
-    Digital_Access_Status: b.modes.includes('read') ? 'Active' : 'N/A',
+    listingId: `LST-${1001 + idx}`,
+    libraryId: defaultLibId,
+    bookId: b.id,
+    price: b.buyPrice ?? 18,
+    quantity: idx === 2 ? 0 : idx === 5 ? 1 : 3 + (idx % 4),
+    status: idx === 2 ? 'Out of Stock' : 'Active',
+    rentCapability: b.weeklyBorrowPrice !== undefined,
+    rentPricePerWeek: b.weeklyBorrowPrice ?? 4,
+    digitalAccessStatus: b.modes.includes('read') ? 'Active' : 'N/A',
   }));
 
   const rents = [
     {
-      Listing_ID: 'LST-1001',
-      Library_ID: defaultLibId,
-      Book_Title: BOOKS[0].title,
-      Borrower_Name: 'Clara Vance',
-      Borrower_Email: 'clara@area.library',
-      Start_Date: offsetDate(-4),
-      End_Date: offsetDate(10),
-      Weekly_Price: 4,
-      Total_Price: 8,
-      Status: 'Active',
+      listingId: 'LST-1001',
+      libraryId: defaultLibId,
+      bookTitle: BOOKS[0].title,
+      borrowerName: 'Clara Vance',
+      borrowerEmail: 'clara@area.library',
+      startDate: offsetDate(-4),
+      endDate: offsetDate(10),
+      weeklyPrice: 4,
+      totalPrice: 8,
+      status: 'Active',
     },
     {
-      Listing_ID: 'LST-1004',
-      Library_ID: defaultLibId,
-      Book_Title: BOOKS[3].title,
-      Borrower_Name: 'Tomasz Kowalski',
-      Borrower_Email: 'tomasz@area.library',
-      Start_Date: offsetDate(-17),
-      End_Date: offsetDate(-3),
-      Weekly_Price: 7,
-      Total_Price: 14,
-      Status: 'Overdue',
+      listingId: 'LST-1004',
+      libraryId: defaultLibId,
+      bookTitle: BOOKS[3].title,
+      borrowerName: 'Tomasz Kowalski',
+      borrowerEmail: 'tomasz@area.library',
+      startDate: offsetDate(-17),
+      endDate: offsetDate(-3),
+      weeklyPrice: 7,
+      totalPrice: 14,
+      status: 'Overdue',
     },
     {
-      Listing_ID: 'LST-1006',
-      Library_ID: defaultLibId,
-      Book_Title: BOOKS[5].title,
-      Borrower_Name: 'Maren Solberg',
-      Borrower_Email: 'maren@area.library',
-      Start_Date: offsetDate(1),
-      End_Date: offsetDate(15),
-      Weekly_Price: 6,
-      Total_Price: 12,
-      Status: 'Pending',
+      listingId: 'LST-1006',
+      libraryId: defaultLibId,
+      bookTitle: BOOKS[5].title,
+      borrowerName: 'Maren Solberg',
+      borrowerEmail: 'maren@area.library',
+      startDate: offsetDate(1),
+      endDate: offsetDate(15),
+      weeklyPrice: 6,
+      totalPrice: 12,
+      status: 'Pending',
     },
     {
-      Listing_ID: 'LST-1006',
-      Library_ID: defaultLibId,
-      Book_Title: BOOKS[5].title,
-      Borrower_Name: 'Samir Patel',
-      Borrower_Email: 'samir@area.library',
-      Start_Date: offsetDate(2),
-      End_Date: offsetDate(9),
-      Weekly_Price: 6,
-      Total_Price: 6,
-      Status: 'Active',
+      listingId: 'LST-1006',
+      libraryId: defaultLibId,
+      bookTitle: BOOKS[5].title,
+      borrowerName: 'Samir Patel',
+      borrowerEmail: 'samir@area.library',
+      startDate: offsetDate(2),
+      endDate: offsetDate(9),
+      weeklyPrice: 6,
+      totalPrice: 6,
+      status: 'Active',
     },
     {
-      Listing_ID: 'LST-1007',
-      Library_ID: defaultLibId,
-      Book_Title: BOOKS[6].title,
-      Borrower_Name: 'Elena Rostova',
-      Borrower_Email: 'elena@area.library',
-      Start_Date: offsetDate(-20),
-      End_Date: offsetDate(-13),
-      Weekly_Price: 3,
-      Total_Price: 3,
-      Status: 'Returned',
+      listingId: 'LST-1007',
+      libraryId: defaultLibId,
+      bookTitle: BOOKS[6].title,
+      borrowerName: 'Elena Rostova',
+      borrowerEmail: 'elena@area.library',
+      startDate: offsetDate(-20),
+      endDate: offsetDate(-13),
+      weeklyPrice: 3,
+      totalPrice: 3,
+      status: 'Returned',
     },
   ];
 
   const orders = [
     {
-      Order_ID: 'ORD-8801',
-      Library_ID: defaultLibId,
-      Client_Name: 'Clara Vance',
-      Client_Email: 'clara@area.library',
-      Item_Count: 2,
-      Status: 'Completed',
-      Created_At: offsetDate(-2),
-      Order_Items: [
-        { Order_Item_ID: 'OI-1', Listing_ID: 'LST-1001', Title: BOOKS[0].title, Quantity: 1, Unit_Price: 24 },
-        { Order_Item_ID: 'OI-2', Listing_ID: 'LST-1005', Title: BOOKS[4].title, Quantity: 1, Unit_Price: 19 },
+      orderId: 'ORD-8801',
+      libraryId: defaultLibId,
+      clientName: 'Clara Vance',
+      clientEmail: 'clara@area.library',
+      itemCount: 2,
+      status: 'Completed',
+      createdAt: offsetDate(-2),
+      orderItems: [
+        { orderItemId: 'OI-1', listingId: 'LST-1001', title: BOOKS[0].title, quantity: 1, unitPrice: 24 },
+        { orderItemId: 'OI-2', listingId: 'LST-1005', title: BOOKS[4].title, quantity: 1, unitPrice: 19 },
       ],
-      Transaction: {
-        Transaction_ID: 'TXN-9910',
-        Payment_Method: 'Card ·••• 4242',
-        Datetime: `${offsetDate(-2)} 14:22`,
-        Total_Quantity: 2,
-        Total_Price: 43,
+      transaction: {
+        transactionId: 'TXN-9910',
+        paymentMethod: 'Card ·••• 4242',
+        datetime: `${offsetDate(-2)} 14:22`,
+        totalQuantity: 2,
+        totalPrice: 43,
       },
     },
     {
-      Order_ID: 'ORD-8802',
-      Library_ID: defaultLibId,
-      Client_Name: 'Kenji Sato',
-      Client_Email: 'kenji@area.library',
-      Item_Count: 1,
-      Status: 'Processing',
-      Created_At: offsetDate(-1),
-      Order_Items: [
-        { Order_Item_ID: 'OI-3', Listing_ID: 'LST-1002', Title: BOOKS[1].title, Quantity: 1, Unit_Price: 28 },
+      orderId: 'ORD-8802',
+      libraryId: defaultLibId,
+      clientName: 'Kenji Sato',
+      clientEmail: 'kenji@area.library',
+      itemCount: 1,
+      status: 'Processing',
+      createdAt: offsetDate(-1),
+      orderItems: [
+        { orderItemId: 'OI-3', listingId: 'LST-1002', title: BOOKS[1].title, quantity: 1, unitPrice: 28 },
       ],
-      Transaction: {
-        Transaction_ID: 'TXN-9914',
-        Payment_Method: 'Reader Credit',
-        Datetime: `${offsetDate(-1)} 11:05`,
-        Total_Quantity: 1,
-        Total_Price: 28,
+      transaction: {
+        transactionId: 'TXN-9914',
+        paymentMethod: 'Reader Credit',
+        datetime: `${offsetDate(-1)} 11:05`,
+        totalQuantity: 1,
+        totalPrice: 28,
       },
     },
     {
-      Order_ID: 'ORD-8803',
-      Library_ID: defaultLibId,
-      Client_Name: 'Nora Klein',
-      Client_Email: 'nora@area.library',
-      Item_Count: 1,
-      Status: 'Cancelled',
-      Created_At: offsetDate(-5),
-      Order_Items: [
-        { Order_Item_ID: 'OI-4', Listing_ID: 'LST-1008', Title: BOOKS[7].title, Quantity: 1, Unit_Price: 14 },
+      orderId: 'ORD-8803',
+      libraryId: defaultLibId,
+      clientName: 'Nora Klein',
+      clientEmail: 'nora@area.library',
+      itemCount: 1,
+      status: 'Cancelled',
+      createdAt: offsetDate(-5),
+      orderItems: [
+        { orderItemId: 'OI-4', listingId: 'LST-1008', title: BOOKS[7].title, quantity: 1, unitPrice: 14 },
       ],
-      Transaction: {
-        Transaction_ID: 'TXN-9899',
-        Payment_Method: 'Card ·••• 8819',
-        Datetime: `${offsetDate(-5)} 16:40`,
-        Total_Quantity: 1,
-        Total_Price: 14,
+      transaction: {
+        transactionId: 'TXN-9899',
+        paymentMethod: 'Card ·••• 8819',
+        datetime: `${offsetDate(-5)} 16:40`,
+        totalQuantity: 1,
+        totalPrice: 14,
       },
     },
   ];
@@ -189,25 +189,25 @@ function createInitialLibraryDb() {
   return {
     libraries: {
       'lib-oakwood': {
-        Library_ID: 'lib-oakwood',
-        Name: 'Central Oakwood Library',
-        Phone: '(555) 284-2210',
-        Library_Location: '214 Elmwood Ave, Oakwood',
-        Opening_Hours: 'Mon–Sun · 8:00 AM – 9:00 PM',
+        libraryId: 'lib-oakwood',
+        name: 'Central Oakwood Library',
+        phone: '(555) 284-2210',
+        libraryLocation: '214 Elmwood Ave, Oakwood',
+        openingHours: 'Mon–Sun · 8:00 AM – 9:00 PM',
       },
       'loc-oakwood': {
-        Library_ID: 'loc-oakwood',
-        Name: 'Central Oakwood Library',
-        Phone: '(555) 284-2210',
-        Library_Location: '214 Elmwood Ave, Oakwood',
-        Opening_Hours: 'Mon–Sun · 8:00 AM – 9:00 PM',
+        libraryId: 'loc-oakwood',
+        name: 'Central Oakwood Library',
+        phone: '(555) 284-2210',
+        libraryLocation: '214 Elmwood Ave, Oakwood',
+        openingHours: 'Mon–Sun · 8:00 AM – 9:00 PM',
       },
       'loc-riverside': {
-        Library_ID: 'loc-riverside',
-        Name: 'Riverside Mezzanine Reading Hub',
-        Phone: '(555) 391-8840',
-        Library_Location: '88 Canal Walk, Riverside',
-        Opening_Hours: 'Tue–Sun · 9:00 AM – 10:00 PM',
+        libraryId: 'loc-riverside',
+        name: 'Riverside Mezzanine Reading Hub',
+        phone: '(555) 391-8840',
+        libraryLocation: '88 Canal Walk, Riverside',
+        openingHours: 'Tue–Sun · 9:00 AM – 10:00 PM',
       },
     },
     categories,
@@ -218,7 +218,7 @@ function createInitialLibraryDb() {
     notifications: [
       {
         id: 'lib-n1',
-        Library_ID: 'lib-oakwood',
+        libraryId: 'lib-oakwood',
         title: 'Overdue Lending Alert',
         detail: `Light in Timber Rooms (${BOOKS[3].author}) is 3 days past due.`,
         time: '15m ago',
@@ -226,7 +226,7 @@ function createInitialLibraryDb() {
       },
       {
         id: 'lib-n2',
-        Library_ID: 'lib-oakwood',
+        libraryId: 'lib-oakwood',
         title: 'Out of Stock Listing',
         detail: `${BOOKS[2].title} (LST-1003) has 0 physical copies remaining.`,
         time: '1h ago',
@@ -234,7 +234,7 @@ function createInitialLibraryDb() {
       },
       {
         id: 'lib-n3',
-        Library_ID: 'lib-oakwood',
+        libraryId: 'lib-oakwood',
         title: 'Pending Borrow Request',
         detail: 'Maren Solberg requested The Botanical Sketchbook.',
         time: '3h ago',
@@ -242,9 +242,9 @@ function createInitialLibraryDb() {
       },
     ],
     activity: [
-      { id: 'la-1', Library_ID: 'lib-oakwood', message: 'Checked out Cosmos & Quiet Hours to Order #ORD-8802', time: 'Today, 11:05 AM' },
-      { id: 'la-2', Library_ID: 'lib-oakwood', message: 'Flagged overdue return (Light in Timber Rooms · Tomasz Kowalski)', time: 'Today, 09:00 AM' },
-      { id: 'la-3', Library_ID: 'lib-oakwood', message: 'Updated digital reader URL for Modern Watercolor Studies', time: 'Yesterday' },
+      { id: 'la-1', libraryId: 'lib-oakwood', message: 'Checked out Cosmos & Quiet Hours to Order #ORD-8802', time: 'Today, 11:05 AM' },
+      { id: 'la-2', libraryId: 'lib-oakwood', message: 'Flagged overdue return (Light in Timber Rooms · Tomasz Kowalski)', time: 'Today, 09:00 AM' },
+      { id: 'la-3', libraryId: 'lib-oakwood', message: 'Updated digital reader URL for Modern Watercolor Studies', time: 'Yesterday' },
     ],
   };
 }
@@ -288,9 +288,9 @@ export const libraryAdminService = {
       Object.values(db.libraries)[0];
 
     const isDefaultBranch =
-      lib.Library_ID === 'lib-oakwood' || lib.Library_ID === 'loc-oakwood';
+      lib.libraryId === 'lib-oakwood' || lib.libraryId === 'loc-oakwood';
     const matchBranch = (item) =>
-      item.Library_ID === lib.Library_ID || (isDefaultBranch && !item.Library_ID);
+      item.libraryId === lib.libraryId || (isDefaultBranch && !item.libraryId);
 
     const branchListings = (db.listings || []).filter(matchBranch);
     const branchRents = (db.rents || []).filter(matchBranch);
@@ -332,7 +332,7 @@ export const libraryAdminService = {
 
   registerLibrary(payload) {
     const db = loadDb();
-    const id = String(payload.Library_ID || `lib-${Date.now().toString(36)}`).trim();
+    const id = String(payload.libraryId || `lib-${Date.now().toString(36)}`).trim();
     const isBuiltIn = [
       'lib-oakwood',
       'lib-riverside',
@@ -342,19 +342,19 @@ export const libraryAdminService = {
     ].includes(id);
     const existing = db.libraries[id];
     const primaryLocation = String(
-      payload.Library_Location || existing?.Library_Location || 'Main Street'
+      payload.libraryLocation || existing?.libraryLocation || 'Main Street'
     ).trim();
-    const locations = Array.isArray(payload.Locations)
-      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
-      : existing?.Locations || [primaryLocation];
+    const locations = Array.isArray(payload.locations)
+      ? payload.locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : existing?.locations || [primaryLocation];
     const nextLib = {
-      Library_ID: id,
-      Name: String(payload.Name || existing?.Name || 'Neighborhood Library').trim(),
-      Phone: String(payload.Phone || existing?.Phone || '(555) 284-1000').trim(),
-      Library_Location: primaryLocation,
-      Locations: locations.length ? locations : [primaryLocation],
-      Opening_Hours: String(
-        payload.Opening_Hours || existing?.Opening_Hours || 'Mon–Sat · 9:00 AM – 8:00 PM'
+      libraryId: id,
+      name: String(payload.name || existing?.name || 'Neighborhood Library').trim(),
+      phone: String(payload.phone || existing?.phone || '(555) 284-1000').trim(),
+      libraryLocation: primaryLocation,
+      locations: locations.length ? locations : [primaryLocation],
+      openingHours: String(
+        payload.openingHours || existing?.openingHours || 'Mon–Sat · 9:00 AM – 8:00 PM'
       ).trim(),
       isNewVenue: existing?.isNewVenue ?? !isBuiltIn,
     };
@@ -363,8 +363,8 @@ export const libraryAdminService = {
       db.activity = [
         {
           id: `la-${Date.now().toString(36)}`,
-          Library_ID: id,
-          message: `Branch "${nextLib.Name}" approved & opened by System Admin`,
+          libraryId: id,
+          message: `Branch "${nextLib.name}" approved & opened by System Admin`,
           time: 'Just now',
         },
         ...(db.activity || []),
@@ -382,7 +382,7 @@ export const libraryAdminService = {
     const db = loadDb();
     const entry = {
       id: notif.id || `lib-n-${Date.now().toString(36)}`,
-      Library_ID: notif.Library_ID || 'lib-oakwood',
+      libraryId: notif.libraryId || 'lib-oakwood',
       title: notif.title || 'System Admin Update',
       detail: notif.detail || '',
       time: notif.time || 'Just now',
@@ -397,27 +397,27 @@ export const libraryAdminService = {
     await delay(140);
     const db = loadDb();
     const targetId = db.libraries[libraryId] ? libraryId : 'lib-oakwood';
-    const location = String(updates.Library_Location || '').trim();
-    const submittedLocations = Array.isArray(updates.Locations)
-      ? updates.Locations.map((entry) => String(entry || '').trim()).filter(Boolean)
-      : (db.libraries[targetId].Locations || []).slice(1);
+    const location = String(updates.libraryLocation || '').trim();
+    const submittedLocations = Array.isArray(updates.locations)
+      ? updates.locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+      : (db.libraries[targetId].locations || []).slice(1);
     const locations = [
       location,
       ...submittedLocations.filter((entry) => entry !== location),
     ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
     db.libraries[targetId] = {
       ...db.libraries[targetId],
-      Name: String(updates.Name || '').trim(),
-      Phone: String(updates.Phone || '').trim(),
-      Library_Location: location,
-      Locations: locations,
-      Opening_Hours: String(updates.Opening_Hours || '').trim(),
+      name: String(updates.name || '').trim(),
+      phone: String(updates.phone || '').trim(),
+      libraryLocation: location,
+      locations: locations,
+      openingHours: String(updates.openingHours || '').trim(),
     };
     db.activity = [
       {
         id: `la-${Date.now()}`,
-        Library_ID: targetId,
-        message: `Updated library profile (${db.libraries[targetId].Name})`,
+        libraryId: targetId,
+        message: `Updated library profile (${db.libraries[targetId].name})`,
         time: 'Just now',
       },
       ...(db.activity || []),
@@ -437,62 +437,62 @@ export const libraryAdminService = {
     const db = loadDb();
     if (existingBookId) {
       db.books = db.books.map((b) =>
-        b.Book_ID === existingBookId ? { ...b, ...bookPayload } : b
+        b.bookId === existingBookId ? { ...b, ...bookPayload } : b
       );
       db.rents = db.rents.map((r) => {
-        const l = db.listings.find((x) => x.Listing_ID === r.Listing_ID);
-        return l && l.Book_ID === existingBookId
-          ? { ...r, Book_Title: bookPayload.Title }
+        const l = db.listings.find((x) => x.listingId === r.listingId);
+        return l && l.bookId === existingBookId
+          ? { ...r, bookTitle: bookPayload.title }
           : r;
       });
     } else {
       const bookId = `book-${Date.now()}`;
       const newBook = {
-        Book_ID: bookId,
+        bookId: bookId,
         ...bookPayload,
-        Cover_Tone: '#526B40',
+        coverTone: '#526B40',
       };
       db.books = [newBook, ...db.books];
 
-      const existingIds = new Set(db.listings.map((l) => l.Listing_ID));
+      const existingIds = new Set(db.listings.map((l) => l.listingId));
       let listingId = `LST-${Math.floor(1100 + Math.random() * 8800)}`;
       while (existingIds.has(listingId)) {
         listingId = `LST-${Math.floor(1100 + Math.random() * 8800)}`;
       }
 
-      const isDigitalOnly = bookPayload.Digital_or_Physical === 'Digital';
+      const isDigitalOnly = bookPayload.digitalOrPhysical === 'Digital';
       const quantity = isDigitalOnly
         ? null
-        : listingPayload?.Quantity !== undefined && listingPayload?.Quantity !== null
-          ? Number(listingPayload.Quantity)
+        : listingPayload?.quantity !== undefined && listingPayload?.quantity !== null
+          ? Number(listingPayload.quantity)
           : 4;
       const price =
-        listingPayload?.Price !== undefined ? Number(listingPayload.Price) : 20;
+        listingPayload?.price !== undefined ? Number(listingPayload.price) : 20;
       const rentCapability = listingPayload
-        ? Boolean(listingPayload.Rent_Capability)
+        ? Boolean(listingPayload.rentCapability)
         : !isDigitalOnly;
       const rentPrice = rentCapability
-        ? Number(listingPayload?.Rent_Price_Per_Week ?? 5)
+        ? Number(listingPayload?.rentPricePerWeek ?? 5)
         : null;
       const status =
         isDigitalOnly || Number(quantity) > 0
           ? 'Active'
-          : bookPayload.Digital_or_Physical === 'Physical' && Number(quantity) === 0
+          : bookPayload.digitalOrPhysical === 'Physical' && Number(quantity) === 0
             ? 'Out of Stock'
             : 'Active';
 
       db.listings = [
         {
-          Listing_ID: listingId,
-          Library_ID: libraryId || 'lib-oakwood',
-          Book_ID: bookId,
-          Price: price,
-          Quantity: quantity,
-          Status: status,
-          Rent_Capability: rentCapability,
-          Rent_Price_Per_Week: rentPrice,
-          Digital_Access_Status:
-            bookPayload.Digital_or_Physical === 'Physical' ? 'N/A' : 'Active',
+          listingId: listingId,
+          libraryId: libraryId || 'lib-oakwood',
+          bookId: bookId,
+          price: price,
+          quantity: quantity,
+          status: status,
+          rentCapability: rentCapability,
+          rentPricePerWeek: rentPrice,
+          digitalAccessStatus:
+            bookPayload.digitalOrPhysical === 'Physical' ? 'N/A' : 'Active',
         },
         ...db.listings,
       ];
@@ -500,8 +500,8 @@ export const libraryAdminService = {
     db.activity = [
       {
         id: `la-${Date.now()}`,
-        Library_ID: libraryId || 'lib-oakwood',
-        message: `${existingBookId ? 'Updated' : 'Added'} book "${bookPayload.Title}"`,
+        libraryId: libraryId || 'lib-oakwood',
+        message: `${existingBookId ? 'Updated' : 'Added'} book "${bookPayload.title}"`,
         time: 'Just now',
       },
       ...(db.activity || []),
@@ -513,13 +513,13 @@ export const libraryAdminService = {
   async deleteBook(bookId) {
     await delay(130);
     const db = loadDb();
-    const target = db.books.find((b) => b.Book_ID === bookId);
-    db.books = db.books.filter((b) => b.Book_ID !== bookId);
-    db.listings = db.listings.filter((l) => l.Book_ID !== bookId);
+    const target = db.books.find((b) => b.bookId === bookId);
+    db.books = db.books.filter((b) => b.bookId !== bookId);
+    db.listings = db.listings.filter((l) => l.bookId !== bookId);
     db.activity = [
       {
         id: `la-${Date.now()}`,
-        message: `Removed book "${target?.Title || bookId}" from catalog`,
+        message: `Removed book "${target?.title || bookId}" from catalog`,
         time: 'Just now',
       },
       ...(db.activity || []),
@@ -532,14 +532,14 @@ export const libraryAdminService = {
     await delay(120);
     const db = loadDb();
     db.listings = db.listings.map((l) => {
-      if (l.Listing_ID !== listingId) return l;
-      const qty = updates.Quantity !== undefined ? Number(updates.Quantity) : l.Quantity;
-      const status = qty <= 0 ? 'Out of Stock' : updates.Status || (l.Status === 'Out of Stock' ? 'Active' : l.Status);
+      if (l.listingId !== listingId) return l;
+      const qty = updates.quantity !== undefined ? Number(updates.quantity) : l.quantity;
+      const status = qty <= 0 ? 'Out of Stock' : updates.status || (l.status === 'Out of Stock' ? 'Active' : l.status);
       return {
         ...l,
         ...updates,
-        Quantity: Math.max(0, qty),
-        Status: status,
+        quantity: Math.max(0, qty),
+        status: status,
       };
     });
     saveDb(db);
@@ -550,13 +550,13 @@ export const libraryAdminService = {
     await delay(140);
     const db = loadDb();
     db.listings = db.listings.map((l) => {
-      if (!listingIds.includes(l.Listing_ID)) return l;
-      if (action === 'pause') return { ...l, Status: 'Paused' };
+      if (!listingIds.includes(l.listingId)) return l;
+      if (action === 'pause') return { ...l, status: 'Paused' };
       if (action === 'activate') {
-        return { ...l, Status: l.Quantity > 0 ? 'Active' : 'Out of Stock' };
+        return { ...l, status: l.quantity > 0 ? 'Active' : 'Out of Stock' };
       }
       if (action === 'restock') {
-        return { ...l, Quantity: l.Quantity + 3, Status: 'Active' };
+        return { ...l, quantity: l.quantity + 3, status: 'Active' };
       }
       return l;
     });
@@ -569,12 +569,12 @@ export const libraryAdminService = {
     const db = loadDb();
     if (existingId) {
       db.categories = db.categories.map((c) =>
-        c.Category_ID === existingId ? { ...c, ...payload } : c
+        c.categoryId === existingId ? { ...c, ...payload } : c
       );
     } else {
       db.categories = [
         ...db.categories,
-        { Category_ID: `cat-${Date.now()}`, ...payload },
+        { categoryId: `cat-${Date.now()}`, ...payload },
       ];
     }
     saveDb(db);
@@ -584,10 +584,10 @@ export const libraryAdminService = {
   async deleteCategory(categoryId) {
     await delay(120);
     const db = loadDb();
-    db.categories = db.categories.filter((c) => c.Category_ID !== categoryId);
+    db.categories = db.categories.filter((c) => c.categoryId !== categoryId);
     db.books = db.books.map((b) => ({
       ...b,
-      Category_IDs: (b.Category_IDs || []).filter((id) => id !== categoryId),
+      categoryIds: (b.categoryIds || []).filter((id) => id !== categoryId),
     }));
     saveDb(db);
     return db;
@@ -595,12 +595,12 @@ export const libraryAdminService = {
 
   isSameRent(a, b) {
     if (!a || !b) return false;
-    const aBorrower = String(a.Borrower_Email || a.Borrower_Name || '').trim().toLowerCase();
-    const bBorrower = String(b.Borrower_Email || b.Borrower_Name || '').trim().toLowerCase();
+    const aBorrower = String(a.borrowerEmail || a.borrowerName || '').trim().toLowerCase();
+    const bBorrower = String(b.borrowerEmail || b.borrowerName || '').trim().toLowerCase();
     return (
       aBorrower === bBorrower &&
-      a.Listing_ID === b.Listing_ID &&
-      a.Start_Date === b.Start_Date
+      a.listingId === b.listingId &&
+      a.startDate === b.startDate
     );
   },
 
@@ -609,21 +609,21 @@ export const libraryAdminService = {
    * against available Quantity.
    */
   checkRentConflict(db, rentRecord) {
-    const listing = db.listings.find((l) => l.Listing_ID === rentRecord.Listing_ID);
+    const listing = db.listings.find((l) => l.listingId === rentRecord.listingId);
     if (!listing) return 'Listing not found.';
-    if (!listing.Rent_Capability) return 'Rent capability is disabled for this listing.';
-    if (listing.Quantity <= 0) return 'Out of stock: 0 copies available for lending.';
+    if (!listing.rentCapability) return 'Rent capability is disabled for this listing.';
+    if (listing.quantity <= 0) return 'Out of stock: 0 copies available for lending.';
 
     const overlappingCount = db.rents.filter(
       (r) =>
         !this.isSameRent(r, rentRecord) &&
-        r.Listing_ID === rentRecord.Listing_ID &&
-        (r.Status === 'Active' || r.Status === 'Overdue') &&
-        datesOverlap(r.Start_Date, r.End_Date, rentRecord.Start_Date, rentRecord.End_Date)
+        r.listingId === rentRecord.listingId &&
+        (r.status === 'Active' || r.status === 'Overdue') &&
+        datesOverlap(r.startDate, r.endDate, rentRecord.startDate, rentRecord.endDate)
     ).length;
 
-    if (overlappingCount >= listing.Quantity) {
-      return `Borrowing conflict: all ${listing.Quantity} cop${listing.Quantity === 1 ? 'y is' : 'ies are'} already lent out during ${rentRecord.Start_Date} – ${rentRecord.End_Date}.`;
+    if (overlappingCount >= listing.quantity) {
+      return `Borrowing conflict: all ${listing.quantity} cop${listing.quantity === 1 ? 'y is' : 'ies are'} already lent out during ${rentRecord.startDate} – ${rentRecord.endDate}.`;
     }
     return '';
   },
@@ -642,12 +642,12 @@ export const libraryAdminService = {
     }
 
     db.rents = db.rents.map((r) =>
-      this.isSameRent(r, rentRef) ? { ...r, Status: nextStatus } : r
+      this.isSameRent(r, rentRef) ? { ...r, status: nextStatus } : r
     );
     db.activity = [
       {
         id: `la-${Date.now()}`,
-        message: `Marked rental for "${target.Book_Title}" (${target.Borrower_Name}) as ${nextStatus}`,
+        message: `Marked rental for "${target.bookTitle}" (${target.borrowerName}) as ${nextStatus}`,
         time: 'Just now',
       },
       ...(db.activity || []),
@@ -659,19 +659,19 @@ export const libraryAdminService = {
   async createRentRecord(payload, libraryId = 'lib-oakwood') {
     await delay(150);
     const db = loadDb();
-    const listing = db.listings.find((l) => l.Listing_ID === payload.Listing_ID);
-    const book = db.books.find((b) => b.Book_ID === listing?.Book_ID);
+    const listing = db.listings.find((l) => l.listingId === payload.listingId);
+    const book = db.books.find((b) => b.bookId === listing?.bookId);
     const newRent = {
-      Listing_ID: payload.Listing_ID,
-      Library_ID: libraryId || listing?.Library_ID || 'lib-oakwood',
-      Book_Title: book?.Title || 'Catalog Book',
-      Borrower_Name: payload.Borrower_Name.trim(),
-      Borrower_Email: payload.Borrower_Email.trim(),
-      Start_Date: payload.Start_Date,
-      End_Date: payload.End_Date,
-      Weekly_Price: listing?.Rent_Price_Per_Week ?? 4,
-      Total_Price: Number(payload.Total_Price || listing?.Rent_Price_Per_Week || 4),
-      Status: 'Active',
+      listingId: payload.listingId,
+      libraryId: libraryId || listing?.libraryId || 'lib-oakwood',
+      bookTitle: book?.title || 'Catalog Book',
+      borrowerName: payload.borrowerName.trim(),
+      borrowerEmail: payload.borrowerEmail.trim(),
+      startDate: payload.startDate,
+      endDate: payload.endDate,
+      weeklyPrice: listing?.rentPricePerWeek ?? 4,
+      totalPrice: Number(payload.totalPrice || listing?.rentPricePerWeek || 4),
+      status: 'Active',
     };
     const conflictMsg = this.checkRentConflict(db, newRent);
     if (conflictMsg) throw new Error(conflictMsg);
@@ -684,7 +684,7 @@ export const libraryAdminService = {
     await delay(140);
     const db = loadDb();
     db.orders = db.orders.map((o) =>
-      o.Order_ID === orderId ? { ...o, Status: 'Cancelled' } : o
+      o.orderId === orderId ? { ...o, status: 'Cancelled' } : o
     );
     db.activity = [
       { id: `la-${Date.now()}`, message: `Cancelled Order ${orderId}`, time: 'Just now' },
@@ -699,12 +699,12 @@ export const libraryAdminService = {
     const isDefaultBranch =
       libraryId === 'lib-oakwood' || libraryId === 'loc-oakwood';
     db.notifications = (db.notifications || []).map((n) => {
-      const match = n.Library_ID === libraryId || (isDefaultBranch && !n.Library_ID);
+      const match = n.libraryId === libraryId || (isDefaultBranch && !n.libraryId);
       return match ? { ...n, read: true } : n;
     });
     saveDb(db);
     return db.notifications.filter(
-      (n) => n.Library_ID === libraryId || (isDefaultBranch && !n.Library_ID)
+      (n) => n.libraryId === libraryId || (isDefaultBranch && !n.libraryId)
     );
   },
 };

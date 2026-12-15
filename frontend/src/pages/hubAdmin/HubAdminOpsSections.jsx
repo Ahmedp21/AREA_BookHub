@@ -39,65 +39,65 @@ function downloadCsv(filename, headers, rows) {
 
 /* 6. Booking Schedules (Listed_Booking) */
 const HUB_TYPE_OPTIONS = [
-  { value: 'Hobby_Hub', label: 'Hobby Hub' },
-  { value: 'Reading_Space_Hub', label: 'Reading Space' },
+  { value: 'Hobby Hub', label: 'Hobby Hub' },
+  { value: 'Reading Space', label: 'Reading Space' },
 ];
 
 function defaultSlotType(hubType) {
-  return hubType === 'Reading_Space_Hub' ? 'Quiet Desk' : 'Craft Table';
+  return hubType === 'Reading Space' ? 'Quiet Desk' : 'Craft Table';
 }
 
 function createSlotForm(hub, rooms, slot = null) {
-  const hubType = hub?.Hub_Type || 'Hobby_Hub';
-  const isReadingSpace = hubType === 'Reading_Space_Hub';
+  const hubType = hub?.hubType || 'Hobby Hub';
+  const isReadingSpace = hubType === 'Reading Space';
   const roomId =
-    slot?.Room_ID ||
+    slot?.roomId ||
     (isReadingSpace
-      ? rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || ''
+      ? rooms.find((room) => room.hubId === hub?.hubId)?.roomId || ''
       : '');
-  const room = rooms.find((item) => item.Room_ID === roomId);
+  const room = rooms.find((item) => item.roomId === roomId);
   const capacity = isReadingSpace
-    ? hub?.Capacity ?? 0
-    : room?.Capacity ?? '';
+    ? hub?.capacity ?? 0
+    : room?.capacity ?? '';
   return {
-    Hub_Type: hubType,
-    Hub_ID: hub?.Hub_ID || slot?.Hub_ID || '',
-    Room_ID: roomId,
-    Type: slot?.Type || defaultSlotType(hubType),
-    Date: slot?.Date || new Date().toISOString().slice(0, 10),
-    Start_Time: slot?.Start_Time || '10:00',
-    End_Time: slot?.End_Time || '12:00',
-    Available_Places: isReadingSpace
-      ? slot?.Available_Places ?? capacity
+    hubType: hubType,
+    hubId: hub?.hubId || slot?.hubId || '',
+    roomId: roomId,
+    type: slot?.type || defaultSlotType(hubType),
+    date: slot?.date || new Date().toISOString().slice(0, 10),
+    startTime: slot?.startTime || '10:00',
+    endTime: slot?.endTime || '12:00',
+    availablePlaces: isReadingSpace
+      ? slot?.availablePlaces ?? capacity
       : capacity,
-    Capacity: capacity,
-    Price: isReadingSpace
-      ? hub?.Price_per_Hour ?? 0
-      : room?.Price_per_hour ?? '',
-    Status: slot?.Status || 'Open',
+    capacity: capacity,
+    price: isReadingSpace
+      ? hub?.pricePerHour ?? 0
+      : room?.pricePerHour ?? '',
+    status: slot?.status || 'Open',
   };
 }
 
 function createBulkForm(hub, rooms) {
-  const hubType = hub?.Hub_Type || 'Hobby_Hub';
-  const isReadingSpace = hubType === 'Reading_Space_Hub';
+  const hubType = hub?.hubType || 'Hobby Hub';
+  const isReadingSpace = hubType === 'Reading Space';
   const roomId = isReadingSpace
-    ? rooms.find((room) => room.Hub_ID === hub?.Hub_ID)?.Room_ID || ''
+    ? rooms.find((room) => room.hubId === hub?.hubId)?.roomId || ''
     : '';
-  const room = rooms.find((item) => item.Room_ID === roomId);
-  const capacity = isReadingSpace ? hub?.Capacity ?? 0 : room?.Capacity ?? '';
+  const room = rooms.find((item) => item.roomId === roomId);
+  const capacity = isReadingSpace ? hub?.capacity ?? 0 : room?.capacity ?? '';
   return {
-    Hub_Type: hubType,
-    Hub_ID: hub?.Hub_ID || '',
-    Room_ID: roomId,
-    Type: defaultSlotType(hubType),
+    hubType: hubType,
+    hubId: hub?.hubId || '',
+    roomId: roomId,
+    type: defaultSlotType(hubType),
     startDate: new Date().toISOString().slice(0, 10),
     daysCount: 5,
-    Start_Time: '10:00',
-    End_Time: '12:00',
-    Available_Places: capacity,
-    Capacity: capacity,
-    Price: isReadingSpace ? hub?.Price_per_Hour ?? 0 : room?.Price_per_hour ?? '',
+    startTime: '10:00',
+    endTime: '12:00',
+    availablePlaces: capacity,
+    capacity: capacity,
+    price: isReadingSpace ? hub?.pricePerHour ?? 0 : room?.pricePerHour ?? '',
   };
 }
 
@@ -117,33 +117,33 @@ export function HubSchedulesSection({
   const [priceFilter, setPriceFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [placesFilter, setPlacesFilter] = useState('');
-  const initialHub = hubs.find((hub) => hub.Hub_ID === initialHubId) || hubs[0];
-  const isReadingSpace = initialHub?.Hub_Type === 'Reading_Space_Hub';
+  const initialHub = hubs.find((hub) => hub.hubId === initialHubId) || hubs[0];
+  const isReadingSpace = initialHub?.hubType === 'Reading Space';
   const [form, setForm] = useState(() => createSlotForm(initialHub, rooms));
   const [bulkForm, setBulkForm] = useState(() => createBulkForm(initialHub, rooms));
-  const formIsReadingSpace = form.Hub_Type === 'Reading_Space_Hub';
-  const bulkIsReadingSpace = bulkForm.Hub_Type === 'Reading_Space_Hub';
-  const formRooms = rooms.filter((room) => room.Hub_ID === form.Hub_ID);
-  const bulkRooms = rooms.filter((room) => room.Hub_ID === bulkForm.Hub_ID);
+  const formIsReadingSpace = form.hubType === 'Reading Space';
+  const bulkIsReadingSpace = bulkForm.hubType === 'Reading Space';
+  const formRooms = rooms.filter((room) => room.hubId === form.hubId);
+  const bulkRooms = rooms.filter((room) => room.hubId === bulkForm.hubId);
 
-  const getRoomName = (id) => rooms.find((r) => r.Room_ID === id)?.Name || 'Studio Desk';
+  const getRoomName = (id) => rooms.find((r) => r.roomId === id)?.name || 'Studio Desk';
   const getHubTypeName = (hubType) =>
     HUB_TYPE_OPTIONS.find((type) => type.value === hubType)?.label || 'Hub';
   const priceOptions = useMemo(
     () =>
-      [...new Set(listedBookings.map((slot) => String(slot.Price ?? '')))]
+      [...new Set(listedBookings.map((slot) => String(slot.price ?? '')))]
         .filter(Boolean)
         .sort((a, b) => Number(a) - Number(b)),
     [listedBookings]
   );
   const dateOptions = useMemo(
-    () => [...new Set(listedBookings.map((slot) => slot.Date))].filter(Boolean).sort(),
+    () => [...new Set(listedBookings.map((slot) => slot.date))].filter(Boolean).sort(),
     [listedBookings]
   );
   const placesOptions = useMemo(
     () =>
       [...new Set(listedBookings.map((slot) => String(
-        isReadingSpace ? slot.Available_Places ?? '' : slot.Capacity ?? ''
+        isReadingSpace ? slot.availablePlaces ?? '' : slot.capacity ?? ''
       )))]
         .filter(Boolean)
         .sort((a, b) => Number(a) - Number(b)),
@@ -152,29 +152,29 @@ export function HubSchedulesSection({
   const filteredSlots = useMemo(() => {
     const query = scheduleSearch.trim().toLowerCase();
     const resolveRoomName = (id) =>
-      rooms.find((room) => room.Room_ID === id)?.Name || 'Studio Desk';
+      rooms.find((room) => room.roomId === id)?.name || 'Studio Desk';
     return listedBookings.filter((slot) => {
       const countLabel = isReadingSpace ? 'Places Free' : 'Capacity';
-      const countValue = isReadingSpace ? slot.Available_Places : slot.Capacity;
+      const countValue = isReadingSpace ? slot.availablePlaces : slot.capacity;
       const values = [
-        HUB_TYPE_OPTIONS.find((type) => type.value === slot.Hub_Type)?.label || 'Hub',
-        resolveRoomName(slot.Room_ID),
-        slot.Type,
-        slot.Listing_ID,
-        slot.Date,
+        HUB_TYPE_OPTIONS.find((type) => type.value === slot.hubType)?.label || 'Hub',
+        resolveRoomName(slot.roomId),
+        slot.type,
+        slot.listingId,
+        slot.date,
         countLabel,
         countValue,
-        slot.Price,
-        `$${slot.Price}/hr`,
+        slot.price,
+        `$${slot.price}/hr`,
       ];
       const matchesSearch =
         !query || values.some((value) => String(value ?? '').toLowerCase().includes(query));
       return (
         matchesSearch &&
-        (!priceFilter || String(slot.Price ?? '') === priceFilter) &&
-        (!dateFilter || slot.Date === dateFilter) &&
+        (!priceFilter || String(slot.price ?? '') === priceFilter) &&
+        (!dateFilter || slot.date === dateFilter) &&
         (!placesFilter ||
-          String(isReadingSpace ? slot.Available_Places ?? '' : slot.Capacity ?? '') ===
+          String(isReadingSpace ? slot.availablePlaces ?? '' : slot.capacity ?? '') ===
             placesFilter)
       );
     });
@@ -194,7 +194,7 @@ export function HubSchedulesSection({
           <button
             type="button"
             onClick={() => {
-              const hub = hubs.find((item) => item.Hub_ID === initialHubId) || hubs[0];
+              const hub = hubs.find((item) => item.hubId === initialHubId) || hubs[0];
               setBulkForm(createBulkForm(hub, rooms));
               setBulkOpen(true);
             }}
@@ -207,7 +207,7 @@ export function HubSchedulesSection({
             type="button"
             onClick={() => {
               setEditing(null);
-              const hub = hubs.find((item) => item.Hub_ID === initialHubId) || hubs[0];
+              const hub = hubs.find((item) => item.hubId === initialHubId) || hubs[0];
               setForm(createSlotForm(hub, rooms));
               setDrawerOpen(true);
             }}
@@ -272,49 +272,49 @@ export function HubSchedulesSection({
       />
 
       <DataTable
-        rowKey={(s) => s.Listing_ID}
+        rowKey={(s) => s.listingId}
         rows={filteredSlots}
         emptyIcon={LayoutGrid}
         columns={[
           {
-            key: 'Hub_Type',
+            key: 'hubType',
             header: 'Type',
-            render: (s) => getHubTypeName(s.Hub_Type),
+            render: (s) => getHubTypeName(s.hubType),
           },
           {
-            key: 'Room_ID',
+            key: 'roomId',
             header: isReadingSpace ? 'Space' : 'Room',
             render: (s) => (
               <div>
-                <strong>{getRoomName(s.Room_ID)}</strong>
+                <strong>{getRoomName(s.roomId)}</strong>
                 {isReadingSpace && (
                   <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    {s.Type} · <code>{s.Listing_ID}</code>
+                    {s.type} · <code>{s.listingId}</code>
                   </p>
                 )}
               </div>
             ),
           },
-          { key: 'Date', header: 'Date', render: (s) => s.Date },
+          { key: 'date', header: 'Date', render: (s) => s.date },
           isReadingSpace
             ? {
-                key: 'Available_Places',
+                key: 'availablePlaces',
                 header: 'Availability',
                 render: (s) => (
                   <div>
                     <strong>Places Free</strong>
                     <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                      {s.Available_Places}
+                      {s.availablePlaces}
                     </p>
                   </div>
                 ),
               }
             : {
-                key: 'Capacity',
+                key: 'capacity',
                 header: 'Capacity',
-                render: (s) => `${s.Capacity ?? rooms.find((room) => room.Room_ID === s.Room_ID)?.Capacity ?? 0} places`,
+                render: (s) => `${s.capacity ?? rooms.find((room) => room.roomId === s.roomId)?.capacity ?? 0} places`,
               },
-          { key: 'Price', header: 'Price', render: (s) => `$${s.Price}/hr` },
+          { key: 'price', header: 'Price', render: (s) => `$${s.price}/hr` },
         ]}
         renderActions={(s) => (
           <>
@@ -322,7 +322,7 @@ export function HubSchedulesSection({
               type="button"
               onClick={() => {
                 setEditing(s);
-                setForm(createSlotForm(hubs.find((hub) => hub.Hub_ID === s.Hub_ID), rooms, s));
+                setForm(createSlotForm(hubs.find((hub) => hub.hubId === s.hubId), rooms, s));
                 setDrawerOpen(true);
               }}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
@@ -332,10 +332,10 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              onClick={() => onToggleSlot(s.Listing_ID)}
+              onClick={() => onToggleSlot(s.listingId)}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
             >
-              {s.Status === 'Open' ? 'Close' : 'Open'}
+              {s.status === 'Open' ? 'Close' : 'Open'}
             </button>
           </>
         )}
@@ -344,7 +344,7 @@ export function HubSchedulesSection({
       {/* Single slot drawer */}
       <FormDrawer
         open={drawerOpen}
-        title={editing ? `Edit ${editing.Listing_ID}` : 'Create Booking Slot'}
+        title={editing ? `Edit ${editing.listingId}` : 'Create Booking Slot'}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
@@ -353,26 +353,26 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              disabled={!form.Room_ID}
+              disabled={!form.roomId}
               onClick={async () => {
                 const {
-                  Hub_ID: hubId,
-                  Hub_Type: _hubType,
+                  hubId: hubId,
+                  hubType: _hubType,
                   ...slotData
                 } = form;
                 await onSaveSlot(
                   hubId,
                   {
                     ...slotData,
-                    Available_Places: Number(
+                    availablePlaces: Number(
                       formIsReadingSpace
-                        ? slotData.Available_Places
-                        : slotData.Capacity
+                        ? slotData.availablePlaces
+                        : slotData.capacity
                     ),
-                    Capacity: Number(slotData.Capacity),
-                    Price: Number(slotData.Price),
+                    capacity: Number(slotData.capacity),
+                    price: Number(slotData.price),
                   },
-                  editing?.Listing_ID || null
+                  editing?.listingId || null
                 );
                 setDrawerOpen(false);
               }}
@@ -386,19 +386,19 @@ export function HubSchedulesSection({
         <label className={styles.field}>
           <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Space' : 'Room'}</span>
           <select
-            value={form.Room_ID}
+            value={form.roomId}
             onChange={(e) => {
-              const Room_ID = e.target.value;
-              const selectedRoom = formRooms.find((room) => room.Room_ID === Room_ID);
+              const roomId = e.target.value;
+              const selectedRoom = formRooms.find((room) => room.roomId === roomId);
               setForm((current) => ({
                 ...current,
-                Room_ID,
+                roomId,
                 ...(formIsReadingSpace
                   ? {}
                   : {
-                      Available_Places: selectedRoom?.Capacity ?? current.Available_Places,
-                      Capacity: selectedRoom?.Capacity ?? current.Capacity,
-                      Price: selectedRoom?.Price_per_hour ?? current.Price,
+                      availablePlaces: selectedRoom?.capacity ?? current.availablePlaces,
+                      capacity: selectedRoom?.capacity ?? current.capacity,
+                      price: selectedRoom?.pricePerHour ?? current.price,
                     }),
               }));
             }}
@@ -409,8 +409,8 @@ export function HubSchedulesSection({
               Select a {formIsReadingSpace ? 'space' : 'room'} first
             </option>
             {formRooms.map((r) => (
-              <option key={r.Room_ID} value={r.Room_ID}>
-                {r.Name}
+              <option key={r.roomId} value={r.roomId}>
+                {r.name}
               </option>
             ))}
           </select>
@@ -419,8 +419,8 @@ export function HubSchedulesSection({
           <span className={styles.fieldLabel}>Date</span>
           <input
             type="date"
-            value={form.Date}
-            onChange={(e) => setForm({ ...form, Date: e.target.value })}
+            value={form.date}
+            onChange={(e) => setForm({ ...form, date: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -432,9 +432,9 @@ export function HubSchedulesSection({
                 <input
                   type="number"
                   min="0"
-                  value={form.Available_Places}
+                  value={form.availablePlaces}
                   onChange={(e) =>
-                    setForm({ ...form, Available_Places: e.target.value })
+                    setForm({ ...form, availablePlaces: e.target.value })
                   }
                   className={styles.fieldControl}
                 />
@@ -444,7 +444,7 @@ export function HubSchedulesSection({
                 <input
                   type="number"
                   min="1"
-                  value={form.Capacity}
+                  value={form.capacity}
                   readOnly
                   className={styles.fieldControl}
                 />
@@ -455,7 +455,7 @@ export function HubSchedulesSection({
               <input
                 type="number"
                 min="1"
-                value={form.Price}
+                value={form.price}
                 readOnly
                 className={styles.fieldControl}
               />
@@ -467,7 +467,7 @@ export function HubSchedulesSection({
               <span className={styles.fieldLabel}>Room Capacity</span>
               <input
                 type="number"
-                value={form.Capacity}
+                value={form.capacity}
                 readOnly
                 className={styles.fieldControl}
               />
@@ -476,7 +476,7 @@ export function HubSchedulesSection({
               <span className={styles.fieldLabel}>Price per Hour ($)</span>
               <input
                 type="number"
-                value={form.Price}
+                value={form.price}
                 readOnly
                 className={styles.fieldControl}
               />
@@ -497,23 +497,23 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              disabled={!bulkForm.Room_ID}
+              disabled={!bulkForm.roomId}
               onClick={async () => {
                 const {
-                  Hub_ID: hubId,
-                  Hub_Type: _hubType,
+                  hubId: hubId,
+                  hubType: _hubType,
                   ...slotData
                 } = bulkForm;
                 await onBulkCreate(hubId, {
                   ...slotData,
                   daysCount: Math.max(1, Math.min(14, Number(bulkForm.daysCount))),
-                  Available_Places: Number(
+                  availablePlaces: Number(
                     bulkIsReadingSpace
-                      ? bulkForm.Available_Places
-                      : bulkForm.Capacity
+                      ? bulkForm.availablePlaces
+                      : bulkForm.capacity
                   ),
-                  Capacity: Number(bulkForm.Capacity),
-                  Price: Number(bulkForm.Price),
+                  capacity: Number(bulkForm.capacity),
+                  price: Number(bulkForm.price),
                 });
                 setBulkOpen(false);
               }}
@@ -527,19 +527,19 @@ export function HubSchedulesSection({
         <label className={styles.field}>
           <span className={styles.fieldLabel}>{bulkIsReadingSpace ? 'Space' : 'Room'}</span>
           <select
-            value={bulkForm.Room_ID}
+            value={bulkForm.roomId}
             onChange={(e) => {
-              const Room_ID = e.target.value;
-              const selectedRoom = bulkRooms.find((room) => room.Room_ID === Room_ID);
+              const roomId = e.target.value;
+              const selectedRoom = bulkRooms.find((room) => room.roomId === roomId);
               setBulkForm((current) => ({
                 ...current,
-                Room_ID,
+                roomId,
                 ...(bulkIsReadingSpace
                   ? {}
                   : {
-                      Available_Places: selectedRoom?.Capacity ?? current.Available_Places,
-                      Capacity: selectedRoom?.Capacity ?? current.Capacity,
-                      Price: selectedRoom?.Price_per_hour ?? current.Price,
+                      availablePlaces: selectedRoom?.capacity ?? current.availablePlaces,
+                      capacity: selectedRoom?.capacity ?? current.capacity,
+                      price: selectedRoom?.pricePerHour ?? current.price,
                     }),
               }));
             }}
@@ -550,8 +550,8 @@ export function HubSchedulesSection({
               Select a {bulkIsReadingSpace ? 'space' : 'room'} first
             </option>
             {bulkRooms.map((r) => (
-              <option key={r.Room_ID} value={r.Room_ID}>
-                {r.Name}
+              <option key={r.roomId} value={r.roomId}>
+                {r.name}
               </option>
             ))}
           </select>
@@ -586,9 +586,9 @@ export function HubSchedulesSection({
                 <input
                   type="number"
                   min="0"
-                  value={bulkForm.Available_Places}
+                  value={bulkForm.availablePlaces}
                   onChange={(e) =>
-                    setBulkForm({ ...bulkForm, Available_Places: e.target.value })
+                    setBulkForm({ ...bulkForm, availablePlaces: e.target.value })
                   }
                   className={styles.fieldControl}
                 />
@@ -598,7 +598,7 @@ export function HubSchedulesSection({
                 <input
                   type="number"
                   min="1"
-                  value={bulkForm.Capacity}
+                  value={bulkForm.capacity}
                   readOnly
                   className={styles.fieldControl}
                 />
@@ -609,7 +609,7 @@ export function HubSchedulesSection({
               <input
                 type="number"
                 min="1"
-                value={bulkForm.Price}
+                value={bulkForm.price}
                 readOnly
                 className={styles.fieldControl}
               />
@@ -621,7 +621,7 @@ export function HubSchedulesSection({
               <span className={styles.fieldLabel}>Room Capacity</span>
               <input
                 type="number"
-                value={bulkForm.Capacity}
+                value={bulkForm.capacity}
                 readOnly
                 className={styles.fieldControl}
               />
@@ -630,7 +630,7 @@ export function HubSchedulesSection({
               <span className={styles.fieldLabel}>Price per Hour ($)</span>
               <input
                 type="number"
-                value={bulkForm.Price}
+                value={bulkForm.price}
                 readOnly
                 className={styles.fieldControl}
               />
@@ -656,11 +656,11 @@ export function HubReservationsSection({
   const [confirmCancel, setConfirmCancel] = useState(null);
 
   const handleCancel = async (booking) => {
-    return onCancelBooking(booking.Booking_ID);
+    return onCancelBooking(booking.bookingId);
   };
 
   const reservationDates = useMemo(
-    () => [...new Set(bookings.map((booking) => booking.Date).filter(Boolean))].sort(),
+    () => [...new Set(bookings.map((booking) => booking.date).filter(Boolean))].sort(),
     [bookings]
   );
   const reservationTimes = useMemo(
@@ -668,8 +668,8 @@ export function HubReservationsSection({
       [
         ...new Set(
           bookings
-            .filter((booking) => booking.Start_Time || booking.End_Time)
-            .map((booking) => `${booking.Start_Time ?? ''}–${booking.End_Time ?? ''}`)
+            .filter((booking) => booking.startTime || booking.endTime)
+            .map((booking) => `${booking.startTime ?? ''}–${booking.endTime ?? ''}`)
         ),
       ].sort(),
     [bookings]
@@ -680,13 +680,13 @@ export function HubReservationsSection({
       const q = search.trim().toLowerCase();
       const matchesSearch =
         !q ||
-        [b.Booking_ID, b.Client_Name, b.Room_Name].some((value) =>
+        [b.bookingId, b.clientName, b.roomName].some((value) =>
           String(value ?? '').toLowerCase().includes(q)
         );
-      const time = `${b.Start_Time ?? ''}–${b.End_Time ?? ''}`;
+      const time = `${b.startTime ?? ''}–${b.endTime ?? ''}`;
       return (
         matchesSearch &&
-        (isReadingSpace || !dateFilter || b.Date === dateFilter) &&
+        (isReadingSpace || !dateFilter || b.date === dateFilter) &&
         (isReadingSpace || !timeFilter || time === timeFilter)
       );
     });
@@ -766,61 +766,61 @@ export function HubReservationsSection({
       {viewMode === 'calendar' ? (
         <CalendarView
           events={filtered.map((b) => ({
-            id: b.Booking_ID,
-            date: b.Date,
-            time: b.Start_Time,
-            title: `${b.Room_Name} (${b.Client_Name})`,
-            status: b.Status,
+            id: b.bookingId,
+            date: b.date,
+            time: b.startTime,
+            title: `${b.roomName} (${b.clientName})`,
+            status: b.status,
             raw: b,
           }))}
           onSelectEvent={(ev) => setSelected(ev.raw)}
         />
       ) : (
         <DataTable
-          rowKey={(b) => b.Booking_ID}
+          rowKey={(b) => b.bookingId}
           rows={filtered}
           emptyIcon={CalendarDays}
           columns={[
             {
-              key: 'Booking_ID',
+              key: 'bookingId',
               header: 'Booking_ID',
               render: (b) => (
                 <div>
-                  <strong><code>{b.Booking_ID}</code></strong>
+                  <strong><code>{b.bookingId}</code></strong>
                   <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    {b.Booking_Type}
+                    {b.bookingType}
                   </p>
                 </div>
               ),
             },
             {
-              key: 'Client_Name',
+              key: 'clientName',
               header: 'Client & Room',
               render: (b) => (
                 <div>
-                  <strong>{b.Client_Name}</strong>
-                  <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{b.Room_Name}</p>
+                  <strong>{b.clientName}</strong>
+                  <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{b.roomName}</p>
                 </div>
               ),
             },
             {
-              key: 'Date',
+              key: 'date',
               header: 'Date & Time',
-              render: (b) => `${b.Date} · ${b.Start_Time}–${b.End_Time}`,
+              render: (b) => `${b.date} · ${b.startTime}–${b.endTime}`,
             },
             ...(!isReadingSpace
               ? [
                   {
-                    key: 'Equipment_Items',
+                    key: 'equipmentItems',
                     header: 'Equipment',
                     render: (b) =>
-                      (b.Equipment_Items || []).length === 0
+                      (b.equipmentItems || []).length === 0
                         ? 'None'
-                        : b.Equipment_Items.map((e) => `${e.Name} (×${e.Booked_Quantity})`).join(', '),
+                        : b.equipmentItems.map((e) => `${e.name} (×${e.bookedQuantity})`).join(', '),
                   },
                 ]
               : []),
-            { key: 'Total_Price', header: 'Total_Price', render: (b) => `$${b.Total_Price}` },
+            { key: 'totalPrice', header: 'Total_Price', render: (b) => `$${b.totalPrice}` },
           ]}
           renderActions={(b) => (
             <>
@@ -832,7 +832,7 @@ export function HubReservationsSection({
                 <Eye size={13} aria-hidden="true" />
                 <span>Details</span>
               </button>
-              {['Pending', 'Confirmed'].includes(b.Status) && (
+              {['Pending', 'Confirmed'].includes(b.status) && (
                 <button
                   type="button"
                   onClick={() => setConfirmCancel(b)}
@@ -855,10 +855,10 @@ export function HubReservationsSection({
       {/* Details Drawer */}
       <FormDrawer
         open={Boolean(selected)}
-        title={`Booking ${selected?.Booking_ID}`}
+        title={`Booking ${selected?.bookingId}`}
         onClose={() => setSelected(null)}
         footer={
-          ['Pending', 'Confirmed'].includes(selected?.Status) ? (
+          ['Pending', 'Confirmed'].includes(selected?.status) ? (
             <div>
               <button
                 type="button"
@@ -890,13 +890,13 @@ export function HubReservationsSection({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className={styles.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <strong>{selected.Room_Name}</strong>
-                <StatusBadge label={selected.Status} />
+                <strong>{selected.roomName}</strong>
+                <StatusBadge label={selected.status} />
               </div>
-              <p style={{ fontSize: '0.85rem' }}><strong>Client:</strong> {selected.Client_Name} ({selected.Client_Email})</p>
-              <p style={{ fontSize: '0.85rem' }}><strong>Date:</strong> {selected.Date}</p>
-              <p style={{ fontSize: '0.85rem' }}><strong>Start_Time:</strong> {selected.Start_Time} · <strong>End_Time:</strong> {selected.End_Time}</p>
-              <p style={{ fontSize: '0.85rem' }}><strong>Total_Price:</strong> ${selected.Total_Price}</p>
+              <p style={{ fontSize: '0.85rem' }}><strong>Client:</strong> {selected.clientName} ({selected.clientEmail})</p>
+              <p style={{ fontSize: '0.85rem' }}><strong>Date:</strong> {selected.date}</p>
+              <p style={{ fontSize: '0.85rem' }}><strong>Start_Time:</strong> {selected.startTime} · <strong>End_Time:</strong> {selected.endTime}</p>
+              <p style={{ fontSize: '0.85rem' }}><strong>Total_Price:</strong> ${selected.totalPrice}</p>
             </div>
 
             {!isReadingSpace && (
@@ -904,13 +904,13 @@ export function HubReservationsSection({
                 <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', marginBottom: '0.5rem' }}>
                   Booked Equipment
                 </h3>
-                {(selected.Equipment_Items || []).length === 0 ? (
+                {(selected.equipmentItems || []).length === 0 ? (
                   <p className={styles.pageSub}>No equipment add-ons for this reservation.</p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {selected.Equipment_Items.map((eq) => (
+                    {selected.equipmentItems.map((eq) => (
                       <div
-                        key={eq.Equipment_ID}
+                        key={eq.equipmentId}
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
@@ -921,8 +921,8 @@ export function HubReservationsSection({
                           fontSize: '0.85rem',
                         }}
                       >
-                        <span>{eq.Name}</span>
-                        <strong>Booked_Quantity: {eq.Booked_Quantity}</strong>
+                        <span>{eq.name}</span>
+                        <strong>Booked_Quantity: {eq.bookedQuantity}</strong>
                       </div>
                     ))}
                   </div>
@@ -936,7 +936,7 @@ export function HubReservationsSection({
       <ConfirmDialog
         open={Boolean(confirmCancel)}
         title="Cancel Reservation?"
-        message={`Cancel ${confirmCancel?.Booking_ID} for ${confirmCancel?.Client_Name} on ${confirmCancel?.Date} at ${confirmCancel?.Start_Time}? A cancellation notice will be queued for the client.`}
+        message={`Cancel ${confirmCancel?.bookingId} for ${confirmCancel?.clientName} on ${confirmCancel?.date} at ${confirmCancel?.startTime}? A cancellation notice will be queued for the client.`}
         confirmLabel="Cancel Reservation"
         cancelLabel="Keep Reservation"
         onCancel={() => setConfirmCancel(null)}
@@ -952,14 +952,14 @@ export function HubReservationsSection({
 /* 8. Hub Reports */
 export function HubReportsSection({ data }) {
   const { hub, bookings } = data;
-  const isReadingSpace = hub.Hub_Type === 'Reading_Space_Hub';
+  const isReadingSpace = hub.hubType === 'Reading Space';
 
   return (
     <div className={styles.pageStack}>
       <div>
         <h1 className={styles.pageTitle}>Hub Reports</h1>
         <p className={styles.pageSub}>
-          Export booking schedules and revenue summaries for <strong>{hub.Hub_Name}</strong>.
+          Export booking schedules and revenue summaries for <strong>{hub.hubName}</strong>.
         </p>
       </div>
 
@@ -977,18 +977,18 @@ export function HubReportsSection({ data }) {
             type="button"
             onClick={() =>
               downloadCsv(
-                `${hub.Hub_ID}-bookings.csv`,
-                ['Booking_ID', 'Booking_Type', 'Room_Name', 'Client_Name', 'Date', 'Start_Time', 'End_Time', 'Total_Price', 'Status'],
+                `${hub.hubId}-bookings.csv`,
+                ['bookingId', 'bookingType', 'roomName', 'clientName', 'date', 'startTime', 'endTime', 'totalPrice', 'status'],
                 bookings.map((b) => [
-                  b.Booking_ID,
-                  b.Booking_Type,
-                  b.Room_Name,
-                  b.Client_Name,
-                  b.Date,
-                  b.Start_Time,
-                  b.End_Time,
-                  b.Total_Price,
-                  b.Status,
+                  b.bookingId,
+                  b.bookingType,
+                  b.roomName,
+                  b.clientName,
+                  b.date,
+                  b.startTime,
+                  b.endTime,
+                  b.totalPrice,
+                  b.status,
                 ])
               )
             }
@@ -1012,17 +1012,17 @@ export function HubReportsSection({ data }) {
             type="button"
             onClick={() =>
               downloadCsv(
-                `${hub.Hub_ID}-revenue.csv`,
-                ['Booking_ID', 'Date', 'Client_Name', 'Room_Name', 'Total_Price', 'Status'],
+                `${hub.hubId}-revenue.csv`,
+                ['bookingId', 'date', 'clientName', 'roomName', 'totalPrice', 'status'],
                 bookings
-                  .filter((b) => b.Status === 'Confirmed')
+                  .filter((b) => b.status === 'Confirmed')
                   .map((b) => [
-                    b.Booking_ID,
-                    b.Date,
-                    b.Client_Name,
-                    b.Room_Name,
-                    b.Total_Price,
-                    b.Status,
+                    b.bookingId,
+                    b.date,
+                    b.clientName,
+                    b.roomName,
+                    b.totalPrice,
+                    b.status,
                   ])
               )
             }

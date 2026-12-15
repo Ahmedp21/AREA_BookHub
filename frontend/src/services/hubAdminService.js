@@ -1,4 +1,5 @@
 import { venueRegistry } from './venueRegistry';
+import { HUB_TYPES, normalizeHubType } from '../config/roles';
 import { sendBookingCancellationNotice } from './bookCatalogService';
 import { canCancelBooking } from '../utils/reservationCancellation.js';
 
@@ -20,202 +21,202 @@ function createInitialHubDb() {
   return {
     hubs: {
       'hub-willow': {
-        Hub_ID: 'hub-willow',
-        Hub_Name: 'Willow Stitch & Watercolor Atelier',
-        Phone: '(555) 284-3390',
-        Opening_Hours: '9:00 AM – 8:00 PM',
-        Location: '52 Maple Court, Oakwood',
-        Hub_Type: 'Hobby_Hub',
-        Price_per_Hour: 15,
-        Capacity: 18,
+        hubId: 'hub-willow',
+        hubName: 'Willow Stitch & Watercolor Atelier',
+        phone: '(555) 284-3390',
+        openingHours: '9:00 AM – 8:00 PM',
+        location: '52 Maple Court, Oakwood',
+        hubType: HUB_TYPES.HOBBY,
+        pricePerHour: 15,
+        capacity: 18,
       },
       'hub-riverside': {
-        Hub_ID: 'hub-riverside',
-        Hub_Name: 'Riverside Mezzanine Reading Hub',
-        Phone: '(555) 391-8840',
-        Opening_Hours: '9:00 AM – 10:00 PM',
-        Location: '88 Canal Walk, Riverside',
-        Hub_Type: 'Reading_Space_Hub',
-        Price_per_Hour: 9,
-        Capacity: 24,
+        hubId: 'hub-riverside',
+        hubName: 'Riverside Mezzanine Reading Hub',
+        phone: '(555) 391-8840',
+        openingHours: '9:00 AM – 10:00 PM',
+        location: '88 Canal Walk, Riverside',
+        hubType: HUB_TYPES.READING_SPACE,
+        pricePerHour: 9,
+        capacity: 24,
       },
     },
     rooms: [
-      { Room_ID: 'rm-1', Hub_ID: 'hub-willow', Name: 'North Window Easel Studio', Capacity: 8, Price_per_hour: 16 },
-      { Room_ID: 'rm-2', Hub_ID: 'hub-willow', Name: 'Oak Stitch & Yarn Table', Capacity: 6, Price_per_hour: 12 },
-      { Room_ID: 'rm-3', Hub_ID: 'hub-willow', Name: 'Ceramics & Wash Sink Nook', Capacity: 4, Price_per_hour: 18 },
-      { Room_ID: 'rm-4', Hub_ID: 'hub-riverside', Name: 'Mezzanine Quiet Bay', Capacity: 12, Price_per_hour: 9 },
+      { roomId: 'rm-1', hubId: 'hub-willow', name: 'North Window Easel Studio', capacity: 8, pricePerHour: 16 },
+      { roomId: 'rm-2', hubId: 'hub-willow', name: 'Oak Stitch & Yarn Table', capacity: 6, pricePerHour: 12 },
+      { roomId: 'rm-3', hubId: 'hub-willow', name: 'Ceramics & Wash Sink Nook', capacity: 4, pricePerHour: 18 },
+      { roomId: 'rm-4', hubId: 'hub-riverside', name: 'Mezzanine Quiet Bay', capacity: 12, pricePerHour: 9 },
     ],
     equipmentCatalog: [
-      { Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel' },
-      { Equipment_ID: 'EQ-02', Name: 'Mineral Watercolor Palette Set' },
-      { Equipment_ID: 'EQ-03', Name: 'Bamboo Embroidery Hoop Kit' },
-      { Equipment_ID: 'EQ-04', Name: 'Ergonomic Crochet Hook Roll' },
-      { Equipment_ID: 'EQ-05', Name: 'Brass Reading Task Lamp' },
+      { equipmentId: 'EQ-01', name: 'Tabletop Beechwood Easel' },
+      { equipmentId: 'EQ-02', name: 'Mineral Watercolor Palette Set' },
+      { equipmentId: 'EQ-03', name: 'Bamboo Embroidery Hoop Kit' },
+      { equipmentId: 'EQ-04', name: 'Ergonomic Crochet Hook Roll' },
+      { equipmentId: 'EQ-05', name: 'Brass Reading Task Lamp' },
     ],
     availableEquipment: [
-      { Available_Equipment_ID: 'AE-101', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel', Quantity: 6, Price_per_hour: 3 },
-      { Available_Equipment_ID: 'AE-102', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-02', Name: 'Mineral Watercolor Palette Set', Quantity: 8, Price_per_hour: 4 },
-      { Available_Equipment_ID: 'AE-103', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-03', Name: 'Bamboo Embroidery Hoop Kit', Quantity: 5, Price_per_hour: 2 },
-      { Available_Equipment_ID: 'AE-104', Hub_ID: 'hub-willow', Equipment_ID: 'EQ-04', Name: 'Ergonomic Crochet Hook Roll', Quantity: 4, Price_per_hour: 2 },
-      { Available_Equipment_ID: 'AE-201', Hub_ID: 'hub-riverside', Equipment_ID: 'EQ-05', Name: 'Brass Reading Task Lamp', Quantity: 10, Price_per_hour: 1 },
+      { availableEquipmentId: 'AE-101', hubId: 'hub-willow', equipmentId: 'EQ-01', name: 'Tabletop Beechwood Easel', quantity: 6, pricePerHour: 3 },
+      { availableEquipmentId: 'AE-102', hubId: 'hub-willow', equipmentId: 'EQ-02', name: 'Mineral Watercolor Palette Set', quantity: 8, pricePerHour: 4 },
+      { availableEquipmentId: 'AE-103', hubId: 'hub-willow', equipmentId: 'EQ-03', name: 'Bamboo Embroidery Hoop Kit', quantity: 5, pricePerHour: 2 },
+      { availableEquipmentId: 'AE-104', hubId: 'hub-willow', equipmentId: 'EQ-04', name: 'Ergonomic Crochet Hook Roll', quantity: 4, pricePerHour: 2 },
+      { availableEquipmentId: 'AE-201', hubId: 'hub-riverside', equipmentId: 'EQ-05', name: 'Brass Reading Task Lamp', quantity: 10, pricePerHour: 1 },
     ],
     hobbyCategories: [
-      { Category_ID: 'hc-1', Name: 'Painting & Watercolor', Description: 'Botanical washes, gouache, and plein-air studies.', attachedHubIds: ['hub-willow'] },
-      { Category_ID: 'hc-2', Name: 'Crochet & Yarn', Description: 'Granny squares, cotton throws, and beginner circles.', attachedHubIds: ['hub-willow'] },
-      { Category_ID: 'hc-3', Name: 'Drawing & Sketching', Description: 'Graphite, ink linework, and architectural sketches.', attachedHubIds: ['hub-willow'] },
-      { Category_ID: 'hc-4', Name: 'Coloring & Paper Craft', Description: 'Relaxed coloring tables and card folding.', attachedHubIds: [] },
-      { Category_ID: 'hc-5', Name: 'Embroidery & Mending', Description: 'Sashiko darning and heirloom linen stitching.', attachedHubIds: ['hub-willow'] },
+      { categoryId: 'hc-1', name: 'Painting & Watercolor', description: 'Botanical washes, gouache, and plein-air studies.', attachedHubIds: ['hub-willow'] },
+      { categoryId: 'hc-2', name: 'Crochet & Yarn', description: 'Granny squares, cotton throws, and beginner circles.', attachedHubIds: ['hub-willow'] },
+      { categoryId: 'hc-3', name: 'Drawing & Sketching', description: 'Graphite, ink linework, and architectural sketches.', attachedHubIds: ['hub-willow'] },
+      { categoryId: 'hc-4', name: 'Coloring & Paper Craft', description: 'Relaxed coloring tables and card folding.', attachedHubIds: [] },
+      { categoryId: 'hc-5', name: 'Embroidery & Mending', description: 'Sashiko darning and heirloom linen stitching.', attachedHubIds: ['hub-willow'] },
     ],
     listedBookings: [
       {
-        Listing_ID: 'LB-301',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-1',
-        Type: 'Art Studio Nook',
-        Date: today,
-        Start_Time: '10:00',
-        End_Time: '12:00',
-        Available_Places: 4,
-        Capacity: 8,
-        Price: 16,
-        Status: 'Open',
+        listingId: 'LB-301',
+        hubId: 'hub-willow',
+        roomId: 'rm-1',
+        type: 'Art Studio Nook',
+        date: today,
+        startTime: '10:00',
+        endTime: '12:00',
+        availablePlaces: 4,
+        capacity: 8,
+        price: 16,
+        status: 'Open',
       },
       {
-        Listing_ID: 'LB-302',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-2',
-        Type: 'Craft Table',
-        Date: tomorrow,
-        Start_Time: '14:00',
-        End_Time: '16:00',
-        Available_Places: 6,
-        Capacity: 6,
-        Price: 12,
-        Status: 'Open',
+        listingId: 'LB-302',
+        hubId: 'hub-willow',
+        roomId: 'rm-2',
+        type: 'Craft Table',
+        date: tomorrow,
+        startTime: '14:00',
+        endTime: '16:00',
+        availablePlaces: 6,
+        capacity: 6,
+        price: 12,
+        status: 'Open',
       },
       {
-        Listing_ID: 'LB-303',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-3',
-        Type: 'Group Table',
-        Date: day2,
-        Start_Time: '16:00',
-        End_Time: '18:00',
-        Available_Places: 4,
-        Capacity: 4,
-        Price: 18,
-        Status: 'Open',
+        listingId: 'LB-303',
+        hubId: 'hub-willow',
+        roomId: 'rm-3',
+        type: 'Group Table',
+        date: day2,
+        startTime: '16:00',
+        endTime: '18:00',
+        availablePlaces: 4,
+        capacity: 4,
+        price: 18,
+        status: 'Open',
       },
       {
-        Listing_ID: 'LB-401',
-        Hub_ID: 'hub-riverside',
-        Room_ID: 'rm-4',
-        Type: 'Quiet Desk',
-        Date: today,
-        Start_Time: '11:00',
-        End_Time: '13:00',
-        Available_Places: 8,
-        Capacity: 12,
-        Price: 9,
-        Status: 'Open',
+        listingId: 'LB-401',
+        hubId: 'hub-riverside',
+        roomId: 'rm-4',
+        type: 'Quiet Desk',
+        date: today,
+        startTime: '11:00',
+        endTime: '13:00',
+        availablePlaces: 8,
+        capacity: 12,
+        price: 9,
+        status: 'Open',
       },
     ],
     bookings: [
       {
-        Booking_ID: 'BK-901',
-        Listing_ID: 'LB-301',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-1',
-        Room_Name: 'North Window Easel Studio',
-        Client_Name: 'Clara Vance',
-        Client_Email: 'clara@area.library',
-        Date: today,
-        Start_Time: '10:00',
-        End_Time: '12:00',
-        Total_Price: 46,
-        Booking_Type: 'Hobby_Booking',
-        Status: 'Confirmed',
-        Equipment_Items: [
-          { Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel', Booked_Quantity: 2, Price_per_hour: 3 },
-          { Equipment_ID: 'EQ-02', Name: 'Mineral Watercolor Palette Set', Booked_Quantity: 2, Price_per_hour: 4 },
+        bookingId: 'BK-901',
+        listingId: 'LB-301',
+        hubId: 'hub-willow',
+        roomId: 'rm-1',
+        roomName: 'North Window Easel Studio',
+        clientName: 'Clara Vance',
+        clientEmail: 'clara@area.library',
+        date: today,
+        startTime: '10:00',
+        endTime: '12:00',
+        totalPrice: 46,
+        bookingType: 'Hobby_Booking',
+        status: 'Confirmed',
+        equipmentItems: [
+          { equipmentId: 'EQ-01', name: 'Tabletop Beechwood Easel', bookedQuantity: 2, pricePerHour: 3 },
+          { equipmentId: 'EQ-02', name: 'Mineral Watercolor Palette Set', bookedQuantity: 2, pricePerHour: 4 },
         ],
       },
       {
-        Booking_ID: 'BK-902',
-        Listing_ID: 'LB-301',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-1',
-        Room_Name: 'North Window Easel Studio',
-        Client_Name: 'Tomasz Kowalski',
-        Client_Email: 'tomasz@area.library',
-        Date: today,
-        Start_Time: '10:00',
-        End_Time: '12:00',
-        Total_Price: 38,
-        Booking_Type: 'Hobby_Booking',
-        Status: 'Pending',
-        Equipment_Items: [
-          { Equipment_ID: 'EQ-01', Name: 'Tabletop Beechwood Easel', Booked_Quantity: 1, Price_per_hour: 3 },
+        bookingId: 'BK-902',
+        listingId: 'LB-301',
+        hubId: 'hub-willow',
+        roomId: 'rm-1',
+        roomName: 'North Window Easel Studio',
+        clientName: 'Tomasz Kowalski',
+        clientEmail: 'tomasz@area.library',
+        date: today,
+        startTime: '10:00',
+        endTime: '12:00',
+        totalPrice: 38,
+        bookingType: 'Hobby_Booking',
+        status: 'Pending',
+        equipmentItems: [
+          { equipmentId: 'EQ-01', name: 'Tabletop Beechwood Easel', bookedQuantity: 1, pricePerHour: 3 },
         ],
       },
       {
-        Booking_ID: 'BK-903',
-        Listing_ID: 'LB-302',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-2',
-        Room_Name: 'Oak Stitch & Yarn Table',
-        Client_Name: 'Marta Lindqvist',
-        Client_Email: 'marta@area.library',
-        Date: tomorrow,
-        Start_Time: '14:00',
-        End_Time: '16:00',
-        Total_Price: 28,
-        Booking_Type: 'Hobby_Booking',
-        Status: 'Confirmed',
-        Equipment_Items: [
-          { Equipment_ID: 'EQ-03', Name: 'Bamboo Embroidery Hoop Kit', Booked_Quantity: 2, Price_per_hour: 2 },
+        bookingId: 'BK-903',
+        listingId: 'LB-302',
+        hubId: 'hub-willow',
+        roomId: 'rm-2',
+        roomName: 'Oak Stitch & Yarn Table',
+        clientName: 'Marta Lindqvist',
+        clientEmail: 'marta@area.library',
+        date: tomorrow,
+        startTime: '14:00',
+        endTime: '16:00',
+        totalPrice: 28,
+        bookingType: 'Hobby_Booking',
+        status: 'Confirmed',
+        equipmentItems: [
+          { equipmentId: 'EQ-03', name: 'Bamboo Embroidery Hoop Kit', bookedQuantity: 2, pricePerHour: 2 },
         ],
       },
       {
-        Booking_ID: 'BK-904',
-        Listing_ID: 'LB-303',
-        Hub_ID: 'hub-willow',
-        Room_ID: 'rm-3',
-        Room_Name: 'Ceramics & Wash Sink Nook',
-        Client_Name: 'Elena Rostova',
-        Client_Email: 'elena@area.library',
-        Date: day3,
-        Start_Time: '11:00',
-        End_Time: '13:00',
-        Total_Price: 36,
-        Booking_Type: 'Hobby_Booking',
-        Status: 'Pending',
-        Equipment_Items: [],
+        bookingId: 'BK-904',
+        listingId: 'LB-303',
+        hubId: 'hub-willow',
+        roomId: 'rm-3',
+        roomName: 'Ceramics & Wash Sink Nook',
+        clientName: 'Elena Rostova',
+        clientEmail: 'elena@area.library',
+        date: day3,
+        startTime: '11:00',
+        endTime: '13:00',
+        totalPrice: 36,
+        bookingType: 'Hobby_Booking',
+        status: 'Pending',
+        equipmentItems: [],
       },
       {
-        Booking_ID: 'BK-905',
-        Listing_ID: 'LB-401',
-        Hub_ID: 'hub-riverside',
-        Room_ID: 'rm-4',
-        Room_Name: 'Mezzanine Quiet Bay',
-        Client_Name: 'Dr. Nadia Farid',
-        Client_Email: 'nadia@area.library',
-        Date: today,
-        Start_Time: '11:00',
-        End_Time: '13:00',
-        Total_Price: 20,
-        Booking_Type: 'Normal_Booking',
-        Status: 'Confirmed',
-        Equipment_Items: [
-          { Equipment_ID: 'EQ-05', Name: 'Brass Reading Task Lamp', Booked_Quantity: 1, Price_per_hour: 1 },
+        bookingId: 'BK-905',
+        listingId: 'LB-401',
+        hubId: 'hub-riverside',
+        roomId: 'rm-4',
+        roomName: 'Mezzanine Quiet Bay',
+        clientName: 'Dr. Nadia Farid',
+        clientEmail: 'nadia@area.library',
+        date: today,
+        startTime: '11:00',
+        endTime: '13:00',
+        totalPrice: 20,
+        bookingType: 'Normal_Booking',
+        status: 'Confirmed',
+        equipmentItems: [
+          { equipmentId: 'EQ-05', name: 'Brass Reading Task Lamp', bookedQuantity: 1, pricePerHour: 1 },
         ],
       },
     ],
     notifications: [
       {
         id: 'hub-n1',
-        Hub_ID: 'hub-willow',
+        hubId: 'hub-willow',
         title: 'Booking Conflict Check Ready',
         detail: 'BK-902 overlaps BK-901 in North Window Easel Studio today 10:00–12:00.',
         time: '10m ago',
@@ -223,7 +224,7 @@ function createInitialHubDb() {
       },
       {
         id: 'hub-n2',
-        Hub_ID: 'hub-willow',
+        hubId: 'hub-willow',
         title: 'New Hobby Booking Request',
         detail: 'Elena Rostova requested Ceramics & Wash Sink Nook.',
         time: '1h ago',
@@ -231,6 +232,19 @@ function createInitialHubDb() {
       },
     ],
   };
+}
+
+function normalizeDbHubTypes(db) {
+  let mutated = false;
+  for (const hub of Object.values(db.hubs || {})) {
+    if (!hub) continue;
+    const hubType = normalizeHubType(hub.hubType);
+    if (hub.hubType !== hubType) {
+      hub.hubType = hubType;
+      mutated = true;
+    }
+  }
+  return mutated;
 }
 
 function loadDb() {
@@ -241,7 +255,11 @@ function loadDb() {
       localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(seed));
       return seed;
     }
-    return JSON.parse(raw);
+    const db = JSON.parse(raw);
+    if (normalizeDbHubTypes(db)) {
+      localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(db));
+    }
+    return db;
   } catch {
     return createInitialHubDb();
   }
@@ -286,7 +304,9 @@ export const hubAdminService = {
       .map((id) => db.hubs[id])
       .filter(Boolean);
     const scopedHubs = requiredHubType
-      ? assignedHubs.filter((assignedHub) => assignedHub.Hub_Type === requiredHubType)
+      ? assignedHubs.filter(
+          (assignedHub) => normalizeHubType(assignedHub.hubType) === normalizeHubType(requiredHubType)
+        )
       : assignedHubs;
     if (requiredHubType && scopedHubs.length === 0) {
       throw new Error('No assigned hubs are available for this administrator portal.');
@@ -294,24 +314,24 @@ export const hubAdminService = {
     const fallbackHubs =
       scopedHubs.length > 0 ? scopedHubs : Object.values(db.hubs);
     const hub =
-      fallbackHubs.find((h) => h.Hub_ID === activeHubId) || fallbackHubs[0];
+      fallbackHubs.find((h) => h.hubId === activeHubId) || fallbackHubs[0];
 
-    const hubRooms = db.rooms.filter((r) => r.Hub_ID === hub.Hub_ID);
-    const hubEquipment = db.availableEquipment.filter((e) => e.Hub_ID === hub.Hub_ID);
-    const hubSlots = db.listedBookings.filter((s) => s.Hub_ID === hub.Hub_ID);
-    const scheduleHubIds = new Set(fallbackHubs.map((assignedHub) => assignedHub.Hub_ID));
-    const scheduleRooms = db.rooms.filter((room) => scheduleHubIds.has(room.Hub_ID));
+    const hubRooms = db.rooms.filter((r) => r.hubId === hub.hubId);
+    const hubEquipment = db.availableEquipment.filter((e) => e.hubId === hub.hubId);
+    const hubSlots = db.listedBookings.filter((s) => s.hubId === hub.hubId);
+    const scheduleHubIds = new Set(fallbackHubs.map((assignedHub) => assignedHub.hubId));
+    const scheduleRooms = db.rooms.filter((room) => scheduleHubIds.has(room.hubId));
     const scheduleSlots = db.listedBookings
-      .filter((slot) => scheduleHubIds.has(slot.Hub_ID))
+      .filter((slot) => scheduleHubIds.has(slot.hubId))
       .map((slot) => ({
         ...slot,
-        Hub_Name: db.hubs[slot.Hub_ID]?.Hub_Name || '',
-        Hub_Type: db.hubs[slot.Hub_ID]?.Hub_Type || '',
+        hubName: db.hubs[slot.hubId]?.hubName || '',
+        hubType: db.hubs[slot.hubId]?.hubType || '',
       }));
-    const hubBookings = db.bookings.filter((b) => b.Hub_ID === hub.Hub_ID);
-    const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hub.Hub_ID);
+    const hubBookings = db.bookings.filter((b) => b.hubId === hub.hubId);
+    const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hub.hubId);
     const hubNotifications = (db.notifications || []).filter(
-      (n) => n.Hub_ID === hub.Hub_ID || (isSeedHub && !n.Hub_ID)
+      (n) => n.hubId === hub.hubId || (isSeedHub && !n.hubId)
     );
 
     const occupancyTrend = hub.isNewVenue && hubBookings.length === 0
@@ -350,63 +370,63 @@ export const hubAdminService = {
 
   registerHub(payload) {
     const db = loadDb();
-    const id = String(payload.Hub_ID || `hub-${Date.now().toString(36)}`).trim();
+    const id = String(payload.hubId || `hub-${Date.now().toString(36)}`).trim();
     const isBuiltIn = ['hub-willow', 'hub-riverside', 'hub-lantern', 'hub-cedar'].includes(id);
     const existing = db.hubs[id];
-    const capacity = Number(payload.Capacity ?? existing?.Capacity ?? 16) || 16;
-    const price = Number(payload.Price_per_Hour ?? existing?.Price_per_Hour ?? 14) || 14;
+    const capacity = Number(payload.capacity ?? existing?.capacity ?? 16) || 16;
+    const price = Number(payload.pricePerHour ?? existing?.pricePerHour ?? 14) || 14;
     const primaryLocation = String(
-      payload.Location || existing?.Location || 'Oakwood District'
+      payload.location || existing?.location || 'Oakwood District'
     ).trim();
-    const locations = Array.isArray(payload.Locations)
-      ? payload.Locations.map((location) => String(location || '').trim()).filter(Boolean)
-      : existing?.Locations || [primaryLocation];
+    const locations = Array.isArray(payload.locations)
+      ? payload.locations.map((location) => String(location || '').trim()).filter(Boolean)
+      : existing?.locations || [primaryLocation];
     const nextHub = {
-      Hub_ID: id,
-      Hub_Name: String(payload.Hub_Name || existing?.Hub_Name || 'Neighborhood Hobby Hub').trim(),
-      Phone: String(payload.Phone || existing?.Phone || '(555) 284-3000').trim(),
-      Opening_Hours: String(
-        payload.Opening_Hours || existing?.Opening_Hours || '9:00 AM – 8:00 PM'
+      hubId: id,
+      hubName: String(payload.hubName || existing?.hubName || 'Neighborhood Hobby Hub').trim(),
+      phone: String(payload.phone || existing?.phone || '(555) 284-3000').trim(),
+      openingHours: String(
+        payload.openingHours || existing?.openingHours || '9:00 AM – 8:00 PM'
       ).trim(),
-      Location: primaryLocation,
-      Locations: locations.length ? locations : [primaryLocation],
-      Hub_Type: payload.Hub_Type || existing?.Hub_Type || 'Hobby_Hub',
-      Summary: String(
-        payload.Summary ||
-          existing?.Summary ||
+      location: primaryLocation,
+      locations: locations.length ? locations : [primaryLocation],
+      hubType: normalizeHubType(payload.hubType || existing?.hubType || HUB_TYPES.HOBBY),
+      summary: String(
+        payload.summary ||
+          existing?.summary ||
           'Verified studio rooms, worktables, and shared neighborhood equipment.'
       ).trim(),
-      Price_per_Hour: price,
-      Capacity: capacity,
+      pricePerHour: price,
+      capacity: capacity,
       isNewVenue: existing?.isNewVenue ?? !isBuiltIn,
     };
     db.hubs[id] = nextHub;
 
-    const hasRooms = db.rooms.some((r) => r.Hub_ID === id);
+    const hasRooms = db.rooms.some((r) => r.hubId === id);
     if (!hasRooms) {
       const roomId = `rm-${Date.now().toString(36)}`;
       const roomCap = Math.max(4, Math.min(capacity, 12));
       db.rooms.push({
-        Room_ID: roomId,
-        Hub_ID: id,
-        Name: 'Main Studio Room',
-        Capacity: roomCap,
-        Price_per_hour: price,
+        roomId: roomId,
+        hubId: id,
+        name: 'Main Studio Room',
+        capacity: roomCap,
+        pricePerHour: price,
       });
-      if (!db.listedBookings.some((lb) => lb.Hub_ID === id)) {
+      if (!db.listedBookings.some((lb) => lb.hubId === id)) {
         db.listedBookings.push({
-          Listing_ID: `LB-${Date.now().toString().slice(-4)}`,
-          Hub_ID: id,
-          Room_ID: roomId,
-          Type: nextHub.Hub_Type === 'Reading_Space_Hub' ? 'Quiet Study Bay' : 'Open Craft Bench',
-          Date: offsetDate(1),
-          Start_Time: '10:00',
-          End_Time: '12:00',
-          Available_Places: roomCap,
-          Capacity: roomCap,
-          Price: price,
-          Status: 'Open',
-          Hobby_Category_IDs: ['hc-watercolor', 'hc-writing'],
+          listingId: `LB-${Date.now().toString().slice(-4)}`,
+          hubId: id,
+          roomId: roomId,
+          type: nextHub.hubType === HUB_TYPES.READING_SPACE ? 'Quiet Study Bay' : 'Open Craft Bench',
+          date: offsetDate(1),
+          startTime: '10:00',
+          endTime: '12:00',
+          availablePlaces: roomCap,
+          capacity: roomCap,
+          price: price,
+          status: 'Open',
+          hobbyCategoryIds: ['hc-watercolor', 'hc-writing'],
         });
       }
     }
@@ -420,7 +440,7 @@ export const hubAdminService = {
     const db = loadDb();
     const entry = {
       id: notif.id || `hub-n-${Date.now().toString(36)}`,
-      Hub_ID: notif.Hub_ID || 'hub-willow',
+      hubId: notif.hubId || 'hub-willow',
       title: notif.title || 'System Admin Update',
       detail: notif.detail || '',
       time: notif.time || 'Just now',
@@ -435,36 +455,36 @@ export const hubAdminService = {
     await delay(140);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
-    const location = String(updates.Location || '').trim();
-    const submittedLocations = Array.isArray(updates.Locations)
-      ? updates.Locations.map((entry) => String(entry || '').trim()).filter(Boolean)
-      : (db.hubs[hubId].Locations || []).slice(1);
+    const location = String(updates.location || '').trim();
+    const submittedLocations = Array.isArray(updates.locations)
+      ? updates.locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+      : (db.hubs[hubId].locations || []).slice(1);
     const locations = [
       location,
       ...submittedLocations.filter((entry) => entry !== location),
     ].filter((entry, index, entries) => entry && entries.indexOf(entry) === index);
     const updatedHub = {
       ...db.hubs[hubId],
-      Hub_Name: String(updates.Hub_Name || '').trim(),
-      Phone: String(updates.Phone || '').trim(),
-      Opening_Hours: String(updates.Opening_Hours || '').trim(),
-      Location: location,
-      Locations: locations,
-      Price_per_Hour: Number(updates.Price_per_Hour ?? db.hubs[hubId].Price_per_Hour),
-      Capacity: Number(updates.Capacity ?? db.hubs[hubId].Capacity),
+      hubName: String(updates.hubName || '').trim(),
+      phone: String(updates.phone || '').trim(),
+      openingHours: String(updates.openingHours || '').trim(),
+      location: location,
+      locations: locations,
+      pricePerHour: Number(updates.pricePerHour ?? db.hubs[hubId].pricePerHour),
+      capacity: Number(updates.capacity ?? db.hubs[hubId].capacity),
     };
     db.hubs[hubId] = updatedHub;
-    if (updatedHub.Hub_Type === 'Reading_Space_Hub') {
+    if (updatedHub.hubType === HUB_TYPES.READING_SPACE) {
       db.listedBookings = db.listedBookings.map((slot) => {
-        if (slot.Hub_ID !== hubId) return slot;
-        const capacity = updatedHub.Capacity;
+        if (slot.hubId !== hubId) return slot;
+        const capacity = updatedHub.capacity;
         return {
           ...slot,
-          Capacity: capacity,
-          Price: updatedHub.Price_per_Hour,
-          Available_Places: Math.max(
+          capacity: capacity,
+          price: updatedHub.pricePerHour,
+          availablePlaces: Math.max(
             0,
-            Math.min(Number(slot.Available_Places ?? capacity), capacity)
+            Math.min(Number(slot.availablePlaces ?? capacity), capacity)
           ),
         };
       });
@@ -479,12 +499,12 @@ export const hubAdminService = {
     const db = loadDb();
     if (existingRoomId) {
       db.rooms = db.rooms.map((r) =>
-        r.Room_ID === existingRoomId
+        r.roomId === existingRoomId
           ? {
               ...r,
-              Name: payload.Name.trim(),
-              Capacity: Number(payload.Capacity),
-              Price_per_hour: Number(payload.Price_per_hour),
+              name: payload.name.trim(),
+              capacity: Number(payload.capacity),
+              pricePerHour: Number(payload.pricePerHour),
             }
           : r
       );
@@ -492,11 +512,11 @@ export const hubAdminService = {
       db.rooms = [
         ...db.rooms,
         {
-          Room_ID: `rm-${Date.now()}`,
-          Hub_ID: hubId,
-          Name: payload.Name.trim(),
-          Capacity: Number(payload.Capacity),
-          Price_per_hour: Number(payload.Price_per_hour),
+          roomId: `rm-${Date.now()}`,
+          hubId: hubId,
+          name: payload.name.trim(),
+          capacity: Number(payload.capacity),
+          pricePerHour: Number(payload.pricePerHour),
         },
       ];
     }
@@ -507,7 +527,7 @@ export const hubAdminService = {
   async deleteRoom(roomId) {
     await delay(120);
     const db = loadDb();
-    db.rooms = db.rooms.filter((r) => r.Room_ID !== roomId);
+    db.rooms = db.rooms.filter((r) => r.roomId !== roomId);
     saveDb(db);
     return db.rooms;
   },
@@ -516,7 +536,7 @@ export const hubAdminService = {
     await delay(110);
     const db = loadDb();
     db.hobbyCategories = db.hobbyCategories.map((c) => {
-      if (c.Category_ID !== categoryId) return c;
+      if (c.categoryId !== categoryId) return c;
       const attached = (c.attachedHubIds || []).includes(hubId);
       return {
         ...c,
@@ -529,13 +549,13 @@ export const hubAdminService = {
     return db.hobbyCategories;
   },
 
-  async createHobbyCategory(hubId, { Name, Description }) {
+  async createHobbyCategory(hubId, { name, description }) {
     await delay(130);
     const db = loadDb();
     const newCat = {
-      Category_ID: `hc-${Date.now()}`,
-      Name: Name.trim(),
-      Description: Description.trim(),
+      categoryId: `hc-${Date.now()}`,
+      name: name.trim(),
+      description: description.trim(),
       attachedHubIds: [hubId],
     };
     db.hobbyCategories = [...db.hobbyCategories, newCat];
@@ -545,50 +565,50 @@ export const hubAdminService = {
 
   getBookedEquipmentCount(db, hubId, equipmentId) {
     return db.bookings
-      .filter((b) => b.Hub_ID === hubId && b.Status === 'Confirmed')
-      .flatMap((b) => b.Equipment_Items || [])
-      .filter((ei) => ei.Equipment_ID === equipmentId)
-      .reduce((sum, ei) => sum + Number(ei.Booked_Quantity || 0), 0);
+      .filter((b) => b.hubId === hubId && b.status === 'Confirmed')
+      .flatMap((b) => b.equipmentItems || [])
+      .filter((ei) => ei.equipmentId === equipmentId)
+      .reduce((sum, ei) => sum + Number(ei.bookedQuantity || 0), 0);
   },
 
   async saveAvailableEquipment(hubId, payload, existingAvailId = null) {
     await delay(130);
     const db = loadDb();
-    const bookedQty = this.getBookedEquipmentCount(db, hubId, payload.Equipment_ID);
-    const nextQty = Number(payload.Quantity);
+    const bookedQty = this.getBookedEquipmentCount(db, hubId, payload.equipmentId);
+    const nextQty = Number(payload.quantity);
     if (nextQty < bookedQty) {
       throw new Error(
         `Cannot set quantity to ${nextQty}: ${bookedQty} unit(s) are currently reserved by confirmed bookings.`
       );
     }
 
-    const eqItem = db.equipmentCatalog.find((e) => e.Equipment_ID === payload.Equipment_ID);
+    const eqItem = db.equipmentCatalog.find((e) => e.equipmentId === payload.equipmentId);
     if (existingAvailId) {
       db.availableEquipment = db.availableEquipment.map((ae) =>
-        ae.Available_Equipment_ID === existingAvailId
+        ae.availableEquipmentId === existingAvailId
           ? {
               ...ae,
-              Quantity: nextQty,
-              Price_per_hour: Number(payload.Price_per_hour),
+              quantity: nextQty,
+              pricePerHour: Number(payload.pricePerHour),
             }
           : ae
       );
     } else {
       const duplicate = db.availableEquipment.find(
-        (ae) => ae.Hub_ID === hubId && ae.Equipment_ID === payload.Equipment_ID
+        (ae) => ae.hubId === hubId && ae.equipmentId === payload.equipmentId
       );
       if (duplicate) {
-        throw new Error(`${eqItem?.Name || 'Equipment'} is already in this hub's inventory.`);
+        throw new Error(`${eqItem?.name || 'Equipment'} is already in this hub's inventory.`);
       }
       db.availableEquipment = [
         ...db.availableEquipment,
         {
-          Available_Equipment_ID: `AE-${Math.floor(300 + Math.random() * 699)}`,
-          Hub_ID: hubId,
-          Equipment_ID: payload.Equipment_ID,
-          Name: eqItem?.Name || 'Studio Equipment',
-          Quantity: nextQty,
-          Price_per_hour: Number(payload.Price_per_hour),
+          availableEquipmentId: `AE-${Math.floor(300 + Math.random() * 699)}`,
+          hubId: hubId,
+          equipmentId: payload.equipmentId,
+          name: eqItem?.name || 'Studio Equipment',
+          quantity: nextQty,
+          pricePerHour: Number(payload.pricePerHour),
         },
       ];
     }
@@ -601,45 +621,45 @@ export const hubAdminService = {
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
     const room = db.rooms.find(
-      (item) => item.Room_ID === payload.Room_ID && item.Hub_ID === hubId
+      (item) => item.roomId === payload.roomId && item.hubId === hubId
     );
     if (!room) {
       throw new Error('Select a room or space that belongs to the selected hub.');
     }
     const hub = db.hubs[hubId];
     const slotPayload =
-      hub.Hub_Type === 'Hobby_Hub'
+      hub.hubType === HUB_TYPES.HOBBY
         ? {
             ...payload,
-            Available_Places: Number(room.Capacity),
-            Capacity: Number(room.Capacity),
-            Price: Number(room.Price_per_hour),
+            availablePlaces: Number(room.capacity),
+            capacity: Number(room.capacity),
+            price: Number(room.pricePerHour),
           }
         : {
             ...payload,
-            Available_Places: Math.max(
+            availablePlaces: Math.max(
               0,
               Math.min(
-                Number(payload.Available_Places ?? hub.Capacity),
-                Number(hub.Capacity)
+                Number(payload.availablePlaces ?? hub.capacity),
+                Number(hub.capacity)
               )
             ),
-            Capacity: Number(hub.Capacity),
-            Price: Number(hub.Price_per_Hour),
+            capacity: Number(hub.capacity),
+            price: Number(hub.pricePerHour),
           };
 
     if (existingId) {
-      if (!db.listedBookings.some((slot) => slot.Listing_ID === existingId)) {
+      if (!db.listedBookings.some((slot) => slot.listingId === existingId)) {
         throw new Error('Booking slot not found.');
       }
       db.listedBookings = db.listedBookings.map((s) =>
-        s.Listing_ID === existingId ? { ...s, ...slotPayload, Hub_ID: hubId } : s
+        s.listingId === existingId ? { ...s, ...slotPayload, hubId: hubId } : s
       );
     } else {
       db.listedBookings = [
         {
-          Listing_ID: `LB-${Math.floor(400 + Math.random() * 599)}`,
-          Hub_ID: hubId,
+          listingId: `LB-${Math.floor(400 + Math.random() * 599)}`,
+          hubId: hubId,
           ...slotPayload,
         },
         ...db.listedBookings,
@@ -649,24 +669,24 @@ export const hubAdminService = {
     return db.listedBookings;
   },
 
-  async bulkCreateRecurringSlots(hubId, { Room_ID, Type, startDate, daysCount, Start_Time, End_Time, Available_Places, Capacity, Price }) {
+  async bulkCreateRecurringSlots(hubId, { roomId, type, startDate, daysCount, startTime, endTime, availablePlaces, capacity, price }) {
     await delay(160);
     const db = loadDb();
     if (!db.hubs[hubId]) throw new Error('Hub not found.');
     const room = db.rooms.find(
-      (item) => item.Room_ID === Room_ID && item.Hub_ID === hubId
+      (item) => item.roomId === roomId && item.hubId === hubId
     );
     if (!room) {
       throw new Error('Select a room or space that belongs to the selected hub.');
     }
     const hub = db.hubs[hubId];
-    const isHobbyHub = hub.Hub_Type === 'Hobby_Hub';
-    const slotCapacity = Number(isHobbyHub ? room.Capacity : hub.Capacity ?? Capacity);
-    const slotPrice = Number(isHobbyHub ? room.Price_per_hour : hub.Price_per_Hour ?? Price);
+    const isHobbyHub = hub.hubType === HUB_TYPES.HOBBY;
+    const slotCapacity = Number(isHobbyHub ? room.capacity : hub.capacity ?? capacity);
+    const slotPrice = Number(isHobbyHub ? room.pricePerHour : hub.pricePerHour ?? price);
     const slotAvailablePlaces = Number(
       isHobbyHub
-        ? room.Capacity
-        : Math.max(0, Math.min(Number(Available_Places ?? slotCapacity), slotCapacity))
+        ? room.capacity
+        : Math.max(0, Math.min(Number(availablePlaces ?? slotCapacity), slotCapacity))
     );
     const base = new Date(`${startDate}T12:00:00`);
     const created = [];
@@ -674,17 +694,17 @@ export const hubAdminService = {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
       created.push({
-        Listing_ID: `LB-${Date.now().toString().slice(-4)}-${i}`,
-        Hub_ID: hubId,
-        Room_ID,
-        Type,
-        Date: d.toISOString().slice(0, 10),
-        Start_Time,
-        End_Time,
-        Available_Places: slotAvailablePlaces,
-        Capacity: slotCapacity,
-        Price: slotPrice,
-        Status: 'Open',
+        listingId: `LB-${Date.now().toString().slice(-4)}-${i}`,
+        hubId: hubId,
+        roomId: roomId,
+        type: type,
+        date: d.toISOString().slice(0, 10),
+        startTime: startTime,
+        endTime: endTime,
+        availablePlaces: slotAvailablePlaces,
+        capacity: slotCapacity,
+        price: slotPrice,
+        status: 'Open',
       });
     }
     db.listedBookings = [...created, ...db.listedBookings];
@@ -696,8 +716,8 @@ export const hubAdminService = {
     await delay(110);
     const db = loadDb();
     db.listedBookings = db.listedBookings.map((s) =>
-      s.Listing_ID === listingId
-        ? { ...s, Status: s.Status === 'Open' ? 'Closed' : 'Open' }
+      s.listingId === listingId
+        ? { ...s, status: s.status === 'Open' ? 'Closed' : 'Open' }
         : s
     );
     saveDb(db);
@@ -707,31 +727,31 @@ export const hubAdminService = {
   async cancelBooking(bookingId) {
     await delay(140);
     const db = loadDb();
-    const target = db.bookings.find((b) => b.Booking_ID === bookingId);
+    const target = db.bookings.find((b) => b.bookingId === bookingId);
     if (!target) throw new Error('Booking not found.');
 
-    if (!['Confirmed', 'Pending'].includes(target.Status)) {
+    if (!['Confirmed', 'Pending'].includes(target.status)) {
       throw new Error('Only pending or confirmed reservations can be cancelled.');
     }
     if (!canCancelBooking(target)) {
       throw new Error('Reservations can only be cancelled at least 72 hours before they start.');
     }
-    if (!target.Client_Email) {
+    if (!target.clientEmail) {
       throw new Error('The client email is missing; the reservation cannot be cancelled.');
     }
 
     db.bookings = db.bookings.map((b) =>
-      b.Booking_ID === bookingId
-        ? { ...b, Status: 'Cancelled' }
+      b.bookingId === bookingId
+        ? { ...b, status: 'Cancelled' }
         : b
     );
     saveDb(db);
     sendBookingCancellationNotice({
-      email: target.Client_Email,
-      bookingId: target.Booking_ID,
-      roomName: target.Room_Name,
-      date: target.Date,
-      startTime: target.Start_Time,
+      email: target.clientEmail,
+      bookingId: target.bookingId,
+      roomName: target.roomName,
+      date: target.date,
+      startTime: target.startTime,
     });
     return db.bookings;
   },
@@ -740,12 +760,12 @@ export const hubAdminService = {
     const db = loadDb();
     const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hubId);
     db.notifications = (db.notifications || []).map((n) => {
-      const match = n.Hub_ID === hubId || (isSeedHub && !n.Hub_ID);
+      const match = n.hubId === hubId || (isSeedHub && !n.hubId);
       return match ? { ...n, read: true } : n;
     });
     saveDb(db);
     return db.notifications.filter(
-      (n) => n.Hub_ID === hubId || (isSeedHub && !n.Hub_ID)
+      (n) => n.hubId === hubId || (isSeedHub && !n.hubId)
     );
   },
 };

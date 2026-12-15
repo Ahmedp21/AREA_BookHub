@@ -138,7 +138,7 @@ export default function ProfileForm({
     }
   };
 
-  const accountStatus = user?.Account_Status || user?.readerCard?.status || 'Active';
+  const accountStatus = user?.accountStatus || user?.readerCard?.status || 'Active';
 
   return (
     <div className={styles.stack}>

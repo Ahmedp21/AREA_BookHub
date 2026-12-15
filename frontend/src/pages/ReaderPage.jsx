@@ -73,7 +73,7 @@ export default function ReaderPage({ listingId }) {
   useEffect(() => {
     if (!access.allowed && access.reason === 'expired') {
       setSessionRevokedMsg(
-        `Access closed: rental due date (${access.expiredRent?.End_Date || ''}) has been reached.`
+        `Access closed: rental due date (${access.expiredRent?.endDate || ''}) has been reached.`
       );
     } else if (access.allowed) {
       setSessionRevokedMsg('');
@@ -83,7 +83,7 @@ export default function ReaderPage({ listingId }) {
   const listingMeta = useMemo(() => getPublicListingById(listingId), [listingId]);
 
   const targetRentKey =
-    access.activeRent?.Rent_Key || access.expiredRent?.Rent_Key || '';
+    access.activeRent?.rentKey || access.expiredRent?.rentKey || '';
   const renewalCheck = useMemo(() => {
     if (!targetRentKey) return null;
     return checkRenewalEligibility(targetRentKey, renewWeeks);
@@ -101,7 +101,7 @@ export default function ReaderPage({ listingId }) {
       });
       setRenewOpen(false);
       notify(
-        `Renewed! New Rent ${res.newRent.Start_Date} – ${res.newRent.End_Date} & Transaction ${res.newOrder.Order_ID} recorded.`
+        `Renewed! New Rent ${res.newRent.startDate} – ${res.newRent.endDate} & Transaction ${res.newOrder.orderId} recorded.`
       );
     } catch (err) {
       setRenewError(err.message || 'Unable to renew this rental.');
@@ -149,7 +149,7 @@ export default function ReaderPage({ listingId }) {
 
           <h1 className={styles.title}>
             {isExpired
-              ? `Access expired — ${access.book?.Title || 'Soft Copy'}`
+              ? `Access expired — ${access.book?.title || 'Soft Copy'}`
               : 'Soft-copy access requires purchase or active rental'}
           </h1>
 
@@ -160,8 +160,8 @@ export default function ReaderPage({ listingId }) {
           <div className={styles.metaStrip}>
             <span>Listing_ID: {listingId}</span>
             <span>Today (Clock): {todayIso}</span>
-            {access.expiredRent?.End_Date && (
-              <span>Due / End_Date: {access.expiredRent.End_Date}</span>
+            {access.expiredRent?.endDate && (
+              <span>Due / End_Date: {access.expiredRent.endDate}</span>
             )}
           </div>
 
@@ -180,7 +180,7 @@ export default function ReaderPage({ listingId }) {
               </button>
             )}
             <Link
-              to={`/books?tab=borrow&search=${encodeURIComponent(access.book?.Title || '')}`}
+              to={`/books?tab=borrow&search=${encodeURIComponent(access.book?.title || '')}`}
               className={isExpired ? styles.secondaryBtn : styles.primaryBtn}
             >
               Borrow Fresh Copy
@@ -208,7 +208,7 @@ export default function ReaderPage({ listingId }) {
                       onClick={() => {
                         setRenewOpen(false);
                         navigate(
-                          `/books?tab=borrow&search=${encodeURIComponent(access.book?.Title || '')}`
+                          `/books?tab=borrow&search=${encodeURIComponent(access.book?.title || '')}`
                         );
                       }}
                       className={styles.primaryBtn}
@@ -227,7 +227,7 @@ export default function ReaderPage({ listingId }) {
               ) : (
                 <form onSubmit={handleConfirmRenew} className={styles.renewForm}>
                   <p className={styles.desc}>
-                    Weekly Rate: ${Number(listingMeta?.Rent_Price_Per_Week || 4).toFixed(2)}/wk
+                    Weekly Rate: ${Number(listingMeta?.rentPricePerWeek || 4).toFixed(2)}/wk
                   </p>
                   <button type="button" onClick={() => setRenewOpen(false)} className={styles.secondaryBtn}>
                     Close
@@ -255,7 +255,7 @@ export default function ReaderPage({ listingId }) {
             <span>
               {access.accessType === 'purchased'
                 ? 'Purchased Soft Copy · Permanent Access'
-                : `Active Rent until ${access.activeRent?.End_Date}`}
+                : `Active Rent until ${access.activeRent?.endDate}`}
             </span>
           </span>
 
@@ -278,11 +278,11 @@ export default function ReaderPage({ listingId }) {
             <BookOpen size={14} aria-hidden="true" />
             <span>Protected AREA Reader · Listing {listingId}</span>
           </p>
-          <h1 className={styles.title}>{access.book?.Title}</h1>
-          <p className={styles.author}>{access.book?.Author}</p>
+          <h1 className={styles.title}>{access.book?.title}</h1>
+          <p className={styles.author}>{access.book?.author}</p>
           <p className={styles.resolvedTag}>
             Verified Resource Session · Active Date {todayIso}
-            {access.activeRent?.End_Date ? ` · Due ${access.activeRent.End_Date}` : ''}
+            {access.activeRent?.endDate ? ` · Due ${access.activeRent.endDate}` : ''}
           </p>
         </header>
 
@@ -306,7 +306,7 @@ export default function ReaderPage({ listingId }) {
               <CalendarClock size={15} aria-hidden="true" />
               <span>
                 Your soft-copy session automatically closes after{' '}
-                <strong>{access.activeRent?.End_Date}</strong>.
+                <strong>{access.activeRent?.endDate}</strong>.
               </span>
             </p>
             <button
@@ -327,7 +327,7 @@ export default function ReaderPage({ listingId }) {
       {renewOpen && (
         <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-label="Renew soft copy rental">
           <div className={styles.modalCard}>
-            <h2 className={styles.modalTitle}>Renew {access.book?.Title}</h2>
+            <h2 className={styles.modalTitle}>Renew {access.book?.title}</h2>
             {renewalCheck && !renewalCheck.eligible ? (
               <div className={styles.blockedBox}>
                 <p>{renewalCheck.message}</p>

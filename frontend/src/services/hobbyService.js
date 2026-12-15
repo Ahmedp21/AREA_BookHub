@@ -58,39 +58,39 @@ function buildSeedBookingsForClient(email) {
   const eq2 = AVAILABLE_EQUIPMENT[1]; // Watercolor
   return [
     {
-      Booking_ID: 'HB-5401',
-      Booking_Subtype: 'Hobby_Booking',
-      Client_Email: 'clara@area.library',
-      Listing_ID: 'LB-301',
-      Listing_Type: 'Art Studio Easel Bench',
-      Hub_ID: hub.Hub_ID,
-      Hub_Name: hub.Hub_Name,
-      Hub_Location: hub.Location,
-      Room_ID: room.Room_ID,
-      Room_Name: room.Name,
-      Date: tomorrow,
-      Date_Label: formatDateShort(tomorrow),
-      Start_Time: '14:00',
-      End_Time: '16:00',
-      Start_Hour: 14,
-      Duration_Hours: 2,
-      Booked_Places: 2,
-      Room_Price_per_hour: room.Price_per_hour,
-      Total_Price: room.Price_per_hour * 2 + (eq1.Price_per_hour + eq2.Price_per_hour) * 2,
-      Equipment_Bookings: [
+      bookingId: 'HB-5401',
+      bookingSubtype: 'Hobby_Booking',
+      clientEmail: 'clara@area.library',
+      listingId: 'LB-301',
+      listingType: 'Art Studio Easel Bench',
+      hubId: hub.hubId,
+      hubName: hub.hubName,
+      hubLocation: hub.location,
+      roomId: room.roomId,
+      roomName: room.name,
+      date: tomorrow,
+      dateLabel: formatDateShort(tomorrow),
+      startTime: '14:00',
+      endTime: '16:00',
+      startHour: 14,
+      durationHours: 2,
+      bookedPlaces: 2,
+      roomPricePerHour: room.pricePerHour,
+      totalPrice: room.pricePerHour * 2 + (eq1.pricePerHour + eq2.pricePerHour) * 2,
+      equipmentBookings: [
         {
-          Available_Equipment_ID: eq1.Available_Equipment_ID,
-          Equipment_ID: eq1.Equipment_ID,
-          Name: eq1.Name,
-          Booked_Quantity: 1,
-          Price_per_hour: eq1.Price_per_hour,
+          availableEquipmentId: eq1.availableEquipmentId,
+          equipmentId: eq1.equipmentId,
+          name: eq1.name,
+          bookedQuantity: 1,
+          pricePerHour: eq1.pricePerHour,
         },
         {
-          Available_Equipment_ID: eq2.Available_Equipment_ID,
-          Equipment_ID: eq2.Equipment_ID,
-          Name: eq2.Name,
-          Booked_Quantity: 1,
-          Price_per_hour: eq2.Price_per_hour,
+          availableEquipmentId: eq2.availableEquipmentId,
+          equipmentId: eq2.equipmentId,
+          name: eq2.name,
+          bookedQuantity: 1,
+          pricePerHour: eq2.pricePerHour,
         },
       ],
     },
@@ -151,11 +151,11 @@ export const hobbyService = {
 
   getRooms() {
     const adminDb = readHubAdminDbSafe();
-    const map = new Map(HOBBY_ROOMS.map((r) => [r.Room_ID, r]));
-    const activeHubIds = new Set(this.getHubs().map((h) => h.Hub_ID));
+    const map = new Map(HOBBY_ROOMS.map((r) => [r.roomId, r]));
+    const activeHubIds = new Set(this.getHubs().map((h) => h.hubId));
     (adminDb?.rooms || []).forEach((r) => {
-      if (activeHubIds.has(r.Hub_ID)) {
-        map.set(r.Room_ID, { ...(map.get(r.Room_ID) || {}), ...r });
+      if (activeHubIds.has(r.hubId)) {
+        map.set(r.roomId, { ...(map.get(r.roomId) || {}), ...r });
       }
     });
     return Array.from(map.values());
@@ -165,35 +165,35 @@ export const hobbyService = {
     const hubs = this.getHubs();
     const rooms = this.getRooms();
     const adminDb = readHubAdminDbSafe();
-    const map = new Map(HOBBY_LISTED_BOOKINGS.map((lb) => [lb.Listing_ID, lb]));
-    const activeHubIds = new Set(hubs.map((h) => h.Hub_ID));
+    const map = new Map(HOBBY_LISTED_BOOKINGS.map((lb) => [lb.listingId, lb]));
+    const activeHubIds = new Set(hubs.map((h) => h.hubId));
     (adminDb?.listedBookings || []).forEach((lb) => {
-      if (activeHubIds.has(lb.Hub_ID) && lb.Status !== 'Closed') {
-        const prev = map.get(lb.Listing_ID) || {};
-        map.set(lb.Listing_ID, {
+      if (activeHubIds.has(lb.hubId) && lb.status !== 'Closed') {
+        const prev = map.get(lb.listingId) || {};
+        map.set(lb.listingId, {
           ...prev,
           ...lb,
-          Price_per_hour: Number(lb.Price_per_hour ?? lb.Price ?? prev.Price_per_hour ?? 14),
-          Description:
-            lb.Description ||
-            prev.Description ||
-            `Bookable studio session (${lb.Type || 'Studio Bench'}).`,
-          Hobby_Category_IDs: lb.Hobby_Category_IDs || prev.Hobby_Category_IDs || ['hc-watercolor', 'hc-writing'],
+          pricePerHour: Number(lb.pricePerHour ?? lb.price ?? prev.pricePerHour ?? 14),
+          description:
+            lb.description ||
+            prev.description ||
+            `Bookable studio session (${lb.type || 'Studio Bench'}).`,
+          hobbyCategoryIds: lb.hobbyCategoryIds || prev.hobbyCategoryIds || ['hc-watercolor', 'hc-writing'],
         });
       }
     });
 
     return Array.from(map.values()).map((lb) => {
-      const hub = hubs.find((h) => h.Hub_ID === lb.Hub_ID);
-      const room = rooms.find((r) => r.Room_ID === lb.Room_ID);
+      const hub = hubs.find((h) => h.hubId === lb.hubId);
+      const room = rooms.find((r) => r.roomId === lb.roomId);
       return {
         ...lb,
-        Hub_Name: hub?.Hub_Name || '',
-        Hub_Location: hub?.Location || '',
-        Hub_Phone: hub?.Phone || '',
-        Opening_Hours: hub?.Opening_Hours || '',
-        Room_Name: room?.Name || '',
-        Room_Capacity: room?.Capacity ?? lb.Available_Places,
+        hubName: hub?.hubName || '',
+        hubLocation: hub?.location || '',
+        hubPhone: hub?.phone || '',
+        openingHours: hub?.openingHours || '',
+        roomName: room?.name || '',
+        roomCapacity: room?.capacity ?? lb.availablePlaces,
       };
     });
   },
@@ -201,14 +201,14 @@ export const hobbyService = {
   getEquipmentForHub(hubId) {
     const adminDb = readHubAdminDbSafe();
     const map = new Map(
-      AVAILABLE_EQUIPMENT.filter((eq) => eq.Hub_ID === hubId).map((eq) => [
-        eq.Available_Equipment_ID,
+      AVAILABLE_EQUIPMENT.filter((eq) => eq.hubId === hubId).map((eq) => [
+        eq.availableEquipmentId,
         eq,
       ])
     );
     (adminDb?.availableEquipment || []).forEach((eq) => {
-      if (eq.Hub_ID === hubId) {
-        map.set(eq.Available_Equipment_ID, { ...(map.get(eq.Available_Equipment_ID) || {}), ...eq });
+      if (eq.hubId === hubId) {
+        map.set(eq.availableEquipmentId, { ...(map.get(eq.availableEquipmentId) || {}), ...eq });
       }
     });
     return Array.from(map.values());
@@ -218,13 +218,13 @@ export const hobbyService = {
    * Computes remaining places for a Listed_Booking on `dateStr` & time window,
    * plus remaining quantity for each Available_Equipment in that Hub.
    */
-  async getAvailabilitySnapshot({ Listing_ID, Date: dateStr, Start_Hour = 10, Duration_Hours = 2 }) {
+  async getAvailabilitySnapshot({ listingId, date: dateStr, startHour = 10, durationHours = 2 }) {
     await delay(80);
     const db = readDb();
     // Make sure seeded demo bookings are materialized in local storage on first read
     ensureClientBookings(db, 'clara@area.library');
 
-    const listing = this.getListedBookings().find((lb) => lb.Listing_ID === Listing_ID);
+    const listing = this.getListedBookings().find((lb) => lb.listingId === listingId);
     if (!listing) {
       throw new Error('Listed booking not found.');
     }
@@ -232,63 +232,63 @@ export const hobbyService = {
     const allBookings = getAllActiveBookingsRaw(db);
     const conflictingForListing = allBookings.filter(
       (b) =>
-        b.Listing_ID === Listing_ID &&
-        b.Date === dateStr &&
-        hoursOverlap(b.Start_Hour, b.Duration_Hours, Start_Hour, Duration_Hours)
+        b.listingId === listingId &&
+        b.date === dateStr &&
+        hoursOverlap(b.startHour, b.durationHours, startHour, durationHours)
     );
 
     const bookedPlaces = conflictingForListing.reduce(
-      (sum, b) => sum + Number(b.Booked_Places || 1),
+      (sum, b) => sum + Number(b.bookedPlaces || 1),
       0
     );
-    const remainingPlaces = Math.max(0, listing.Available_Places - bookedPlaces);
+    const remainingPlaces = Math.max(0, listing.availablePlaces - bookedPlaces);
 
     // Compute per-hour occupied places across the hub's operating hours
-    const hub = this.getHubs().find((h) => h.Hub_ID === listing.Hub_ID);
+    const hub = this.getHubs().find((h) => h.hubId === listing.hubId);
     const fullHours = [];
     if (hub) {
       for (let h = hub.startHour; h < hub.endHour; h += 1) {
         const hourPlaces = allBookings
           .filter(
             (b) =>
-              b.Listing_ID === Listing_ID &&
-              b.Date === dateStr &&
-              h >= b.Start_Hour &&
-              h < b.Start_Hour + b.Duration_Hours
+              b.listingId === listingId &&
+              b.date === dateStr &&
+              h >= b.startHour &&
+              h < b.startHour + b.durationHours
           )
-          .reduce((sum, b) => sum + Number(b.Booked_Places || 1), 0);
-        if (hourPlaces >= listing.Available_Places) {
+          .reduce((sum, b) => sum + Number(b.bookedPlaces || 1), 0);
+        if (hourPlaces >= listing.availablePlaces) {
           fullHours.push(h);
         }
       }
     }
 
-    const hubEquipment = this.getEquipmentForHub(listing.Hub_ID).map(
+    const hubEquipment = this.getEquipmentForHub(listing.hubId).map(
       (eq) => {
         const usedQty = allBookings
           .filter(
             (b) =>
-              b.Hub_ID === listing.Hub_ID &&
-              b.Date === dateStr &&
-              hoursOverlap(b.Start_Hour, b.Duration_Hours, Start_Hour, Duration_Hours)
+              b.hubId === listing.hubId &&
+              b.date === dateStr &&
+              hoursOverlap(b.startHour, b.durationHours, startHour, durationHours)
           )
           .reduce((sum, b) => {
-            const match = (b.Equipment_Bookings || []).find(
-              (eb) => eb.Available_Equipment_ID === eq.Available_Equipment_ID
+            const match = (b.equipmentBookings || []).find(
+              (eb) => eb.availableEquipmentId === eq.availableEquipmentId
             );
-            return sum + Number(match?.Booked_Quantity || 0);
+            return sum + Number(match?.bookedQuantity || 0);
           }, 0);
         return {
           ...eq,
-          Remaining_Quantity: Math.max(0, eq.Quantity - usedQty),
+          remainingQuantity: Math.max(0, eq.quantity - usedQty),
         };
       }
     );
 
     return {
-      Listing_ID,
-      Available_Places_Total: listing.Available_Places,
-      Remaining_Places: remainingPlaces,
+      listingId,
+      availablePlacesTotal: listing.availablePlaces,
+      remainingPlaces: remainingPlaces,
       fullHours,
       equipment: hubEquipment,
     };
@@ -308,21 +308,21 @@ export const hobbyService = {
   async createHobbyBooking(
     email,
     {
-      Listing_ID,
-      Date: dateStr,
-      Start_Hour,
-      Duration_Hours,
-      Booked_Places = 1,
+      listingId,
+      date: dateStr,
+      startHour,
+      durationHours,
+      bookedPlaces = 1,
       equipmentSelections = [],
     }
   ) {
     await delay(180);
     if (!email) throw new Error('Sign in required to create a Hobby Booking.');
 
-    const listing = this.getListedBookings().find((lb) => lb.Listing_ID === Listing_ID);
+    const listing = this.getListedBookings().find((lb) => lb.listingId === listingId);
     if (!listing) throw new Error('Selected booking listing does not exist.');
-    const hub = this.getHubs().find((h) => h.Hub_ID === listing.Hub_ID);
-    const room = this.getRooms().find((r) => r.Room_ID === listing.Room_ID);
+    const hub = this.getHubs().find((h) => h.hubId === listing.hubId);
+    const room = this.getRooms().find((r) => r.roomId === listing.roomId);
 
     const db = readDb();
     ensureClientBookings(db, 'clara@area.library');
@@ -330,81 +330,81 @@ export const hobbyService = {
 
     const overlapBookings = allBookings.filter(
       (b) =>
-        b.Date === dateStr &&
-        hoursOverlap(b.Start_Hour, b.Duration_Hours, Start_Hour, Duration_Hours)
+        b.date === dateStr &&
+        hoursOverlap(b.startHour, b.durationHours, startHour, durationHours)
     );
 
     const usedPlaces = overlapBookings
-      .filter((b) => b.Listing_ID === Listing_ID)
-      .reduce((sum, b) => sum + Number(b.Booked_Places || 1), 0);
-    const remainingPlaces = Math.max(0, listing.Available_Places - usedPlaces);
+      .filter((b) => b.listingId === listingId)
+      .reduce((sum, b) => sum + Number(b.bookedPlaces || 1), 0);
+    const remainingPlaces = Math.max(0, listing.availablePlaces - usedPlaces);
 
-    if (Booked_Places > remainingPlaces) {
+    if (bookedPlaces > remainingPlaces) {
       throw new Error(
-        `Only ${remainingPlaces} place(s) remaining for ${listing.Type} in this time window.`
+        `Only ${remainingPlaces} place(s) remaining for ${listing.type} in this time window.`
       );
     }
 
     const validatedEquip = [];
     for (const sel of equipmentSelections) {
-      const qty = Number(sel.Booked_Quantity || 0);
+      const qty = Number(sel.bookedQuantity || 0);
       if (qty <= 0) continue;
-      const ae = this.getEquipmentForHub(listing.Hub_ID).find(
-        (e) => e.Available_Equipment_ID === sel.Available_Equipment_ID
+      const ae = this.getEquipmentForHub(listing.hubId).find(
+        (e) => e.availableEquipmentId === sel.availableEquipmentId
       );
       if (!ae) throw new Error('Invalid equipment item selected for this Hub.');
 
       const usedEquipQty = overlapBookings
-        .filter((b) => b.Hub_ID === listing.Hub_ID)
+        .filter((b) => b.hubId === listing.hubId)
         .reduce((sum, b) => {
-          const item = (b.Equipment_Bookings || []).find(
-            (eb) => eb.Available_Equipment_ID === ae.Available_Equipment_ID
+          const item = (b.equipmentBookings || []).find(
+            (eb) => eb.availableEquipmentId === ae.availableEquipmentId
           );
-          return sum + Number(item?.Booked_Quantity || 0);
+          return sum + Number(item?.bookedQuantity || 0);
         }, 0);
 
-      const remainingEq = Math.max(0, ae.Quantity - usedEquipQty);
+      const remainingEq = Math.max(0, ae.quantity - usedEquipQty);
       if (qty > remainingEq) {
-        throw new Error(`Only ${remainingEq} unit(s) of "${ae.Name}" left for that slot.`);
+        throw new Error(`Only ${remainingEq} unit(s) of "${ae.name}" left for that slot.`);
       }
 
       validatedEquip.push({
-        Available_Equipment_ID: ae.Available_Equipment_ID,
-        Equipment_ID: ae.Equipment_ID,
-        Name: ae.Name,
-        Booked_Quantity: qty,
-        Price_per_hour: ae.Price_per_hour,
+        availableEquipmentId: ae.availableEquipmentId,
+        equipmentId: ae.equipmentId,
+        name: ae.name,
+        bookedQuantity: qty,
+        pricePerHour: ae.pricePerHour,
       });
     }
 
-    const roomPrice = Number(room?.Price_per_hour ?? listing.Price_per_hour ?? 14);
+    const roomPrice = Number(room?.pricePerHour ?? listing.pricePerHour ?? 14);
     const equipHourly = validatedEquip.reduce(
-      (sum, item) => sum + item.Price_per_hour * item.Booked_Quantity,
+      (sum, item) => sum + item.pricePerHour * item.bookedQuantity,
       0
     );
-    const Total_Price = Number(((roomPrice + equipHourly) * Duration_Hours).toFixed(2));
+    const totalPrice = Number(((roomPrice + equipHourly) * durationHours).toFixed(2));
 
     const record = {
-      Booking_ID: `HB-${Math.floor(1000 + Math.random() * 9000)}`,
-      Booking_Subtype: 'Hobby_Booking',
-      Client_Email: email.toLowerCase(),
-      Listing_ID: listing.Listing_ID,
-      Listing_Type: listing.Type,
-      Hub_ID: hub?.Hub_ID || listing.Hub_ID,
-      Hub_Name: hub?.Hub_Name || '',
-      Hub_Location: hub?.Location || '',
-      Room_ID: room?.Room_ID || listing.Room_ID,
-      Room_Name: room?.Name || '',
-      Date: dateStr,
-      Date_Label: formatDateShort(dateStr),
-      Start_Time: `${pad2(Start_Hour)}:00`,
-      End_Time: `${pad2(Start_Hour + Duration_Hours)}:00`,
-      Start_Hour,
-      Duration_Hours,
-      Booked_Places,
-      Room_Price_per_hour: roomPrice,
-      Total_Price,
-      Equipment_Bookings: validatedEquip,
+      bookingId: `HB-${Math.floor(1000 + Math.random() * 9000)}`,
+      bookingSubtype: 'Hobby_Booking',
+      clientEmail: email.toLowerCase(),
+      listingId: listing.listingId,
+      listingType: listing.type,
+      hubId: hub?.hubId || listing.hubId,
+      hubName: hub?.hubName || '',
+      hubLocation: hub?.location || '',
+      roomId: room?.roomId || listing.roomId,
+      roomName: room?.name || '',
+      date: dateStr,
+      dateLabel: formatDateShort(dateStr),
+      startTime: `${pad2(startHour)}:00`,
+      endTime: `${pad2(startHour + durationHours)}:00`,
+      startHour,
+      durationHours,
+      bookedPlaces,
+      roomPricePerHour: roomPrice,
+      totalPrice,
+      equipmentBookings: validatedEquip,
     };
 
     const userList = ensureClientBookings(db, email);
@@ -417,22 +417,22 @@ export const hobbyService = {
    * Cancelling a Booking deletes it completely (no status column added to Booking)
    * so Listed_Booking.Available_Places and Available_Equipment quantities are automatically restored.
    */
-  async deleteHobbyBooking(email, Booking_ID) {
+  async deleteHobbyBooking(email, bookingId) {
     await delay(140);
     if (!email) return [];
     const db = readDb();
     const key = email.toLowerCase();
     const list = ensureClientBookings(db, key);
-    const booking = list.find((item) => item.Booking_ID === Booking_ID);
+    const booking = list.find((item) => item.bookingId === bookingId);
     if (booking) {
       const cancellationMessage = getBookingCancellationMessage(
-        booking.Date,
-        booking.Start_Hour
+        booking.date,
+        booking.startHour
       );
       if (cancellationMessage) throw new Error(cancellationMessage);
     }
 
-    const nextList = list.filter((b) => b.Booking_ID !== Booking_ID);
+    const nextList = list.filter((b) => b.bookingId !== bookingId);
     db.byEmail[key] = nextList;
     writeDb(db);
     return nextList;

@@ -11,6 +11,7 @@ import {
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '../../context/RouterContext';
+import { ROLES } from '../../config/roles';
 import { DEMO_CREDENTIALS } from '../../services/accountService';
 import AdminPortalAuthSection from '../AdminPortalAuthSection';
 import styles from './AuthForm.module.css';
@@ -18,8 +19,7 @@ import styles from './AuthForm.module.css';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const USER_TYPES = [
-  { value: 'client', label: 'Client (Neighborhood Reader)' },
-  { value: 'provider', label: 'Book Provider' },
+  { value: ROLES.CLIENT, label: 'Client (Neighborhood Reader)' },
 ];
 
 /**
@@ -41,7 +41,7 @@ export default function AuthForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [userType, setUserType] = useState('client');
+  const [userType, setUserType] = useState(ROLES.CLIENT);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
