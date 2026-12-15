@@ -21,7 +21,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/catalog
         [HttpGet]
-        [ProducesResponseType(typeof(BookCatalogResponseDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<BookCatalogResponseDto>) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
             var adminId = GetLibraryAdminId();

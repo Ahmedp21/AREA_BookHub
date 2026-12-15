@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "HubAdmin,SystemAdmin")]
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize]
     public class HubAdminController : ControllerBase
     {
         private readonly IHubAdminService _hubAdminService;
@@ -33,6 +33,9 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpGet("attached-hubs")]
+        [ProducesResponseType(typeof(List<AttachedHubDTO>) , StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAttachedHubs()
         {
             try
@@ -55,6 +58,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpGet("{hubId}/profile")]
+        [ProducesResponseType(typeof(HubProfileDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetHubProfile(int hubId)
         {
             try
@@ -77,6 +83,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPut("{hubId}/profile")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> UpdateHubProfile(
             int hubId,
             [FromBody] UpdateHubProfileDTO request)
@@ -105,6 +114,9 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpGet("{hubId}/rooms")]
+        [ProducesResponseType(typeof(List<HubRoomDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetHubRooms(int hubId)
         {
             try
@@ -127,6 +139,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPost("{hubId}/rooms")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> AddRoom(
             int hubId,
             [FromBody] AddRoomDTO request)
@@ -151,6 +166,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPut("{hubId}/rooms/{roomName}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> UpdateRoom(
             int hubId,
             string roomName,
@@ -177,6 +195,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpDelete("{hubId}/rooms/{roomName}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> DeleteRoom(int hubId, string roomName)
         {
             try
@@ -202,6 +223,8 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpGet("categories")]
+        [ProducesResponseType(typeof(List<HobbyCategoryDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAllCategories()
         {
             try
@@ -218,6 +241,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpGet("{hubId}/categories")]
+        [ProducesResponseType(typeof(List<HobbyCategoryDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetHubCategories(int hubId)
         {
             try
@@ -241,6 +267,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPost("{hubId}/categories/{categoryId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> AttachCategory(
             int hubId,
             int categoryId)
@@ -266,6 +295,10 @@ namespace BookHub.API.Controllers
 
 
         [HttpDelete("{hubId}/categories/{categoryId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+
         public async Task<IActionResult> DetachCategory(
             int hubId,
             int categoryId)
@@ -291,6 +324,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPost("categories")]
+        [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> CreateCategory(
             [FromBody] CreateCategoryDTO request)
         {
@@ -315,6 +351,9 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpGet("{hubId}/equipments")]
+        [ProducesResponseType(typeof(List<AvailableEquipmentDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetAvailableEquipments(int hubId)
         {
             try
@@ -338,6 +377,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPost("{hubId}/equipments")]
+        [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> AddEquipment(
             int hubId,
             [FromBody] AddEquipmentDTO request)
@@ -367,6 +409,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPut("equipments/{availableEquipmentId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateEquipment(
             int availableEquipmentId,
             [FromBody] UpdateEquipmentDTO request)
@@ -392,6 +437,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpDelete("equipments/{availableEquipmentId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> DeleteEquipment(int availableEquipmentId)
         {
             try
@@ -418,6 +466,9 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpGet("{hubId}/listings")]
+        [ProducesResponseType(typeof(List<HubListingDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetHubListings(int hubId)
         {
             try
@@ -441,6 +492,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPut("listings/{listingId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateListing(
             int listingId,
             [FromBody] UpdateListingDTO request)
@@ -466,6 +520,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPatch("listings/{listingId}/close")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> CloseListing(int listingId)
         {
             try
@@ -488,6 +545,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPatch("listings/{listingId}/open")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> OpenListing(int listingId)
         {
             try
@@ -510,6 +570,7 @@ namespace BookHub.API.Controllers
 
 
         [HttpPost("{hubId}/slots")]
+        [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
         public async Task<IActionResult> AddSlot(
             int hubId,
             [FromBody] AddSlotDTO request)
@@ -542,6 +603,9 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpGet("{hubId}/reservations")]
+        [ProducesResponseType(typeof(List<HubReservationDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetHubReservations(
             int hubId,
             [FromQuery] ReservationFilterDTO filter)
@@ -567,6 +631,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpGet("reservations/{bookingId}")]
+        [ProducesResponseType(typeof(HubReservationDetailsDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetReservationDetails(int bookingId)
         {
             try
@@ -590,6 +657,9 @@ namespace BookHub.API.Controllers
 
 
         [HttpPatch("reservations/{bookingId}/cancel")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> CancelReservation(int bookingId)
         {
             try
@@ -615,6 +685,9 @@ namespace BookHub.API.Controllers
         // =========================
 
         [HttpPut("administrator-details")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateAdministratorDetails(
             [FromBody] UpdateAdministratorDetailsDTO request)
         {
@@ -641,6 +714,9 @@ namespace BookHub.API.Controllers
         }
 
         [HttpPut("change-password")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> ChangePassword(
     [FromBody] ChangePasswordDTO request)
         {
@@ -667,6 +743,9 @@ namespace BookHub.API.Controllers
         }
 
         [HttpGet("{hubId}/overview")]
+        [ProducesResponseType(typeof(HobbyHubOverviewDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetHobbyHubOverview(int hubId)
         {
             try

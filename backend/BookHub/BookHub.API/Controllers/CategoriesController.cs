@@ -21,7 +21,7 @@ namespace BookHub.API.Controllers
 
         // GET : api/library-admin/categories
         [HttpGet]
-        [ProducesResponseType(typeof(CategoryResponseDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<CategoryResponseDto>) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
             var categories = await _categoryService.GetAllCategoriesAsync();

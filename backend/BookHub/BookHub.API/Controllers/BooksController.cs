@@ -21,7 +21,7 @@ namespace BookHub.API.Controllers
 
         // GET : api/books
         [HttpGet]
-        [ProducesResponseType(typeof(BookResponseDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<BookResponseDto>) , StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAllBooks(
             [FromQuery] string? search,

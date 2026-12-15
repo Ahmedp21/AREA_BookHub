@@ -34,7 +34,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/library-admin/orders
         [HttpGet]
-        [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<OrderResponseDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetAll()
         {

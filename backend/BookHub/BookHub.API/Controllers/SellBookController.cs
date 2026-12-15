@@ -1,9 +1,12 @@
-﻿using BookHub.Core.DTOs.SellBook;
+﻿using BookHub.Core.DTOs.Hub_Admin;
+using BookHub.Core.DTOs.SellBook;
 using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
 {
+    [Authorize(Roles = "Client")]
     [Route("api/[controller]")]
     [ApiController]
     public class SellBookController : Controller
@@ -16,6 +19,7 @@ namespace BookHub.API.Controllers
         }
 
         [HttpGet]
+        [ProducesResponseType(typeof(List<BookCatalogDTO>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetBookCatalogsAsync()
         {
             var result = await _SellBookService.GetBookCatalogsAsync();
@@ -23,6 +27,10 @@ namespace BookHub.API.Controllers
         }
 
         [HttpPost("published")]
+        [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> SellBookAsync(
              [FromBody] SellBookRequestDTO request)
         {

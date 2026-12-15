@@ -32,7 +32,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/lendings/rentals
         [HttpGet("rentals")]
-        [ProducesResponseType(typeof(ClientRentalResponseDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<ClientRentalResponseDto>) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRentals()
         {
             var clientId = GetClientId();
@@ -107,7 +107,7 @@ namespace BookHub.API.Controllers
 
         // GET: api/client/lendings/receipts
         [HttpGet("receipts")]
-        [ProducesResponseType(typeof(ClientOrderReceiptDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<ClientOrderReceiptDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetReceipts()
         {
             var clientId = GetClientId();
