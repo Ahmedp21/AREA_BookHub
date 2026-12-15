@@ -306,9 +306,8 @@ export function LibraryProfileSection({
     }
   };
 
-  const adminEmail = adminUser?.email || 'library.admin@area.library';
-  const adminUsername =
-    adminUser?.username || adminEmail.split('@')[0] || 'hannah.okafor';
+  const adminEmail = adminUser?.email || '';
+  const adminUsername = adminUser?.username || adminEmail.split('@')[0] || '';
   const registrationDate = adminUser?.readerCard?.joinDate || 'January 15, 2025';
   const accountStatus = adminUser?.readerCard?.status || 'Active';
 

@@ -99,40 +99,53 @@ export default function AdminPortalAuthSection({
         adminRole === ROLES.LIBRARY_ADMIN
           ? account.assignedLibraryId
           : account.assignedHubIds?.[0] || '';
+      const roleLabel =
+        adminRole === ROLES.LIBRARY_ADMIN
+          ? 'Library Admin'
+          : hubType === HUB_TYPES.READING_SPACE
+            ? 'Reading Space Admin'
+            : 'Hobby Hub Admin';
 
-      const verification = systemAdminService.submitAdminVerificationRequest({
-        applicantName: account.name,
-        applicantEmail: account.email,
-        phone: account.phone,
-        type:
-          adminRole === ROLES.LIBRARY_ADMIN
-            ? 'Library'
-            : hubType === HUB_TYPES.READING_SPACE
-              ? 'Reading Space'
-              : 'Hobby Hub',
-        venueMode: 'new',
-        venueId,
-        venueName: venueName.trim(),
-        location: locations[0],
-        locations,
-        openingHours: venueOpeningHours,
-        capacity: 18,
-        hubType,
-        notes: notes.trim(),
-      });
+      if (account.backendAccount) {
+        setApplyReceipt({
+          id: account.id || '',
+          email: account.email,
+          venueName: venueName.trim(),
+          roleLabel,
+          backendCreated: true,
+        });
+        notify('Administrator account created!');
+      } else {
+        const verification = systemAdminService.submitAdminVerificationRequest({
+          applicantName: account.name,
+          applicantEmail: account.email,
+          phone: account.phone,
+          type:
+            adminRole === ROLES.LIBRARY_ADMIN
+              ? 'Library'
+              : hubType === HUB_TYPES.READING_SPACE
+                ? 'Reading Space'
+                : 'Hobby Hub',
+          venueMode: 'new',
+          venueId,
+          venueName: venueName.trim(),
+          location: locations[0],
+          locations,
+          openingHours: venueOpeningHours,
+          capacity: 18,
+          hubType,
+          notes: notes.trim(),
+        });
 
-      setApplyReceipt({
-        id: verification.id,
-        email: account.email,
-        venueName: venueName.trim(),
-        roleLabel:
-          adminRole === ROLES.LIBRARY_ADMIN
-            ? 'Library Admin'
-            : hubType === HUB_TYPES.READING_SPACE
-              ? 'Reading Space Admin'
-              : 'Hobby Hub Admin',
-      });
-      notify('Verification request sent to System Admin!');
+        setApplyReceipt({
+          id: verification.id,
+          email: account.email,
+          venueName: venueName.trim(),
+          roleLabel,
+          backendCreated: false,
+        });
+        notify('Verification request sent to System Admin!');
+      }
     } catch (err) {
       setApplyStatusErr(err.message || 'Could not submit verification request.');
     } finally {
@@ -197,17 +210,36 @@ export default function AdminPortalAuthSection({
         <div className={styles.receiptCard} role="status">
           <div className={styles.statusHead}>
             <CheckCircle2 size={18} aria-hidden="true" />
-            <strong>Verification Sent to System Admin</strong>
+            <strong>
+              {applyReceipt.backendCreated
+                ? 'Administrator Account Created'
+                : 'Verification Sent to System Admin'}
+            </strong>
           </div>
-          <p className={styles.statusCopy}>
-            Request <strong>#{applyReceipt.id}</strong> for{' '}
-            <strong>{applyReceipt.venueName}</strong> ({applyReceipt.roleLabel}) has been
-            sent to the System Admin Verification Center.
-          </p>
-          <p className={styles.statusCopy}>
-            Once System Admin clicks <strong>Approve</strong>, your notification will be active
-            and you can sign in with <strong>{applyReceipt.email}</strong> to open your console.
-          </p>
+          {applyReceipt.backendCreated ? (
+            <>
+              <p className={styles.statusCopy}>
+                Your <strong>{applyReceipt.roleLabel}</strong> account for{' '}
+                <strong>{applyReceipt.venueName}</strong> is active.
+              </p>
+              <p className={styles.statusCopy}>
+                You can now sign in with <strong>{applyReceipt.email}</strong> to
+                open your console.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className={styles.statusCopy}>
+                Request <strong>#{applyReceipt.id}</strong> for{' '}
+                <strong>{applyReceipt.venueName}</strong> ({applyReceipt.roleLabel}) has been
+                sent to the System Admin Verification Center.
+              </p>
+              <p className={styles.statusCopy}>
+                Once System Admin clicks <strong>Approve</strong>, your notification will be active
+                and you can sign in with <strong>{applyReceipt.email}</strong> to open your console.
+              </p>
+            </>
+          )}
           <div className={styles.receiptActions}>
             {onSwitchToSignIn && (
               <button

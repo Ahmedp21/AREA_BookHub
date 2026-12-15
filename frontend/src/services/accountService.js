@@ -15,6 +15,13 @@ import {
 } from '../utils/clock.js';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation.js';
 import { hashPassword, verifyPasswordHash } from '../utils/crypto.js';
+import {
+  clearApiSession,
+  getStoredApiAccount,
+  isApiSessionActive,
+  tryBackendLogin,
+  tryBackendRegister,
+} from './apiClient.js';
 
 export function makeRentCompositeKey(clientEmail, listingId, startDate) {
   return `${String(clientEmail || '').trim().toLowerCase()}::${String(listingId || '')}::${String(startDate || '').slice(0, 10)}`;
@@ -25,14 +32,6 @@ const SESSION_KEY = 'area_auth_session_v1';
 export const SYSTEM_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.SYSTEM_ADMIN];
 export const LIBRARY_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.LIBRARY_ADMIN];
 export const HUB_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.HUB_ADMIN];
-export const HOBBY_HUB_ADMIN_CREDENTIALS = {
-  email: ADMIN_ENV_EMAILS.HOBBY_HUB_ADMIN,
-  password: 'hobby123',
-};
-export const READING_SPACE_ADMIN_CREDENTIALS = {
-  email: ADMIN_ENV_EMAILS.READING_SPACE_ADMIN,
-  password: 'reading123',
-};
 export const PUBLIC_SIGNUP_ROLES = [ROLES.CLIENT];
 
 /**
@@ -140,7 +139,8 @@ function getBookMeta(bookId) {
   return BOOKS.find((b) => b.id === bookId) || BOOKS[0];
 }
 
-function createDemoAccountData() {
+function createDemoAccountData(accountEmail = '') {
+  const seedEmail = String(accountEmail || '').trim().toLowerCase();
   const tomorrow = formatOffsetDate(2);
   const nextWeek = formatOffsetDate(6);
   const lastWeek = formatOffsetDate(-8);
@@ -164,7 +164,7 @@ function createDemoAccountData() {
     account: {
       id: 'usr-clara-01',
       name: 'Clara Vance',
-      email: 'clara@area.library',
+      email: seedEmail,
       phone: '(555) 284-1940',
       address: '42 Maple Street, Apt 3B',
       accountStatus: 'Active',
@@ -340,8 +340,8 @@ function createDemoAccountData() {
     ],
     rentals: [
       {
-        rentKey: makeRentCompositeKey('clara@area.library', 'LIB-DIG-5', offsetIso(-5)),
-        clientEmail: 'clara@area.library',
+        rentKey: makeRentCompositeKey(seedEmail, 'LIB-DIG-5', offsetIso(-5)),
+        clientEmail: seedEmail,
         listingId: 'LIB-DIG-5',
         bookId: 'book-stitch',
         title: getBookMeta('book-stitch').title,
@@ -364,8 +364,8 @@ function createDemoAccountData() {
         coverAccent: getBookMeta('book-stitch').coverAccent,
       },
       {
-        rentKey: makeRentCompositeKey('clara@area.library', 'LIB-RIV-2', offsetIso(-4)),
-        clientEmail: 'clara@area.library',
+        rentKey: makeRentCompositeKey(seedEmail, 'LIB-RIV-2', offsetIso(-4)),
+        clientEmail: seedEmail,
         listingId: 'LIB-RIV-2',
         bookId: 'book-cosmos',
         title: getBookMeta('book-cosmos').title,
@@ -388,8 +388,8 @@ function createDemoAccountData() {
         coverAccent: getBookMeta('book-cosmos').coverAccent,
       },
       {
-        rentKey: makeRentCompositeKey('clara@area.library', 'LIB-OAK-4', offsetIso(-17)),
-        clientEmail: 'clara@area.library',
+        rentKey: makeRentCompositeKey(seedEmail, 'LIB-OAK-4', offsetIso(-17)),
+        clientEmail: seedEmail,
         listingId: 'LIB-OAK-4',
         bookId: 'book-architecture',
         title: getBookMeta('book-architecture').title,
@@ -412,8 +412,8 @@ function createDemoAccountData() {
         coverAccent: getBookMeta('book-architecture').coverAccent,
       },
       {
-        rentKey: makeRentCompositeKey('clara@area.library', 'LIB-RIV-8', offsetIso(-2)),
-        clientEmail: 'clara@area.library',
+        rentKey: makeRentCompositeKey(seedEmail, 'LIB-RIV-8', offsetIso(-2)),
+        clientEmail: seedEmail,
         listingId: 'LIB-RIV-8',
         bookId: 'book-orchard',
         title: getBookMeta('book-orchard').title,
@@ -436,8 +436,8 @@ function createDemoAccountData() {
         coverAccent: getBookMeta('book-orchard').coverAccent,
       },
       {
-        rentKey: makeRentCompositeKey('clara@area.library', 'LIB-OAK-6', offsetIso(2)),
-        clientEmail: 'clara@area.library',
+        rentKey: makeRentCompositeKey(seedEmail, 'LIB-OAK-6', offsetIso(2)),
+        clientEmail: seedEmail,
         listingId: 'LIB-OAK-6',
         bookId: 'book-botanical',
         title: getBookMeta('book-botanical').title,
@@ -463,293 +463,24 @@ function createDemoAccountData() {
   };
 }
 
-const SYSTEM_ADMIN_SEED = {
-  email: SYSTEM_ADMIN_EMAIL,
-  name: 'Clara Bennett',
-  role: ROLES.SYSTEM_ADMIN,
-  salt: 'afe8805bba460b22aaabd8f0c6396058',
-  hash: '1762bf07e19270973555259d70cc328503391e7c60e413a9380aedb5224ecdf8',
-};
-
-export function seedSystemAdmin(db) {
+function removeLegacySeedAccounts(db) {
   let mutated = false;
-  // Remove legacy/duplicate System Administrator accounts.
-  for (const [k, rec] of Object.entries(db)) {
-    const r = rec?.account?.role || rec?.account?.userType;
-    if (
-      k === 'systemadmin@aiche.org' ||
-      r === 'system_administrator' ||
-      (normalizeRole(r) === ROLES.SYSTEM_ADMIN && k !== SYSTEM_ADMIN_EMAIL)
-    ) {
-      delete db[k];
+  const legacySeedIds = new Set([
+    'usr-clara-01',
+    'usr-tomasz-01',
+    'usr-sysadmin-01',
+    'usr-libadmin-01',
+    'usr-hubadmin-01',
+    'usr-hobbyhubadmin-01',
+    'usr-readingspaceadmin-01',
+  ]);
+  for (const [key, record] of Object.entries(db)) {
+    const id = record && record.account ? record.account.id : '';
+    if (legacySeedIds.has(id)) {
+      delete db[key];
       mutated = true;
     }
   }
-
-  // Idempotent seed: only create if missing; never duplicate on repeated runs
-  if (!db[SYSTEM_ADMIN_EMAIL]) {
-    db[SYSTEM_ADMIN_EMAIL] = {
-      account: {
-        id: 'usr-sysadmin-01',
-        name: SYSTEM_ADMIN_SEED.name,
-        email: SYSTEM_ADMIN_SEED.email,
-        phone: '(555) 201-4400',
-        avatarColor: 'brown',
-        avatarUrl: '',
-        role: SYSTEM_ADMIN_SEED.role,
-        userType: SYSTEM_ADMIN_SEED.role,
-        emailVerified: true,
-        readerCard: {
-          memberId: 'AREA-ADMIN-0001',
-          joinDate: 'January 1, 2025',
-          status: 'Active',
-          tier: 'System Administrator',
-          homeBranch: 'Central Oakwood Library',
-          borrowLimit: 20,
-        },
-        preferences: {
-          bookingReminders: false,
-          dueDateAlerts: false,
-          newArrivals: false,
-          hobbyEvents: false,
-        },
-      },
-      passwordSalt: SYSTEM_ADMIN_SEED.salt,
-      passwordHash: SYSTEM_ADMIN_SEED.hash,
-      bookings: [],
-      orders: [],
-      rentals: [],
-    };
-    mutated = true;
-  }
-  // Idempotent seed for env-configured Library Admin and Hub Admin accounts
-  if (!db[LIBRARY_ADMIN_EMAIL]) {
-    const { salt, hash } = hashPassword('library123');
-    db[LIBRARY_ADMIN_EMAIL] = {
-      account: {
-        id: 'usr-libadmin-01',
-        name: 'Hannah Okafor',
-        email: LIBRARY_ADMIN_EMAIL,
-        username: 'hannah.okafor',
-        phone: '(555) 284-2210',
-        address: '214 Elmwood Ave, Suite 2B',
-        city: 'Oakwood',
-        avatarColor: 'sage',
-        avatarUrl: '',
-        role: ROLES.LIBRARY_ADMIN,
-        userType: ROLES.LIBRARY_ADMIN,
-        assignedLibraryId: 'lib-oakwood',
-        emailVerified: true,
-        readerCard: {
-          memberId: 'AREA-LIB-0001',
-          joinDate: 'January 15, 2025',
-          status: 'Active',
-          tier: 'Library Administrator',
-          homeBranch: 'Central Oakwood Library',
-          borrowLimit: 12,
-        },
-        preferences: {
-          bookingReminders: true,
-          dueDateAlerts: true,
-          newArrivals: true,
-          hobbyEvents: false,
-        },
-      },
-      passwordSalt: salt,
-      passwordHash: hash,
-      bookings: [],
-      orders: [],
-      rentals: [],
-    };
-    mutated = true;
-  }
-
-  if (!db[HUB_ADMIN_EMAIL]) {
-    const { salt, hash } = hashPassword('hub123');
-    db[HUB_ADMIN_EMAIL] = {
-      account: {
-        id: 'usr-hubadmin-01',
-        name: 'Leila Mansour',
-        email: HUB_ADMIN_EMAIL,
-        phone: '(555) 284-3390',
-        avatarColor: 'amber',
-        avatarUrl: '',
-        role: ROLES.HUB_ADMIN,
-        userType: ROLES.HUB_ADMIN,
-        hubAdminType: HUB_TYPES.HOBBY,
-        assignedHubIds: ['hub-willow'],
-        emailVerified: true,
-        readerCard: {
-          memberId: 'AREA-HUB-0001',
-          joinDate: 'February 1, 2025',
-          status: 'Active',
-          tier: 'Hub Administrator',
-          homeBranch: 'Willow Stitch & Watercolor Atelier',
-          borrowLimit: 10,
-        },
-        preferences: {
-          bookingReminders: true,
-          dueDateAlerts: false,
-          newArrivals: false,
-          hobbyEvents: true,
-        },
-      },
-      passwordSalt: salt,
-      passwordHash: hash,
-      bookings: [],
-      orders: [],
-      rentals: [],
-    };
-    mutated = true;
-  }
-
-  const legacyHubAdmin = db[HUB_ADMIN_EMAIL]?.account;
-  if (legacyHubAdmin) {
-    const normalizedHubType = normalizeHubType(
-      legacyHubAdmin.hubAdminType ||
-        legacyHubAdmin.pendingVenueApplication?.hubType ||
-        HUB_TYPES.HOBBY
-    );
-    if (legacyHubAdmin.hubAdminType !== normalizedHubType) {
-      legacyHubAdmin.hubAdminType = normalizedHubType;
-      mutated = true;
-    }
-    if (
-      legacyHubAdmin.hubAdminType === HUB_TYPES.HOBBY &&
-      Array.isArray(legacyHubAdmin.assignedHubIds)
-    ) {
-      const scopedHubIds = legacyHubAdmin.assignedHubIds.filter(
-        (id) => id !== 'hub-riverside'
-      );
-      if (scopedHubIds.length !== legacyHubAdmin.assignedHubIds.length) {
-        legacyHubAdmin.assignedHubIds = scopedHubIds;
-        mutated = true;
-      }
-    }
-  }
-
-  const seedHubAdmin = ({ email, password, id, name, hubId, hubType, phone }) => {
-    if (db[email]) return;
-    const { salt, hash } = hashPassword(password);
-    db[email] = {
-      account: {
-        id,
-        name,
-        email,
-        phone,
-        avatarColor: hubType === HUB_TYPES.READING_SPACE ? 'sage' : 'amber',
-        avatarUrl: '',
-        role: ROLES.HUB_ADMIN,
-        userType: ROLES.HUB_ADMIN,
-        hubAdminType: hubType,
-        assignedHubIds: [hubId],
-        emailVerified: true,
-        readerCard: {
-          memberId: `AREA-${hubType === HUB_TYPES.READING_SPACE ? 'READ' : 'HOBBY'}-0001`,
-          joinDate: 'February 1, 2025',
-          status: 'Active',
-          tier:
-            hubType === HUB_TYPES.READING_SPACE
-              ? 'Reading Space Administrator'
-              : 'Hobby Hub Administrator',
-          homeBranch:
-            hubType === HUB_TYPES.READING_SPACE
-              ? 'Riverside Mezzanine Reading Hub'
-              : 'Willow Stitch & Watercolor Atelier',
-          borrowLimit: 10,
-        },
-        preferences: {
-          bookingReminders: true,
-          dueDateAlerts: false,
-          newArrivals: false,
-          hobbyEvents: hubType === HUB_TYPES.HOBBY,
-        },
-      },
-      passwordSalt: salt,
-      passwordHash: hash,
-      bookings: [],
-      orders: [],
-      rentals: [],
-    };
-    mutated = true;
-  };
-  seedHubAdmin({
-    ...HOBBY_HUB_ADMIN_CREDENTIALS,
-    id: 'usr-hobbyhubadmin-01',
-    name: 'Leila Mansour',
-    phone: '(555) 284-3390',
-    hubId: 'hub-willow',
-    hubType: HUB_TYPES.HOBBY,
-  });
-  seedHubAdmin({
-    ...READING_SPACE_ADMIN_CREDENTIALS,
-    id: 'usr-readingspaceadmin-01',
-    name: 'Maya Haddad',
-    phone: '(555) 391-8840',
-    hubId: 'hub-riverside',
-    hubType: HUB_TYPES.READING_SPACE,
-  });
-
-  // Seed another neighborhood Client with an upcoming reservation on LIB-RIV-8
-  // so multi-client renewal conflict detection can be verified directly.
-  if (!db['tomasz@area.library']) {
-    const { salt, hash } = hashPassword('reader123');
-    db['tomasz@area.library'] = {
-      account: {
-        id: 'usr-tomasz-01',
-        name: 'Tomasz Kowalski',
-        email: 'tomasz@area.library',
-        phone: '(555) 391-1204',
-        avatarColor: 'brown',
-        avatarUrl: '',
-        userType: ROLES.CLIENT,
-        readerCard: {
-          memberId: 'AREA-2025-1102',
-          joinDate: 'May 2, 2025',
-          status: 'Active',
-          tier: 'Neighborhood Reader',
-          homeBranch: 'Riverside Mezzanine Library',
-          borrowLimit: 6,
-        },
-        preferences: {
-          bookingReminders: true,
-          dueDateAlerts: true,
-          newArrivals: false,
-          hobbyEvents: false,
-        },
-      },
-      passwordSalt: salt,
-      passwordHash: hash,
-      bookings: [],
-      orders: [],
-      rentals: [
-        {
-          rentKey: makeRentCompositeKey('tomasz@area.library', 'LIB-RIV-8', offsetIso(5)),
-          clientEmail: 'tomasz@area.library',
-          listingId: 'LIB-RIV-8',
-          bookId: 'book-orchard',
-          title: "The Orchard Keeper's Almanac",
-          author: 'Maren Solberg',
-          digitalOrPhysical: 'Both',
-          providerName: 'Riverside Mezzanine Library',
-          startDate: offsetIso(5),
-          endDate: offsetIso(12),
-          weeklyPrice: 2,
-          totalPrice: 2,
-          rentCapability: true,
-          orderId: 'ORD-TOM-801',
-          transaction: {
-            paymentMethod: 'Card •• 9910',
-            datetime: new Date().toISOString(),
-            totalQuantity: 1,
-            totalPrice: 2,
-          },
-        },
-      ],
-    };
-    mutated = true;
-  }
-
   return mutated;
 }
 
@@ -787,23 +518,12 @@ function loadDatabase() {
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
     const db = raw ? JSON.parse(raw) : {};
-    let mutated = !raw;
-    if (!db['clara@area.library']) {
-      db['clara@area.library'] = createDemoAccountData();
-      mutated = true;
-    } else if (!Array.isArray(db['clara@area.library'].rentals)) {
-      const freshDemo = createDemoAccountData();
-      db['clara@area.library'] = {
-        ...db['clara@area.library'],
-        orders: freshDemo.orders,
-        rentals: freshDemo.rentals,
-        bookings: (db['clara@area.library'].bookings || []).filter((b) => b.status !== 'Cancelled'),
-      };
-      delete db['clara@area.library'].wishlist;
+    let mutated = false;
+    if (removeLegacySeedAccounts(db)) {
       mutated = true;
     }
-    for (const [email, record] of Object.entries(db)) {
-      if (email === 'clara@area.library' || !record || !Array.isArray(record.bookings)) continue;
+    for (const record of Object.values(db)) {
+      if (!record || !Array.isArray(record.bookings)) continue;
       const bookings = record.bookings.filter(
         (booking) => !['bk-demo-101', 'bk-demo-102'].includes(booking.id)
       );
@@ -815,18 +535,12 @@ function loadDatabase() {
     if (migrateStoredAccountValues(db)) {
       mutated = true;
     }
-    if (seedSystemAdmin(db)) {
-      mutated = true;
-    }
     if (mutated) {
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(db));
     }
     return db;
   } catch {
-    const demo = createDemoAccountData();
-    const seed = { [demo.account.email.toLowerCase()]: demo };
-    seedSystemAdmin(seed);
-    return seed;
+    return {};
   }
 }
 
@@ -907,11 +621,6 @@ function formatReadableNameFromEmail(email) {
     .join(' ');
 }
 
-export const DEMO_CREDENTIALS = {
-  email: 'clara@area.library',
-  password: 'reader123',
-};
-
 export const accountService = {
   getCurrentSessionEmail() {
     return loadSessionEmail();
@@ -921,16 +630,46 @@ export const accountService = {
     await delay(140);
     const email = loadSessionEmail().toLowerCase();
     if (!email) return null;
+    const apiAccount = getStoredApiAccount();
+    if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === email) {
+      return apiAccount;
+    }
     const db = loadDatabase();
     const record = db[email];
     return record ? record.account : null;
   },
 
   async signIn({ email, password }) {
-    await delay(260);
     const key = email.trim().toLowerCase();
+
+    // Prefer the real BookHub API when it is reachable. If the backend is down
+    // or the account only exists in the local GUI mock database, fall through
+    // to the existing localStorage flow below.
+    let backendError = null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const backendAccount = await tryBackendLogin(email, password, {
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      saveSessionEmail(key);
+      return backendAccount;
+    } catch (err) {
+      backendError = err;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    await delay(260);
     const db = loadDatabase();
     let record = db[key];
+
+    if (backendError?.status && !record) {
+      throw new Error(
+        backendError.message || 'Incorrect email or password. Please try again.'
+      );
+    }
 
     if (record) {
       if (record.account?.readerCard?.status === 'Suspended') {
@@ -940,8 +679,8 @@ export const accountService = {
         if (!verifyPasswordHash(password, record.passwordSalt, record.passwordHash)) {
           throw new Error('Incorrect password. Please check your credentials and try again.');
         }
-      } else if (record.password && record.password !== password && password !== 'demo') {
-        throw new Error('Incorrect password. For the demo account, use "reader123".');
+      } else if (record.password && record.password !== password) {
+        throw new Error('Incorrect password. Please check your credentials and try again.');
       }
       const approval = record.account?.approvalStatus;
       if (approval && approval !== 'Approved') {
@@ -984,6 +723,7 @@ export const accountService = {
       saveDatabase(db);
     }
 
+    clearApiSession();
     saveSessionEmail(key);
     return record.account;
   },
@@ -1023,12 +763,11 @@ export const accountService = {
     venueName,
     venueLocation,
     venueLocations = [],
-    openingHours = '9:00 AM – 8:00 PM',
+    openingHours = '9:00 AM - 8:00 PM',
     capacity = 16,
     hubType = HUB_TYPES.HOBBY,
     notes = '',
   }) {
-    await delay(240);
     const key = String(email || '').trim().toLowerCase();
     const canonicalRole = normalizeRole(role);
     if (canonicalRole !== ROLES.LIBRARY_ADMIN && canonicalRole !== ROLES.HUB_ADMIN) {
@@ -1043,6 +782,51 @@ export const accountService = {
       throw new Error('This administrator email is already provisioned.');
     }
 
+    // Register the administrator and venue against the BookHub API when available.
+    const apiVenueLocations = (venueLocations || [])
+      .map((location) => String(location || '').trim())
+      .filter(Boolean);
+    const apiPrimaryVenueLocation =
+      String(venueLocation || '').trim() || apiVenueLocations[0] || '';
+
+    let backendError = null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const backendAccount = await tryBackendRegister(
+        {
+          name,
+          email,
+          phone,
+          password,
+          confirmPassword: password,
+          userType: canonicalRole,
+          venueName,
+          address: apiPrimaryVenueLocation,
+          openingHours,
+          venueType:
+            canonicalRole === ROLES.LIBRARY_ADMIN ? 'Library' : canonicalHubType,
+          verificationNotes: notes,
+          hubAdminType:
+            canonicalRole === ROLES.HUB_ADMIN ? canonicalHubType : undefined,
+        },
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      saveSessionEmail(key);
+      return backendAccount;
+    } catch (err) {
+      backendError = err;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (backendError?.status) {
+      throw backendError;
+    }
+
+    clearApiSession();
+    await delay(240);
     const db = loadDatabase();
     if (db[key]) {
       throw new Error(
@@ -1211,8 +995,14 @@ export const accountService = {
     return record.account;
   },
 
-  async signUp({ name, email, phone = '', password, userType = ROLES.CLIENT }) {
-    await delay(280);
+  async signUp({
+    name,
+    email,
+    phone = '',
+    password,
+    confirmPassword = password,
+    userType = ROLES.CLIENT,
+  }) {
     const key = email.trim().toLowerCase();
     if (
       key === SYSTEM_ADMIN_EMAIL ||
@@ -1225,6 +1015,40 @@ export const accountService = {
       );
     }
     const safeRole = PUBLIC_SIGNUP_ROLES.includes(userType) ? userType : ROLES.CLIENT;
+
+    // Register the reader against the BookHub API when it is reachable.
+    let backendError = null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const backendAccount = await tryBackendRegister(
+        {
+          name,
+          email,
+          phone,
+          password,
+          confirmPassword,
+          userType: safeRole,
+        },
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      saveSessionEmail(key);
+      return backendAccount;
+    } catch (err) {
+      backendError = err;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    // HTTP errors from the API (duplicate email, validation failures, etc.)
+    // should be shown instead of silently creating a local-only account.
+    if (backendError?.status) {
+      throw backendError;
+    }
+
+    clearApiSession();
+    await delay(280);
     const db = loadDatabase();
 
     if (db[key]) {
@@ -1284,12 +1108,11 @@ export const accountService = {
     venueName,
     venueLocation,
     venueLocations = [],
-    openingHours = '9:00 AM – 8:00 PM',
+    openingHours = '9:00 AM - 8:00 PM',
     capacity = 16,
     hubType = HUB_TYPES.HOBBY,
     notes = '',
   }) {
-    await delay(240);
     const key = String(email || '').trim().toLowerCase();
     const canonicalRole = normalizeRole(role);
     if (canonicalRole !== ROLES.LIBRARY_ADMIN && canonicalRole !== ROLES.HUB_ADMIN) {
@@ -1304,6 +1127,51 @@ export const accountService = {
       throw new Error('This administrator email is already provisioned.');
     }
 
+    // Register the administrator and venue against the BookHub API when available.
+    const apiVenueLocations = (venueLocations || [])
+      .map((location) => String(location || '').trim())
+      .filter(Boolean);
+    const apiPrimaryVenueLocation =
+      String(venueLocation || '').trim() || apiVenueLocations[0] || '';
+
+    let backendError = null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      const backendAccount = await tryBackendRegister(
+        {
+          name,
+          email,
+          phone,
+          password,
+          confirmPassword: password,
+          userType: canonicalRole,
+          venueName,
+          address: apiPrimaryVenueLocation,
+          openingHours,
+          venueType:
+            canonicalRole === ROLES.LIBRARY_ADMIN ? 'Library' : canonicalHubType,
+          verificationNotes: notes,
+          hubAdminType:
+            canonicalRole === ROLES.HUB_ADMIN ? canonicalHubType : undefined,
+        },
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
+      saveSessionEmail(key);
+      return backendAccount;
+    } catch (err) {
+      backendError = err;
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (backendError?.status) {
+      throw backendError;
+    }
+
+    clearApiSession();
+    await delay(240);
     const db = loadDatabase();
     if (db[key]) {
       throw new Error(
@@ -1474,6 +1342,7 @@ export const accountService = {
 
   async signOut() {
     await delay(100);
+    clearApiSession();
     saveSessionEmail('');
   },
 
@@ -1483,6 +1352,15 @@ export const accountService = {
       throw new Error('Unable to reach the AREA library desk right now. Please try again.');
     }
     const key = email.trim().toLowerCase();
+    const apiAccount = getStoredApiAccount();
+    if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === key) {
+      return {
+        account: apiAccount,
+        bookings: [],
+        orders: [],
+        rentals: [],
+      };
+    }
     const db = loadDatabase();
     const record = db[key];
     if (!record) {
@@ -2041,7 +1919,7 @@ export const accountService = {
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
-    const demo = createDemoAccountData();
+    const demo = createDemoAccountData(key);
     db[key] = {
       ...record,
       bookings: demo.bookings,

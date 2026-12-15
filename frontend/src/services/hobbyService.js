@@ -48,53 +48,8 @@ export function formatHourRange(startHour, durationHours) {
   return `${fmt(startHour)} – ${fmt(startHour + durationHours)}`;
 }
 
-function buildSeedBookingsForClient(email) {
-  if (!email) return [];
-  if (email.toLowerCase() !== 'clara@area.library') return [];
-  const { tomorrow } = getSeedBookingDates();
-  const hub = HOBBY_HUBS[0];
-  const room = HOBBY_ROOMS[0];
-  const eq1 = AVAILABLE_EQUIPMENT[0]; // Easel
-  const eq2 = AVAILABLE_EQUIPMENT[1]; // Watercolor
-  return [
-    {
-      bookingId: 'HB-5401',
-      bookingSubtype: 'Hobby_Booking',
-      clientEmail: 'clara@area.library',
-      listingId: 'LB-301',
-      listingType: 'Art Studio Easel Bench',
-      hubId: hub.hubId,
-      hubName: hub.hubName,
-      hubLocation: hub.location,
-      roomId: room.roomId,
-      roomName: room.name,
-      date: tomorrow,
-      dateLabel: formatDateShort(tomorrow),
-      startTime: '14:00',
-      endTime: '16:00',
-      startHour: 14,
-      durationHours: 2,
-      bookedPlaces: 2,
-      roomPricePerHour: room.pricePerHour,
-      totalPrice: room.pricePerHour * 2 + (eq1.pricePerHour + eq2.pricePerHour) * 2,
-      equipmentBookings: [
-        {
-          availableEquipmentId: eq1.availableEquipmentId,
-          equipmentId: eq1.equipmentId,
-          name: eq1.name,
-          bookedQuantity: 1,
-          pricePerHour: eq1.pricePerHour,
-        },
-        {
-          availableEquipmentId: eq2.availableEquipmentId,
-          equipmentId: eq2.equipmentId,
-          name: eq2.name,
-          bookedQuantity: 1,
-          pricePerHour: eq2.pricePerHour,
-        },
-      ],
-    },
-  ];
+function buildSeedBookingsForClient() {
+  return [];
 }
 
 function readDb() {
@@ -221,8 +176,6 @@ export const hobbyService = {
   async getAvailabilitySnapshot({ listingId, date: dateStr, startHour = 10, durationHours = 2 }) {
     await delay(80);
     const db = readDb();
-    // Make sure seeded demo bookings are materialized in local storage on first read
-    ensureClientBookings(db, 'clara@area.library');
 
     const listing = this.getListedBookings().find((lb) => lb.listingId === listingId);
     if (!listing) {
@@ -325,7 +278,6 @@ export const hobbyService = {
     const room = this.getRooms().find((r) => r.roomId === listing.roomId);
 
     const db = readDb();
-    ensureClientBookings(db, 'clara@area.library');
     const allBookings = getAllActiveBookingsRaw(db);
 
     const overlapBookings = allBookings.filter(
