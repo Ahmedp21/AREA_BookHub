@@ -29,5 +29,6 @@ namespace BookHub.Core.DTOs.Hub_Admin
     {
         public int AvailablePlaces { get; set; }
         public decimal Price { get; set; }
+        public DateOnly Date { get; set; }
     }
 }

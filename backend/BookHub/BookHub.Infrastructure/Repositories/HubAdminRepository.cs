@@ -715,6 +715,9 @@ namespace BookHub.Infrastructure.Repositories
             if (request.Price < 0)
                 throw new Exception("Price cannot be negative.");
 
+            if (request.Date < DateOnly.FromDateTime(DateTime.Today))
+                throw new Exception("Listing date cannot be in the past.");
+
             // 4. Calculate already booked places
             var bookedPlaces = await _context.Bookings
                 .Where(b => b.ListingId == listingId &&
@@ -738,6 +741,7 @@ namespace BookHub.Infrastructure.Repositories
             // 6. Update listing and room
             listing.AvailablePlaces = request.AvailablePlaces;
             room.PricePerHour = request.Price;
+            listing.Date = request.Date;
 
             await _context.SaveChangesAsync();
         }
