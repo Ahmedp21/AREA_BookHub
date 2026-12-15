@@ -1,7 +1,8 @@
-﻿using System.Security.Claims;
+﻿using BookHub.Core.DTOs.Client_settings;
 using BookHub.Core.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
@@ -28,6 +29,8 @@ namespace BookHub.API.Controllers
         }
          
         [HttpGet("my-listings")]
+        [ProducesResponseType(typeof(ClientMyListingsDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> GetMyListings(
                                                 [FromQuery] string? status,
                                                 [FromQuery] string? search)
@@ -54,6 +57,10 @@ namespace BookHub.API.Controllers
         }
 
         [HttpPatch("my-listings/{listedBookId}/status")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+
         public async Task<IActionResult> UpdateListingStatus(
     int listedBookId,
     [FromQuery] string status)
@@ -90,6 +97,10 @@ namespace BookHub.API.Controllers
         }
 
         [HttpDelete("my-listings/{listedBookId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+
         public async Task<IActionResult> DeleteListing(int listedBookId)
         {
             try
@@ -116,6 +127,10 @@ namespace BookHub.API.Controllers
         }
 
         [HttpGet("my-bookings")]
+        [ProducesResponseType(typeof(AllClientBookingDTO),StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+
         public async Task<IActionResult> GetClientBookings()
         {
             try

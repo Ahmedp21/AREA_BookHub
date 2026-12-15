@@ -22,7 +22,7 @@ namespace BookHub.API.Controllers
         // GET: api/reading-spaces
         [AllowAnonymous]
         [HttpGet]
-        [ProducesResponseType(typeof(ReadingSpaceResponseDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<ReadingSpaceResponseDto>) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllReadingSpaces()
         {
             var spaces = await _readingSpaceService.GetAllReadingSpacesAsync();
@@ -32,7 +32,7 @@ namespace BookHub.API.Controllers
         // GET: api/reading-spaces/listings/{listingsId}/availability
         [AllowAnonymous]
         [HttpGet("listings/{listingId:int}/availability")]
-        [ProducesResponseType(typeof(BookedSlotDto) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<BookedSlotDto>) , StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAvailability(int listingId, [FromQuery] DateOnly date)
         {
             var bookedSlots = await _readingSpaceService.GetBookedSlotsAsync(listingId, date);
