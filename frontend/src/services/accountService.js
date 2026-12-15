@@ -1873,9 +1873,19 @@ export const accountService = {
     for (const b of borrowItems) {
       const weeks = Number(b.weeks || 2);
       const weekly = Number(b.weeklyPrice || b.unitPrice || 4);
-      const startIso = todayIso;
-      const endIso = offsetIso(weeks * 7, startIso);
-      const totalPrice = Number((weekly * weeks).toFixed(2));
+      const startIso =
+        b.rentalMode === 'borrow' ? b.startDate : todayIso;
+      const endIso =
+        b.rentalMode === 'borrow'
+          ? b.endDate
+          : offsetIso(weeks * 7, startIso);
+      const totalPrice = Number(
+        Number(
+          b.rentalMode === 'borrow'
+            ? b.total ?? weekly * weeks
+            : weekly * weeks
+        ).toFixed(2)
+      );
       const ordId = `ORD-RNT-${Math.floor(1000 + Math.random() * 9000)}`;
       const tx = {
         Payment_Method: paymentMethod,

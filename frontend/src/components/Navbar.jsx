@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarCheck,
   ChevronDown,
+  LampDesk,
   LogOut,
   Menu,
   Moon,
@@ -22,10 +23,10 @@ import styles from './Navbar.module.css';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
-  { to: '/books', label: 'Books' },
-  { to: '/reading-spaces', label: 'Reading Spaces' },
+  { to: '/books', label: 'Books', icon: BookOpen },
+  { to: '/reading-spaces', label: 'Reading Spaces', icon: LampDesk },
   { to: '/hobby-hub', label: 'Hobby Hub', icon: Palette },
-  { to: '/sell', label: 'Sell a Book' },
+  { to: '/sell', label: 'Sell a Book', icon: ShoppingBag },
 ];
 
 export default function Navbar() {

@@ -17,9 +17,8 @@ import { BOOK_CATEGORIES } from '../data/catalog';
 import {
   getCatalogBooks,
   getSourcesForBook,
-  resolveProtectedSoftCopy,
 } from '../services/bookCatalogService';
-import { getTodayIso, offsetIso } from '../utils/clock';
+import { daysBetween, getTodayIso, offsetIso } from '../utils/clock';
 import styles from './BooksPage.module.css';
 
 const MODE_TABS = [
@@ -31,7 +30,7 @@ const MODE_TABS = [
 export default function BooksPage() {
   const { searchParams, navigate } = useRouter();
   const { addToCart, dismissCartFeedback, notify } = useArea();
-  const { user, isAuthenticated, orders, rentals, todayIso } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const tabParam = searchParams.get('tab');
   const queryParam = searchParams.get('search') || '';
@@ -52,6 +51,10 @@ export default function BooksPage() {
   // Borrow & Reserve duration modal targeting a specific Listing_ID
   const [borrowTarget, setBorrowTarget] = useState(null);
   const [borrowWeeks, setBorrowWeeks] = useState(2);
+  const [borrowStartDate, setBorrowStartDate] = useState(getTodayIso);
+  const [borrowEndDate, setBorrowEndDate] = useState(() =>
+    offsetIso(7, getTodayIso())
+  );
 
   useEffect(() => {
     if (tabParam === 'read' || tabParam === 'buy' || tabParam === 'borrow') {
@@ -131,6 +134,10 @@ export default function BooksPage() {
     if (!sourcesBook) return [];
     return getSourcesForBook(sourcesBook.Book_ID, { sortBy: sourcesSort });
   }, [sourcesBook, sourcesSort]);
+  const softCopyRentalSource = activeSourcesList.find(
+    (source) =>
+      source.availableForRent && source.Digital_or_Physical !== 'Physical'
+  );
 
   const handleBuySource = (source, book) => {
     if (!isAuthenticated) {
@@ -155,11 +162,54 @@ export default function BooksPage() {
     });
   };
 
-  const openBorrowModal = (source, book) => {
+  const openBorrowModal = (source, book, rentalMode = 'softcopy') => {
     dismissCartFeedback();
     setSourcesBook(null);
-    setBorrowTarget({ source, book });
+    setBorrowTarget({ source, book, rentalMode });
     setBorrowWeeks(2);
+    if (rentalMode === 'borrow') {
+      const startDate = getTodayIso();
+      setBorrowStartDate(startDate);
+      setBorrowEndDate(offsetIso(7, startDate));
+    }
+  };
+
+  const todayDate = getTodayIso();
+  const borrowDays = borrowStartDate && borrowEndDate
+    ? daysBetween(borrowStartDate, borrowEndDate)
+    : 0;
+  const borrowWeeksCount = borrowDays > 0 ? Math.ceil(borrowDays / 7) : 0;
+  const borrowTotal = borrowTarget
+    ? Number((borrowWeeksCount * borrowTarget.source.Rent_Price_Per_Week).toFixed(2))
+    : 0;
+  const borrowDateRangeValid =
+    Boolean(borrowStartDate && borrowEndDate) &&
+    borrowStartDate >= todayDate &&
+    borrowDays >= 1 &&
+    borrowDays <= 56;
+  const borrowEndDateError = !borrowStartDate
+    ? 'Choose a start date.'
+    : borrowStartDate < todayDate
+      ? 'Start date cannot be in the past.'
+      : !borrowEndDate
+        ? 'Choose an end date.'
+        : borrowDays < 1
+          ? 'End date must be at least one day after the start date.'
+          : borrowDays > 56
+            ? 'End date must be within 8 weeks of the start date.'
+            : '';
+
+  const handleBorrowStartDateChange = (startDate) => {
+    setBorrowStartDate(startDate);
+    if (!startDate) {
+      setBorrowEndDate('');
+      return;
+    }
+    const minEndDate = offsetIso(1, startDate);
+    const maxEndDate = offsetIso(56, startDate);
+    if (!borrowEndDate || borrowEndDate < minEndDate || borrowEndDate > maxEndDate) {
+      setBorrowEndDate(offsetIso(7, startDate));
+    }
   };
 
   const handleConfirmBorrow = () => {
@@ -168,7 +218,33 @@ export default function BooksPage() {
       notify('Sign in first', 'info');
       return;
     }
+    if (borrowTarget.rentalMode === 'borrow' && !borrowDateRangeValid) return;
     const { source, book } = borrowTarget;
+    if (borrowTarget.rentalMode === 'borrow') {
+      addToCart({
+        id: `rent-${source.Listing_ID}-${Date.now()}`,
+        kind: 'book-borrow',
+        rentalMode: 'borrow',
+        Listing_ID: source.Listing_ID,
+        Book_ID: book.Book_ID,
+        title: book.Title,
+        author: book.Author,
+        Digital_or_Physical: source.Digital_or_Physical || book.Digital_or_Physical,
+        Provider_Name: source.Provider_Name,
+        format: 'Shared / Library Rental',
+        weeklyPrice: source.Rent_Price_Per_Week,
+        weeks: borrowWeeksCount,
+        startDate: borrowStartDate,
+        endDate: borrowEndDate,
+        total: borrowTotal,
+        coverTone: book.coverTone,
+        coverAccent: book.coverAccent,
+      });
+      setBorrowTarget(null);
+      setSourcesBook(null);
+      return;
+    }
+
     const startIso = getTodayIso();
     const endIso = offsetIso(borrowWeeks * 7, startIso);
     addToCart({
@@ -286,17 +362,6 @@ export default function BooksPage() {
             const firstRentable = sources.find((s) => s.availableForRent);
             const isDigitalOnly = book.Digital_or_Physical === 'Digital';
 
-            const digitalCheck =
-              book.Digital_or_Physical !== 'Physical' && firstAvailable
-                ? resolveProtectedSoftCopy({
-                    listingId: firstAvailable.Listing_ID,
-                    clientEmail: user?.email,
-                    orders,
-                    rentals,
-                    todayIso,
-                  })
-                : { allowed: false };
-
             return (
               <article key={book.Book_ID} className={styles.card}>
                 <div>
@@ -334,8 +399,9 @@ export default function BooksPage() {
                   <p className={styles.bookSummary}>{book.Description}</p>
                 </div>
 
-                <div className={styles.cardFooter}>
-                  <div>
+                <div className={`${styles.cardFooter} ${mode === 'read' ? styles.cardFooterRead : ''}`}>
+                  {mode !== 'read' && (
+                    <div>
                     <span className={styles.price}>
                       {mode === 'borrow' && firstRentable
                         ? `$${Number(firstRentable.Rent_Price_Per_Week).toFixed(2)}/wk`
@@ -348,29 +414,19 @@ export default function BooksPage() {
                         {sources.length} source{sources.length === 1 ? '' : 's'}
                       </p>
                     )}
-                  </div>
+                    </div>
+                  )}
 
                   <div className={styles.footerActions}>
                     {/* Primary action strictly scoped by current mode */}
                     {mode === 'read' ? (
-                      digitalCheck.allowed ? (
-                        <Link
-                          to={`/read/${encodeURIComponent(firstAvailable.Listing_ID)}`}
-                          className={styles.actionBtn}
-                        >
-                          <BookOpen size={14} aria-hidden="true" />
-                          <span>Open Soft Copy</span>
-                        </Link>
-                      ) : firstAvailable ? (
-                        <button
-                          type="button"
-                          onClick={() => handleBuySource(firstAvailable, book)}
-                          className={styles.actionBtn}
-                        >
-                          <ShoppingBag size={14} aria-hidden="true" />
-                          <span>Add Soft Copy</span>
-                        </button>
-                      ) : null
+                      <Link
+                        to={`/read/${encodeURIComponent(firstAvailable.Listing_ID)}`}
+                        className={styles.actionBtn}
+                      >
+                        <BookOpen size={14} aria-hidden="true" />
+                        <span>Open Soft Copy</span>
+                      </Link>
                     ) : mode === 'buy' ? (
                       <button
                         type="button"
@@ -458,6 +514,23 @@ export default function BooksPage() {
               </button>
             </div>
 
+            {sourcesBook.Digital_or_Physical === 'Both' && softCopyRentalSource && (
+              <button
+                type="button"
+                onClick={() => openBorrowModal(softCopyRentalSource, sourcesBook)}
+                className={styles.softCopyOption}
+              >
+                <BookMarked size={18} aria-hidden="true" />
+                <span className={styles.softCopyOptionText}>
+                  <strong>Rent Soft Copy</strong>
+                  <span>Read digitally right away</span>
+                </span>
+                <strong className={styles.softCopyOptionPrice}>
+                  ${Number(softCopyRentalSource.Rent_Price_Per_Week).toFixed(2)}/wk
+                </strong>
+              </button>
+            )}
+
             <div className={styles.sourcesControls}>
               <label className={styles.sortField}>
                 <span>Sort by:</span>
@@ -516,7 +589,7 @@ export default function BooksPage() {
                           <button
                             type="button"
                             disabled={!src.availableForRent}
-                            onClick={() => openBorrowModal(src, sourcesBook)}
+                            onClick={() => openBorrowModal(src, sourcesBook, 'borrow')}
                             className={styles.sourceBuyBtn}
                           >
                             <BookMarked size={14} aria-hidden="true" />
@@ -542,7 +615,7 @@ export default function BooksPage() {
         </div>
       )}
 
-      {/* Borrow & Reserve Weeks Modal */}
+      {/* Borrow & Reserve Rental Modal */}
       {borrowTarget && (
         <div
           className={styles.modalBackdrop}
@@ -573,45 +646,99 @@ export default function BooksPage() {
               </button>
             </div>
 
-            <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
-                <span>
-                  Rental Duration (Weeks at ${borrowTarget.source.Rent_Price_Per_Week}/wk)
-                </span>
-                <select
-                  value={borrowWeeks}
-                  onChange={(e) => setBorrowWeeks(Number(e.target.value))}
-                  className={styles.dateInput}
+            {borrowTarget.rentalMode === 'borrow' ? (
+              <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
+                  <span>Start Date</span>
+                  <input
+                    type="date"
+                    value={borrowStartDate}
+                    min={todayDate}
+                    onChange={(e) => handleBorrowStartDateChange(e.target.value)}
+                    className={styles.dateInput}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
+                  <span>End Date</span>
+                  <input
+                    type="date"
+                    value={borrowEndDate}
+                    min={borrowStartDate ? offsetIso(1, borrowStartDate) : undefined}
+                    max={borrowStartDate ? offsetIso(56, borrowStartDate) : undefined}
+                    onChange={(e) => setBorrowEndDate(e.target.value)}
+                    className={styles.dateInput}
+                    aria-invalid={Boolean(borrowEndDateError)}
+                    aria-describedby="borrow-end-date-error"
+                  />
+                  {borrowEndDateError && (
+                    <span id="borrow-end-date-error" className={styles.fieldError}>
+                      {borrowEndDateError}
+                    </span>
+                  )}
+                </label>
+
+                <p className={styles.modalAuthor}>
+                  {borrowDateRangeValid ? `${borrowDays} days · ${borrowWeeksCount} weeks` : 'Choose a valid rental period.'}
+                </p>
+
+                <div className={styles.totalBox}>
+                  <span>Rental Total</span>
+                  <strong className={styles.totalAmount}>
+                    ${borrowTotal.toFixed(2)}
+                  </strong>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmBorrow}
+                  disabled={!borrowDateRangeValid}
+                  className={styles.confirmBtn}
                 >
-                  {[1, 2, 3, 4].map((w) => (
-                    <option key={w} value={w}>
-                      {w} week{w > 1 ? 's' : ''} — $
-                      {(w * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <p className={styles.modalAuthor}>
-                Start_Date: <strong>{getTodayIso()}</strong> · End_Date:{' '}
-                <strong>{offsetIso(borrowWeeks * 7, getTodayIso())}</strong>
-              </p>
-
-              <div className={styles.totalBox}>
-                <span>Rental Total</span>
-                <strong className={styles.totalAmount}>
-                  ${(borrowWeeks * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
-                </strong>
+                  Add Rental to Cart
+                </button>
               </div>
+            ) : (
+              <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
+                  <span>
+                    Rental Duration (Weeks at ${borrowTarget.source.Rent_Price_Per_Week}/wk)
+                  </span>
+                  <select
+                    value={borrowWeeks}
+                    onChange={(e) => setBorrowWeeks(Number(e.target.value))}
+                    className={styles.dateInput}
+                  >
+                    {[1, 2, 3, 4].map((w) => (
+                      <option key={w} value={w}>
+                        {w} week{w > 1 ? 's' : ''} — $
+                        {(w * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-              <button
-                type="button"
-                onClick={handleConfirmBorrow}
-                className={styles.confirmBtn}
-              >
-                Add Rental to Cart
-              </button>
-            </div>
+                <p className={styles.modalAuthor}>
+                  Start_Date: <strong>{getTodayIso()}</strong> · End_Date:{' '}
+                  <strong>{offsetIso(borrowWeeks * 7, getTodayIso())}</strong>
+                </p>
+
+                <div className={styles.totalBox}>
+                  <span>Rental Total</span>
+                  <strong className={styles.totalAmount}>
+                    ${(borrowWeeks * borrowTarget.source.Rent_Price_Per_Week).toFixed(2)}
+                  </strong>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmBorrow}
+                  className={styles.confirmBtn}
+                >
+                  Add Rental to Cart
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -42,7 +42,9 @@ export function CartPage() {
       return sum + Number(item.unitPrice || 0) * Number(item.quantity || 1);
     }
     if (item.kind === 'book-borrow') {
-      return sum + Number(item.weeklyPrice || 0) * Number(item.weeks || 1);
+      return sum + Number(
+        item.total ?? Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
+      );
     }
     if (item.kind === 'hobby-table') {
       return sum + Number(item.total || 0);
@@ -202,7 +204,10 @@ export function CartPage() {
                 item.kind === 'book-buy'
                   ? Number(item.unitPrice || 0) * Number(item.quantity || 1)
                   : item.kind === 'book-borrow'
-                    ? Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
+                    ? Number(
+                        item.total ??
+                          Number(item.weeklyPrice || 0) * Number(item.weeks || 1)
+                      )
                     : item.kind === 'hobby-table'
                       ? Number(item.total || 0)
                       : Number(item.hourlyPrice || 0) * Number(item.hours || 1) * Number(item.seats || 1);
