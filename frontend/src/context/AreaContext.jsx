@@ -153,7 +153,7 @@ export function AreaProvider({ children }) {
           title: item.title,
           quantity: addedQty,
           kind: item.kind,
-          providerName: item.Provider_Name || item.locationName || item.Hub_Name || '',
+          providerName: item.providerName || item.locationName || item.hubName || '',
           cartCount: nextCount,
         });
 
@@ -182,7 +182,7 @@ export function AreaProvider({ children }) {
     const record = {
       ...booking,
       id: `BK-${Date.now()}`,
-      Booking_Subtype: 'Normal_Booking',
+      bookingSubtype: 'Normal_Booking',
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({

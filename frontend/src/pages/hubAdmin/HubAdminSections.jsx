@@ -25,32 +25,32 @@ import styles from '../../components/admin/AdminTheme.module.css';
 /* 1. Overview */
 export function HubOverviewSection({ data, onNavigate }) {
   const { hub, bookings, availableEquipment, occupancyTrend } = data;
-  const isReadingSpace = hub.Hub_Type === 'Reading_Space_Hub';
+  const isReadingSpace = hub.hubType === 'Reading Space';
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  const todaysBookings = bookings.filter((b) => b.Date === todayStr && b.Status !== 'Cancelled');
-  const upcomingBookings = bookings.filter((b) => b.Date >= todayStr && b.Status === 'Confirmed');
-  const pendingCount = bookings.filter((b) => b.Status === 'Pending').length;
+  const todaysBookings = bookings.filter((b) => b.date === todayStr && b.status !== 'Cancelled');
+  const upcomingBookings = bookings.filter((b) => b.date >= todayStr && b.status === 'Confirmed');
+  const pendingCount = bookings.filter((b) => b.status === 'Pending').length;
   const revenue = bookings
-    .filter((b) => b.Status === 'Confirmed')
-    .reduce((s, b) => s + Number(b.Total_Price || 0), 0);
+    .filter((b) => b.status === 'Confirmed')
+    .reduce((s, b) => s + Number(b.totalPrice || 0), 0);
 
   const equipInUse = isReadingSpace
     ? 0
     : bookings
-        .filter((b) => b.Status === 'Confirmed')
-        .flatMap((b) => b.Equipment_Items || [])
-        .reduce((s, e) => s + Number(e.Booked_Quantity || 0), 0);
+        .filter((b) => b.status === 'Confirmed')
+        .flatMap((b) => b.equipmentItems || [])
+        .reduce((s, e) => s + Number(e.bookedQuantity || 0), 0);
 
-  const lowEquip = isReadingSpace ? [] : availableEquipment.filter((e) => e.Quantity <= 4);
+  const lowEquip = isReadingSpace ? [] : availableEquipment.filter((e) => e.quantity <= 4);
 
   return (
     <div className={styles.pageStack}>
       <div className={styles.sectionTop}>
         <div>
-          <h1 className={styles.pageTitle}>{hub.Hub_Name} · Overview</h1>
+          <h1 className={styles.pageTitle}>{hub.hubName} · Overview</h1>
           <p className={styles.pageSub}>
-            {hub.Location} · {hub.Opening_Hours}
+            {hub.location} · {hub.openingHours}
           </p>
         </div>
       </div>
@@ -106,7 +106,7 @@ export function HubOverviewSection({ data, onNavigate }) {
             ) : (
               bookings.slice(0, 4).map((b) => (
                 <div
-                  key={b.Booking_ID}
+                  key={b.bookingId}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -120,10 +120,10 @@ export function HubOverviewSection({ data, onNavigate }) {
                 >
                   <div style={{ minWidth: 0 }}>
                     <strong style={{ fontSize: '1rem' }}>
-                      {b.Room_Name} · {b.Client_Name}
+                      {b.roomName} · {b.clientName}
                     </strong>
                     <p style={{ fontSize: '0.88rem', color: 'var(--area-text-medium)', marginTop: '0.25rem' }}>
-                      {b.Date} · {b.Start_Time} – {b.End_Time}
+                      {b.date} · {b.startTime} – {b.endTime}
                     </p>
                   </div>
                 </div>
@@ -181,7 +181,7 @@ export function HubOverviewSection({ data, onNavigate }) {
             {!isReadingSpace &&
               lowEquip.map((eq) => (
                 <div
-                  key={eq.Available_Equipment_ID}
+                  key={eq.availableEquipmentId}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -193,8 +193,8 @@ export function HubOverviewSection({ data, onNavigate }) {
                     fontSize: '0.82rem',
                   }}
                 >
-                  <strong>{eq.Name}</strong>
-                  <StatusBadge label={`${eq.Quantity} units`} tone="amber" />
+                  <strong>{eq.name}</strong>
+                  <StatusBadge label={`${eq.quantity} units`} tone="amber" />
                 </div>
               ))}
           </div>
@@ -507,32 +507,32 @@ export function HubProfileSection({
   onChangePassword,
 }) {
   const [form, setForm] = useState({
-    Hub_Name: hub.Hub_Name || '',
-    Phone: hub.Phone || '',
-    Opening_Hours: hub.Opening_Hours || '',
-    Location: hub.Location || '',
-    Location_2: hub.Locations?.[1] || '',
+    hubName: hub.hubName || '',
+    phone: hub.phone || '',
+    openingHours: hub.openingHours || '',
+    location: hub.location || '',
+    location2: hub.locations?.[1] || '',
   });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setForm({
-      Hub_Name: hub.Hub_Name || '',
-      Phone: hub.Phone || '',
-      Opening_Hours: hub.Opening_Hours || '',
-      Location: hub.Location || '',
-      Location_2: hub.Locations?.[1] || '',
+      hubName: hub.hubName || '',
+      phone: hub.phone || '',
+      openingHours: hub.openingHours || '',
+      location: hub.location || '',
+      location2: hub.locations?.[1] || '',
     });
   }, [hub]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.Hub_Name.trim() || !form.Phone.trim() || !form.Location.trim()) return;
+    if (!form.hubName.trim() || !form.phone.trim() || !form.location.trim()) return;
     setSaving(true);
     try {
       await onSave({
         ...form,
-        Locations: [form.Location, form.Location_2],
+        locations: [form.location, form.location2],
       });
     } finally {
       setSaving(false);
@@ -558,8 +558,8 @@ export function HubProfileSection({
             <span className={styles.fieldLabel}>Hub Name *</span>
             <input
               type="text"
-              value={form.Hub_Name}
-              onChange={(e) => setForm({ ...form, Hub_Name: e.target.value })}
+              value={form.hubName}
+              onChange={(e) => setForm({ ...form, hubName: e.target.value })}
               className={styles.fieldControl}
               required
             />
@@ -568,8 +568,8 @@ export function HubProfileSection({
             <span className={styles.fieldLabel}>Phone *</span>
             <input
               type="text"
-              value={form.Phone}
-              onChange={(e) => setForm({ ...form, Phone: e.target.value })}
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
               className={styles.fieldControl}
               required
             />
@@ -578,8 +578,8 @@ export function HubProfileSection({
             <span className={styles.fieldLabel}>Opening Hours</span>
             <input
               type="text"
-              value={form.Opening_Hours}
-              onChange={(e) => setForm({ ...form, Opening_Hours: e.target.value })}
+              value={form.openingHours}
+              onChange={(e) => setForm({ ...form, openingHours: e.target.value })}
               className={styles.fieldControl}
             />
           </label>
@@ -587,8 +587,8 @@ export function HubProfileSection({
             <span className={styles.fieldLabel}>Location *</span>
             <input
               type="text"
-              value={form.Location}
-              onChange={(e) => setForm({ ...form, Location: e.target.value })}
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
               className={styles.fieldControl}
               required
             />
@@ -597,8 +597,8 @@ export function HubProfileSection({
             <span className={styles.fieldLabel}>Location 2 (optional)</span>
             <input
               type="text"
-              value={form.Location_2}
-              onChange={(e) => setForm({ ...form, Location_2: e.target.value })}
+              value={form.location2}
+              onChange={(e) => setForm({ ...form, location2: e.target.value })}
               className={styles.fieldControl}
             />
           </label>
@@ -640,13 +640,13 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [form, setForm] = useState({ Name: '', Capacity: 6, Price_per_hour: 12 });
+  const [form, setForm] = useState({ name: '', capacity: 6, pricePerHour: 12 });
   const [rsForm, setRsForm] = useState({
-    Price_per_Hour: hub.Price_per_Hour ?? 9,
-    Capacity: hub.Capacity ?? 24,
+    pricePerHour: hub.pricePerHour ?? 9,
+    capacity: hub.capacity ?? 24,
   });
 
-  if (hub.Hub_Type === 'Reading_Space_Hub') {
+  if (hub.hubType === 'Reading Space') {
     return (
       <div className={styles.pageStack}>
         <div>
@@ -669,8 +669,8 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
             <input
               type="number"
               min="1"
-              value={rsForm.Price_per_Hour}
-              onChange={(e) => setRsForm({ ...rsForm, Price_per_Hour: e.target.value })}
+              value={rsForm.pricePerHour}
+              onChange={(e) => setRsForm({ ...rsForm, pricePerHour: e.target.value })}
               className={styles.fieldControl}
             />
           </label>
@@ -679,8 +679,8 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
             <input
               type="number"
               min="1"
-              value={rsForm.Capacity}
-              onChange={(e) => setRsForm({ ...rsForm, Capacity: e.target.value })}
+              value={rsForm.capacity}
+              onChange={(e) => setRsForm({ ...rsForm, capacity: e.target.value })}
               className={styles.fieldControl}
             />
           </label>
@@ -700,14 +700,14 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
         <div>
           <h1 className={styles.pageTitle}>Studio Rooms</h1>
           <p className={styles.pageSub}>
-            Manage rooms inside <strong>{hub.Hub_Name}</strong>: name, capacity, and hourly price.
+            Manage rooms inside <strong>{hub.hubName}</strong>: name, capacity, and hourly price.
           </p>
         </div>
         <button
           type="button"
           onClick={() => {
             setEditing(null);
-            setForm({ Name: '', Capacity: 6, Price_per_hour: 14 });
+            setForm({ name: '', capacity: 6, pricePerHour: 14 });
             setDrawerOpen(true);
           }}
           className={styles.btnPrimary}
@@ -718,13 +718,13 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
       </div>
 
       <DataTable
-        rowKey={(r) => r.Room_ID}
+        rowKey={(r) => r.roomId}
         rows={rooms}
         emptyIcon={DoorOpen}
         columns={[
-          { key: 'Name', header: 'Room Name', render: (r) => <strong>{r.Name}</strong> },
-          { key: 'Capacity', header: 'Capacity', render: (r) => `${r.Capacity} seats` },
-          { key: 'Price_per_hour', header: 'Price_per_hour', render: (r) => `$${r.Price_per_hour}/hr` },
+          { key: 'name', header: 'Room Name', render: (r) => <strong>{r.name}</strong> },
+          { key: 'capacity', header: 'Capacity', render: (r) => `${r.capacity} seats` },
+          { key: 'pricePerHour', header: 'Price_per_hour', render: (r) => `$${r.pricePerHour}/hr` },
         ]}
         renderActions={(r) => (
           <>
@@ -732,7 +732,7 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
               type="button"
               onClick={() => {
                 setEditing(r);
-                setForm({ Name: r.Name, Capacity: r.Capacity, Price_per_hour: r.Price_per_hour });
+                setForm({ name: r.name, capacity: r.capacity, pricePerHour: r.pricePerHour });
                 setDrawerOpen(true);
               }}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
@@ -754,7 +754,7 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
 
       <FormDrawer
         open={drawerOpen}
-        title={editing ? `Edit ${editing.Name}` : 'Add Studio Room'}
+        title={editing ? `Edit ${editing.name}` : 'Add Studio Room'}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
@@ -764,8 +764,8 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
             <button
               type="button"
               onClick={async () => {
-                if (!form.Name.trim()) return;
-                await onSaveRoom(form, editing?.Room_ID || null);
+                if (!form.name.trim()) return;
+                await onSaveRoom(form, editing?.roomId || null);
                 setDrawerOpen(false);
               }}
               className={styles.btnPrimary}
@@ -779,8 +779,8 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
           <span className={styles.fieldLabel}>Room Name *</span>
           <input
             type="text"
-            value={form.Name}
-            onChange={(e) => setForm({ ...form, Name: e.target.value })}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -789,8 +789,8 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
           <input
             type="number"
             min="1"
-            value={form.Capacity}
-            onChange={(e) => setForm({ ...form, Capacity: e.target.value })}
+            value={form.capacity}
+            onChange={(e) => setForm({ ...form, capacity: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -799,8 +799,8 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
           <input
             type="number"
             min="1"
-            value={form.Price_per_hour}
-            onChange={(e) => setForm({ ...form, Price_per_hour: e.target.value })}
+            value={form.pricePerHour}
+            onChange={(e) => setForm({ ...form, pricePerHour: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -809,11 +809,11 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete Room?"
-        message={`Remove "${deleteTarget?.Name}" from ${hub.Hub_Name}?`}
+        message={`Remove "${deleteTarget?.name}" from ${hub.hubName}?`}
         confirmLabel="Delete Room"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
-          await onDeleteRoom(deleteTarget.Room_ID);
+          await onDeleteRoom(deleteTarget.roomId);
           setDeleteTarget(null);
         }}
       />
@@ -824,7 +824,7 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
 /* 4. Hobby Categories */
 export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreateCategory }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [form, setForm] = useState({ Name: '', Description: '' });
+  const [form, setForm] = useState({ name: '', description: '' });
 
   return (
     <div className={styles.pageStack}>
@@ -832,13 +832,13 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
         <div>
           <h1 className={styles.pageTitle}>Hobby Categories</h1>
           <p className={styles.pageSub}>
-            Attach or detach supported crafts for <strong>{hub.Hub_Name}</strong>, or create new categories.
+            Attach or detach supported crafts for <strong>{hub.hubName}</strong>, or create new categories.
           </p>
         </div>
         <button
           type="button"
           onClick={() => {
-            setForm({ Name: '', Description: '' });
+            setForm({ name: '', description: '' });
             setDrawerOpen(true);
           }}
           className={styles.btnPrimary}
@@ -850,10 +850,10 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
 
       <div className={styles.cardGrid}>
         {categories.map((cat) => {
-          const attached = (cat.attachedHubIds || []).includes(hub.Hub_ID);
+          const attached = (cat.attachedHubIds || []).includes(hub.hubId);
           return (
             <article
-              key={cat.Category_ID}
+              key={cat.categoryId}
               className={styles.card}
               style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', height: '100%' }}
             >
@@ -889,7 +889,7 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
                       minWidth: 0,
                     }}
                   >
-                    {cat.Name}
+                    {cat.name}
                   </strong>
                 </div>
                 <div style={{ flexShrink: 0 }}>
@@ -897,11 +897,11 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
                 </div>
               </div>
               <p className={styles.pageSub} style={{ marginTop: 0, flex: 1 }}>
-                {cat.Description}
+                {cat.description}
               </p>
               <button
                 type="button"
-                onClick={() => onToggleAttach(cat.Category_ID)}
+                onClick={() => onToggleAttach(cat.categoryId)}
                 style={{ marginTop: 'auto', width: '100%' }}
                 className={attached ? `${styles.btnSecondary} ${styles.btnSm}` : `${styles.btnPrimary} ${styles.btnSm}`}
               >
@@ -924,7 +924,7 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
             <button
               type="button"
               onClick={async () => {
-                if (!form.Name.trim()) return;
+                if (!form.name.trim()) return;
                 await onCreateCategory(form);
                 setDrawerOpen(false);
               }}
@@ -940,8 +940,8 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
           <input
             type="text"
             placeholder="e.g., Botanical Sketching"
-            value={form.Name}
-            onChange={(e) => setForm({ ...form, Name: e.target.value })}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -949,8 +949,8 @@ export function HubCategoriesSection({ hub, categories, onToggleAttach, onCreate
           <span className={styles.fieldLabel}>Description</span>
           <textarea
             rows={3}
-            value={form.Description}
-            onChange={(e) => setForm({ ...form, Description: e.target.value })}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -971,31 +971,31 @@ export function HubEquipmentSection({
   const [editing, setEditing] = useState(null);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({
-    Equipment_ID: equipmentCatalog[0]?.Equipment_ID || '',
-    Quantity: 4,
-    Price_per_hour: 3,
+    equipmentId: equipmentCatalog[0]?.equipmentId || '',
+    quantity: 4,
+    pricePerHour: 3,
   });
 
   const getBookedQty = (eqId) =>
     bookings
-      .filter((b) => b.Status === 'Confirmed')
-      .flatMap((b) => b.Equipment_Items || [])
-      .filter((i) => i.Equipment_ID === eqId)
-      .reduce((s, i) => s + Number(i.Booked_Quantity || 0), 0);
+      .filter((b) => b.status === 'Confirmed')
+      .flatMap((b) => b.equipmentItems || [])
+      .filter((i) => i.equipmentId === eqId)
+      .reduce((s, i) => s + Number(i.bookedQuantity || 0), 0);
 
   const enriched = availableEquipment.map((ae) => {
-    const booked = getBookedQty(ae.Equipment_ID);
+    const booked = getBookedQty(ae.equipmentId);
     return {
       ...ae,
       booked,
-      free: Math.max(0, ae.Quantity - booked),
+      free: Math.max(0, ae.quantity - booked),
     };
   });
 
   const handleSave = async () => {
     setFormError('');
     try {
-      await onSaveEquipment(form, editing?.Available_Equipment_ID || null);
+      await onSaveEquipment(form, editing?.availableEquipmentId || null);
       setDrawerOpen(false);
     } catch (err) {
       setFormError(err.message);
@@ -1008,7 +1008,7 @@ export function HubEquipmentSection({
         <div>
           <h1 className={styles.pageTitle}>Equipment Inventory</h1>
           <p className={styles.pageSub}>
-            Assign studio tools for <strong>{hub.Hub_Name}</strong>. Quantity cannot drop below booked counts.
+            Assign studio tools for <strong>{hub.hubName}</strong>. Quantity cannot drop below booked counts.
           </p>
         </div>
         <button
@@ -1017,9 +1017,9 @@ export function HubEquipmentSection({
             setEditing(null);
             setFormError('');
             setForm({
-              Equipment_ID: equipmentCatalog[0]?.Equipment_ID || '',
-              Quantity: 4,
-              Price_per_hour: 3,
+              equipmentId: equipmentCatalog[0]?.equipmentId || '',
+              quantity: 4,
+              pricePerHour: 3,
             });
             setDrawerOpen(true);
           }}
@@ -1031,26 +1031,26 @@ export function HubEquipmentSection({
       </div>
 
       <DataTable
-        rowKey={(e) => e.Available_Equipment_ID}
+        rowKey={(e) => e.availableEquipmentId}
         rows={enriched}
         emptyIcon={Boxes}
         columns={[
           {
-            key: 'Name',
+            key: 'name',
             header: 'Equipment',
             render: (e) => (
               <div>
-                <strong>{e.Name}</strong>
+                <strong>{e.name}</strong>
                 <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                  <code>{e.Available_Equipment_ID}</code> · {e.Equipment_ID}
+                  <code>{e.availableEquipmentId}</code> · {e.equipmentId}
                 </p>
               </div>
             ),
           },
-          { key: 'Quantity', header: 'Total Quantity' },
+          { key: 'quantity', header: 'Total Quantity' },
           { key: 'booked', header: 'Booked_Quantity', render: (e) => <StatusBadge label={`${e.booked} in use`} tone={e.booked > 0 ? 'amber' : 'muted'} /> },
           { key: 'free', header: 'Free Now', render: (e) => <StatusBadge label={`${e.free} free`} tone={e.free > 0 ? 'sage' : 'danger'} /> },
-          { key: 'Price_per_hour', header: 'Price_per_hour', render: (e) => `$${e.Price_per_hour}/hr` },
+          { key: 'pricePerHour', header: 'Price_per_hour', render: (e) => `$${e.pricePerHour}/hr` },
         ]}
         renderActions={(e) => (
           <button
@@ -1059,9 +1059,9 @@ export function HubEquipmentSection({
               setEditing(e);
               setFormError('');
               setForm({
-                Equipment_ID: e.Equipment_ID,
-                Quantity: e.Quantity,
-                Price_per_hour: e.Price_per_hour,
+                equipmentId: e.equipmentId,
+                quantity: e.quantity,
+                pricePerHour: e.pricePerHour,
               });
               setDrawerOpen(true);
             }}
@@ -1075,7 +1075,7 @@ export function HubEquipmentSection({
 
       <FormDrawer
         open={drawerOpen}
-        title={editing ? `Adjust ${editing.Name}` : 'Add Equipment'}
+        title={editing ? `Adjust ${editing.name}` : 'Add Equipment'}
         onClose={() => setDrawerOpen(false)}
         footer={
           <>
@@ -1092,13 +1092,13 @@ export function HubEquipmentSection({
           <span className={styles.fieldLabel}>Equipment Catalog Item</span>
           <select
             disabled={Boolean(editing)}
-            value={form.Equipment_ID}
-            onChange={(e) => setForm({ ...form, Equipment_ID: e.target.value })}
+            value={form.equipmentId}
+            onChange={(e) => setForm({ ...form, equipmentId: e.target.value })}
             className={styles.fieldControl}
           >
             {equipmentCatalog.map((eq) => (
-              <option key={eq.Equipment_ID} value={eq.Equipment_ID}>
-                {eq.Name} ({eq.Equipment_ID})
+              <option key={eq.equipmentId} value={eq.equipmentId}>
+                {eq.name} ({eq.equipmentId})
               </option>
             ))}
           </select>
@@ -1108,8 +1108,8 @@ export function HubEquipmentSection({
           <input
             type="number"
             min="0"
-            value={form.Quantity}
-            onChange={(e) => setForm({ ...form, Quantity: e.target.value })}
+            value={form.quantity}
+            onChange={(e) => setForm({ ...form, quantity: e.target.value })}
             className={styles.fieldControl}
           />
         </label>
@@ -1119,8 +1119,8 @@ export function HubEquipmentSection({
             type="number"
             min="0"
             step="0.5"
-            value={form.Price_per_hour}
-            onChange={(e) => setForm({ ...form, Price_per_hour: e.target.value })}
+            value={form.pricePerHour}
+            onChange={(e) => setForm({ ...form, pricePerHour: e.target.value })}
             className={styles.fieldControl}
           />
         </label>

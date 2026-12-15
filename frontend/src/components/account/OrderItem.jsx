@@ -20,18 +20,18 @@ function getInitials(title) {
  */
 export default function OrderItem({ item, onCancelOrder, compact = false }) {
   const { scheduleUndoableAction, isPendingRemoval } = useArea();
-  const orderId = item.Order_ID || item.id;
+  const orderId = item.orderId || item.id;
   const cancelling = isPendingRemoval(`order:${orderId}`);
 
   const canCancel =
-    item.Kind === 'Purchase' &&
-    (item.Status === 'Pending Payment' || item.Status === 'Processing');
+    item.kind === 'Purchase' &&
+    (item.status === 'Pending Payment' || item.status === 'Processing');
 
-  const digitalItems = (item.Items || []).filter(
-    (oi) => oi.Digital_or_Physical !== 'Physical' && oi.Listing_ID
+  const digitalItems = (item.items || []).filter(
+    (oi) => oi.digitalOrPhysical !== 'Physical' && oi.listingId
   );
 
-  const isPaid = Boolean(item.Transaction) && item.Status !== 'Cancelled';
+  const isPaid = Boolean(item.transaction) && item.status !== 'Cancelled';
 
   return (
     <article
@@ -55,28 +55,28 @@ export default function OrderItem({ item, onCancelOrder, compact = false }) {
           <div>
             <h3 className={styles.title}>{item.title}</h3>
             <p className={styles.author}>
-              {item.author} · {item.Kind === 'Rent_Payment' ? 'Rent Transaction Receipt' : `${item.Item_Count || item.Items?.length || 1} Order_Item(s)`}
+              {item.author} · {item.kind === 'Rent_Payment' ? 'Rent Transaction Receipt' : `${item.itemCount || item.items?.length || 1} Order_Item(s)`}
             </p>
           </div>
-          <StatusBadge status={cancelling ? 'cancelling...' : item.Status} />
+          <StatusBadge status={cancelling ? 'cancelling...' : item.status} />
         </div>
 
         <div className={styles.dateRow}>
           <span>Order_ID: {orderId}</span>
           {item.orderedDate && <span>Date: {item.orderedDate}</span>}
-          {item.Transaction ? (
+          {item.transaction ? (
             <span>
-              <CreditCard size={12} aria-hidden="true" /> {item.Transaction.Payment_Method} ·{' '}
-              {String(item.Transaction.Datetime).slice(0, 10)}
+              <CreditCard size={12} aria-hidden="true" /> {item.transaction.paymentMethod} ·{' '}
+              {String(item.transaction.datetime).slice(0, 10)}
             </span>
           ) : (
             <span>No Transaction recorded (Unpaid)</span>
           )}
         </div>
 
-        {item.Rent_Listing_ID && (
+        {item.rentListingId && (
           <p className={styles.author}>
-            Linked Rent: {item.Rent_Listing_ID} ({item.Rent_Start_Date} → {item.Rent_End_Date})
+            Linked Rent: {item.rentListingId} ({item.rentStartDate} → {item.rentEndDate})
           </p>
         )}
       </div>
@@ -87,8 +87,8 @@ export default function OrderItem({ item, onCancelOrder, compact = false }) {
           {isPaid &&
             digitalItems.map((oi) => (
               <Link
-                key={oi.Item_Item_ID}
-                to={`/read/${encodeURIComponent(oi.Listing_ID)}`}
+                key={oi.orderItemId}
+                to={`/read/${encodeURIComponent(oi.listingId)}`}
                 className={styles.secondaryBtn}
               >
                 <BookOpen size={13} aria-hidden="true" />

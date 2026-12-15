@@ -100,7 +100,7 @@ export default function HubAdminPortal({
     loadData();
   }, [loadData]);
 
-  const dataHubType = data?.hub?.Hub_Type || getHubAdminType(user);
+  const dataHubType = data?.hub?.hubType || getHubAdminType(user);
 
   useEffect(() => {
     if (dataHubType === HUB_TYPES.READING_SPACE && (section === 'equipment' || section === 'categories')) {
@@ -168,15 +168,15 @@ export default function HubAdminPortal({
     <AdminLayout
       roleBadge={isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'}
       roleTitle={isReadingSpace ? 'Reading Space Administrator' : 'Hobby Hub Administrator'}
-      scopeLabel={data.hub.Hub_Name}
+      scopeLabel={data.hub.hubName}
       pageTitle={activeNav.label}
-      breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.Hub_Name} / ${activeNav.label}`}
+      breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.hubName} / ${activeNav.label}`}
       navItems={navItems}
       activeSection={section}
       onSelectSection={handleSelectSection}
       notifications={mergedNotifications}
       onMarkAllRead={() => {
-        const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.Hub_ID);
+        const nextNotifs = hubAdminService.markAllNotificationsRead(data.hub.hubId);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
         dismissApprovalNotice();
         notify('Notifications marked read');
@@ -240,7 +240,7 @@ export default function HubAdminPortal({
           adminUser={user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.updateHubProfile(data.hub.Hub_ID, updates);
+            await hubAdminService.updateHubProfile(data.hub.hubId, updates);
             notify('Hub profile updated');
             await loadData();
           }}
@@ -263,7 +263,7 @@ export default function HubAdminPortal({
           rooms={data.rooms}
           onSaveRoom={async (payload, roomId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveRoom(data.hub.Hub_ID, payload, roomId);
+            await hubAdminService.saveRoom(data.hub.hubId, payload, roomId);
             notify(roomId ? 'Room updated' : 'Room added');
             await loadData();
           }}
@@ -275,7 +275,7 @@ export default function HubAdminPortal({
           }}
           onSaveReadingSettings={async (rsUpdates) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.updateHubProfile(data.hub.Hub_ID, {
+            await hubAdminService.updateHubProfile(data.hub.hubId, {
               ...data.hub,
               ...rsUpdates,
             });
@@ -291,14 +291,14 @@ export default function HubAdminPortal({
           categories={data.hobbyCategories}
           onToggleAttach={async (catId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.toggleCategoryAttach(data.hub.Hub_ID, catId);
+            await hubAdminService.toggleCategoryAttach(data.hub.hubId, catId);
             notify('Hub category assignment updated');
             await loadData();
           }}
           onCreateCategory={async (payload) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.createHobbyCategory(data.hub.Hub_ID, payload);
-            notify(`Created and attached "${payload.Name}"`);
+            await hubAdminService.createHobbyCategory(data.hub.hubId, payload);
+            notify(`Created and attached "${payload.name}"`);
             await loadData();
           }}
         />
@@ -312,7 +312,7 @@ export default function HubAdminPortal({
           bookings={data.bookings}
           onSaveEquipment={async (payload, availId) => {
             if (blockIfReadOnly()) return;
-            await hubAdminService.saveAvailableEquipment(data.hub.Hub_ID, payload, availId);
+            await hubAdminService.saveAvailableEquipment(data.hub.hubId, payload, availId);
             notify('Equipment inventory updated');
             await loadData();
           }}
@@ -322,7 +322,7 @@ export default function HubAdminPortal({
       {section === 'schedules' && (
         <HubSchedulesSection
           hubs={data.assignedHubs}
-          initialHubId={data.hub.Hub_ID}
+          initialHubId={data.hub.hubId}
           rooms={data.scheduleRooms}
           listedBookings={data.scheduleSlots}
           onSaveSlot={async (hubId, payload, slotId) => {
