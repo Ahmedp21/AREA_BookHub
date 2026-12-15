@@ -18,7 +18,7 @@ namespace BookHub.API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public async static Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -173,6 +173,46 @@ namespace BookHub.API
 
 
             app.MapControllers();
+
+            using (var scope = app.Services.CreateScope())
+            {
+                var services = scope.ServiceProvider;
+                var config = services.GetRequiredService<IConfiguration>();
+                var adminEmail = config["SystemAdmin:Email"];
+                var adminPassword = config["SystemAdmin:Password"];
+
+                if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
+                {
+                    var userManager = services.GetRequiredService<UserManager<User>>();
+                    var context = services.GetRequiredService<BookHubDbContext>();
+
+                    var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
+                    if (existingAdmin == null)
+                    {
+                        var adminUser = new User
+                        {
+                            Id = Guid.NewGuid(),
+                            UserName = adminEmail,
+                            Email = adminEmail,
+                            EmailConfirmed = true,
+                            Fname = "System",
+                            Lname = "Admin",
+                            AccountStatus = "Active",
+                            RegistrationDate = DateTime.UtcNow
+                        };
+
+                        var result = await userManager.CreateAsync(adminUser, adminPassword);
+                        if (result.Succeeded)
+                        {
+                            context.SystemAdministrators.Add(new SystemAdministrator
+                            {
+                                UserId = adminUser.Id
+                            });
+                            await context.SaveChangesAsync();
+                        }
+                    }
+                }
+            }
 
             app.Run();
         }
