@@ -113,6 +113,7 @@ export default function HobbyOverviewPage() {
           </div>
           <CategoryChips
             includeAll
+            categories={categories}
             selectedCategory={selectedCategory}
             onSelect={(catId) => setSelectedCategory(catId)}
           />
@@ -142,7 +143,9 @@ export default function HobbyOverviewPage() {
             <div className={styles.threeCol}>
               {filteredHubs.map((hub) => {
                 const hubRooms = rooms.filter((r) => r.hubId === hub.hubId);
-                const hubEquip = AVAILABLE_EQUIPMENT.filter((e) => e.hubId === hub.hubId);
+                const hubEquipCount =
+                  hub.availableEquipmentCount ??
+                  AVAILABLE_EQUIPMENT.filter((e) => e.hubId === hub.hubId).length;
                 const hubCats = categories.filter((c) =>
                   (hub.hobbyCategoryIds || []).includes(c.categoryId)
                 );
@@ -170,7 +173,7 @@ export default function HobbyOverviewPage() {
                       <p className={styles.hubCardInfoLine}>
                         <Wrench size={13} aria-hidden="true" />
                         <span>
-                          {hubRooms.length} available room(s) · {hubEquip.length} equipment kit(s)
+                          {hubRooms.length} available room(s) · {hubEquipCount} equipment kit(s)
                         </span>
                       </p>
                       <p className={styles.hubCardCats}>

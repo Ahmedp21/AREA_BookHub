@@ -9,10 +9,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useHobby } from '../../context/HobbyContext';
 import { Link } from '../../context/RouterContext';
 import { BOOKS, getReadingSpaces } from '../../data/catalog';
-import { HOBBY_CATEGORIES } from '../../data/hobbyData';
-import { hobbyService } from '../../services/hobbyService';
 import styles from './RecommendationsSection.module.css';
 
 const FILTER_TABS = [
@@ -24,6 +23,7 @@ const FILTER_TABS = [
 
 export default function RecommendationsSection() {
   const { isAuthenticated, user } = useAuth();
+  const { categories, hubs } = useHobby();
   const [activeTab, setActiveTab] = useState('all');
 
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
@@ -36,7 +36,7 @@ export default function RecommendationsSection() {
     ].filter(Boolean);
 
     const featuredSpaces = getReadingSpaces().slice(0, 3);
-    const featuredHubs = hobbyService.getHubs().slice(0, 3);
+    const featuredHubs = hubs.slice(0, 3);
 
     const bookCards = featuredBooks.map((book) => ({
       id: `rec-book-${book.id}`,
@@ -70,7 +70,7 @@ export default function RecommendationsSection() {
 
     const studioCards = featuredHubs.map((hub) => {
       const catNames = (hub.hobbyCategoryIds || [])
-        .map((id) => HOBBY_CATEGORIES.find((c) => c.categoryId === id)?.name)
+        .map((id) => categories.find((c) => c.categoryId === id)?.name)
         .filter(Boolean)
         .slice(0, 2)
         .join(' · ');
@@ -94,7 +94,7 @@ export default function RecommendationsSection() {
     if (activeTab === 'studios') return studioCards;
 
     return [bookCards[0], spaceCards[1] || spaceCards[0], studioCards[0]].filter(Boolean);
-  }, [activeTab]);
+  }, [activeTab, categories, hubs]);
 
   return (
     <section

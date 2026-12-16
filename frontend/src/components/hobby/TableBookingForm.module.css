@@ -273,6 +273,11 @@
   }
 }
 
+.freshReservationActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .stepperCard {
   padding: 12px 14px;
   border-radius: 16px;
