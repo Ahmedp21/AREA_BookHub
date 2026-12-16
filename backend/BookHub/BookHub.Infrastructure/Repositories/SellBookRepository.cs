@@ -26,16 +26,20 @@ namespace BookHub.Infrastructure.Repositories
 
         public async Task<List<BookCatalogDTO>> GetBookCatalogsAsync()
         {
-            var query = await _context.Database
-                .SqlQuery<BookCatalogDTO>($@"
-                    select Title as BookName,
-                    Author as AuthorName
-                    from Book
-                    ")
+            var query = await _context.Books
+                .Select(b => new BookCatalogDTO
+                {
+                    BookName = b.Title,
+                    AuthorName = b.Author,
+                    Categories = b.Categories
+                        .Select(c => c.CategoryName)
+                        .ToList()
+                })
                 .ToListAsync();
 
             return query;
         }
+
         private async Task<int> BookExist(string bookname, string authorname) // return 0 if book was not existing
         {
             return await _context.Books
