@@ -24,9 +24,10 @@ namespace BookHub.Infrastructure.Repositories
             _httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<List<BookCatalogDTO>> GetBookCatalogsAsync()
+        public async Task<BookCatalogResponseDTO> GetBookCatalogsAsync()
         {
-            var query = await _context.Books
+            // 1. Get all books with their associated categories
+            var books = await _context.Books
                 .Select(b => new BookCatalogDTO
                 {
                     BookName = b.Title,
@@ -37,7 +38,17 @@ namespace BookHub.Infrastructure.Repositories
                 })
                 .ToListAsync();
 
-            return query;
+            // 2. Get all available categories in the database
+            var categories = await _context.BookCategories
+                .Select(c => c.CategoryName)
+                .ToListAsync();
+
+            // 3. Return response
+            return new BookCatalogResponseDTO
+            {
+                BookCatalogs = books,
+                AllCategories = categories
+            };
         }
 
         private async Task<int> BookExist(string bookname, string authorname) // return 0 if book was not existing

@@ -9,5 +9,6 @@ namespace BookHub.Core.DTOs.SellBook
     public class BookCatalogResponseDTO
     {
         public List<BookCatalogDTO> BookCatalogs { get; set; }
+        public List<string> AllCategories { get; set; }
     }
 }

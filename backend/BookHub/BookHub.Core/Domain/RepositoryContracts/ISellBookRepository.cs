@@ -9,7 +9,7 @@ namespace BookHub.Core.Domain.RepositoryContracts
 {
     public interface ISellBookRepository
     {
-        Task<List<BookCatalogDTO>> GetBookCatalogsAsync();
+        Task<BookCatalogResponseDTO> GetBookCatalogsAsync();
         Task<int> SellBookAsync(SellBookRequestDTO request);
     }
 }
