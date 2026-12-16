@@ -2,6 +2,7 @@ import { HUB_TYPES, normalizeRole, ROLES } from '../config/roles.js';
 
 const API_SESSION_KEY = 'area_api_session_v1';
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const ENV_API_TOKEN = import.meta.env?.VITE_API_TOKEN || '';
 
 function readSession() {
   try {
@@ -51,6 +52,42 @@ export function getStoredApiAccount() {
   return getApiSession()?.account || null;
 }
 
+function normalizeToken(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^Bearer\s+/i, '');
+}
+
+function readStoredToken(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'string') return normalizeToken(parsed);
+      if (parsed && typeof parsed === 'object') {
+        return normalizeToken(parsed.token || parsed.accessToken || parsed.access_token);
+      }
+    } catch {
+      return normalizeToken(raw);
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+export function getApiToken() {
+  const sessionToken = normalizeToken(getApiSession()?.token);
+  if (sessionToken) return sessionToken;
+  const storedToken = readStoredToken('area_auth_token');
+  if (storedToken) return storedToken;
+  return normalizeToken(ENV_API_TOKEN);
+}
+
+export function hasApiToken() {
+  return Boolean(getApiToken());
+}
+
 export function updateStoredApiAccount(updates) {
   const session = getApiSession();
   if (!session?.account || !updates) return null;
@@ -64,6 +101,12 @@ function buildErrorMessage(payload, fallback) {
   if (typeof payload === 'string') return payload;
   if (typeof payload.message === 'string' && payload.message.trim()) {
     return payload.message;
+  }
+  if (typeof payload.errorMessage === 'string' && payload.errorMessage.trim()) {
+    return payload.errorMessage;
+  }
+  if (typeof payload.ErrorMessage === 'string' && payload.ErrorMessage.trim()) {
+    return payload.ErrorMessage;
   }
   if (Array.isArray(payload.errors)) {
     const joined = payload.errors.filter(Boolean).join(' ');
@@ -88,7 +131,7 @@ function buildErrorMessage(payload, fallback) {
  */
 export async function apiRequest(
   path,
-  { method = 'GET', body, headers = {}, auth = true, signal } = {}
+  { method = 'GET', body, headers = {}, auth = true, requireToken = false, signal } = {}
 ) {
   const url = /^https?:\/\//i.test(path) ? path : `${API_BASE_URL}${path}`;
   const requestHeaders = { Accept: 'application/json', ...headers };
@@ -98,9 +141,12 @@ export async function apiRequest(
     requestBody = JSON.stringify(body);
   }
   if (auth) {
-    const session = getApiSession();
-    if (session?.token) {
-      requestHeaders.Authorization = `Bearer ${session.token}`;
+    const token = getApiToken();
+    if (token) requestHeaders.Authorization = `Bearer ${token}`;
+    else if (requireToken) {
+      throw new Error(
+        'A backend Library Admin session is required. Sign in with a Library Admin account connected to the BookHub API.'
+      );
     }
   }
 
@@ -140,8 +186,14 @@ export async function apiRequest(
     if (response.status === 401 && auth) {
       clearApiSession();
     }
+    const statusMessage = {
+      401: 'Your BookHub API session is invalid or expired. Sign in again.',
+      403: 'This account is not authorized to access this Library Admin feature.',
+      404: 'The requested Library Admin record was not found.',
+      500: 'The BookHub server encountered an error. Please try again later.',
+    }[response.status];
     const error = new Error(
-      buildErrorMessage(payload, `Request failed with status ${response.status}.`)
+      buildErrorMessage(payload, statusMessage || `Request failed with status ${response.status}.`)
     );
     error.status = response.status;
     error.payload = payload;

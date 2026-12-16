@@ -48,6 +48,7 @@ export function BorrowingRentalsSection({
   const [statusFilter, setStatusFilter] = useState('All');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const rentableListings = listings.filter((l) => l.rentCapability);
   const [form, setForm] = useState({
@@ -76,6 +77,15 @@ export function BorrowingRentalsSection({
   }, [rents, statusFilter, search]);
 
   const overdueCount = rents.filter((r) => r.status === 'Overdue').length;
+
+  const handleUpdateStatus = async (rent, nextStatus) => {
+    try {
+      await onUpdateRentStatus(rent, nextStatus);
+      setActionError('');
+    } catch (err) {
+      setActionError(err.message || 'Could not update this rental.');
+    }
+  };
 
   const handleCreate = async () => {
     if (!form.borrowerName.trim() || !form.borrowerEmail.trim()) {
@@ -139,6 +149,8 @@ export function BorrowingRentalsSection({
           </span>
         </div>
       )}
+
+      {actionError && <p className={styles.fieldError} role="alert">{actionError}</p>}
 
       <FilterBar
         searchValue={search}
@@ -213,7 +225,7 @@ export function BorrowingRentalsSection({
               <>
                 <button
                   type="button"
-                  onClick={() => onUpdateRentStatus(r, 'Active')}
+                  onClick={() => handleUpdateStatus(r, 'Active')}
                   className={`${styles.btnPrimary} ${styles.btnSm}`}
                 >
                   <Check size={13} aria-hidden="true" />
@@ -221,7 +233,7 @@ export function BorrowingRentalsSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onUpdateRentStatus(r, 'Rejected')}
+                  onClick={() => handleUpdateStatus(r, 'Rejected')}
                   className={`${styles.btnDanger} ${styles.btnSm}`}
                 >
                   <X size={13} aria-hidden="true" />
@@ -232,7 +244,7 @@ export function BorrowingRentalsSection({
             {(r.status === 'Active' || r.status === 'Overdue') && (
               <button
                 type="button"
-                onClick={() => onUpdateRentStatus(r, 'Returned')}
+                onClick={() => handleUpdateStatus(r, 'Returned')}
                 className={`${styles.btnSecondary} ${styles.btnSm}`}
               >
                 <RotateCcw size={13} aria-hidden="true" />
@@ -325,12 +337,29 @@ export function BorrowingRentalsSection({
 }
 
 /* 8. Orders & Transactions (Read-only financial data + cancellation management) */
-export function OrdersTransactionsSection({ orders, onCancelOrder }) {
+export function OrdersTransactionsSection({ orders, onGetOrder, onCancelOrder }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateFilter, setDateFilter] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelError, setCancelError] = useState('');
+
+  const handleOpenOrder = async (order) => {
+    setSelectedOrder(order);
+    setDetailsError('');
+    setDetailsLoading(true);
+    try {
+      const details = await onGetOrder(order.orderId);
+      setSelectedOrder(details);
+    } catch (err) {
+      setDetailsError(err.message || 'Could not load order details.');
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
@@ -436,7 +465,7 @@ export function OrdersTransactionsSection({ orders, onCancelOrder }) {
           <>
             <button
               type="button"
-              onClick={() => setSelectedOrder(o)}
+              onClick={() => handleOpenOrder(o)}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
             >
               <Eye size={13} aria-hidden="true" />
@@ -445,7 +474,10 @@ export function OrdersTransactionsSection({ orders, onCancelOrder }) {
             {o.status !== 'Cancelled' && (
               <button
                 type="button"
-                onClick={() => setCancelTarget(o)}
+                onClick={() => {
+                  setCancelError('');
+                  setCancelTarget(o);
+                }}
                 className={`${styles.btnDanger} ${styles.btnSm}`}
               >
                 Cancel Order
@@ -462,6 +494,8 @@ export function OrdersTransactionsSection({ orders, onCancelOrder }) {
       >
         {selectedOrder && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {detailsLoading && <p role="status">Loading order details…</p>}
+            {detailsError && <p className={styles.fieldError} role="alert">{detailsError}</p>}
             <div className={styles.card}>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Transaction (Read-Only)
@@ -523,10 +557,15 @@ export function OrdersTransactionsSection({ orders, onCancelOrder }) {
         confirmLabel="Cancel Order"
         onCancel={() => setCancelTarget(null)}
         onConfirm={async () => {
-          await onCancelOrder(cancelTarget.orderId);
-          setCancelTarget(null);
+          try {
+            await onCancelOrder(cancelTarget.orderId);
+            setCancelTarget(null);
+          } catch (err) {
+            setCancelError(err.message || 'Could not cancel this order.');
+          }
         }}
       />
+      {cancelError && <p className={styles.fieldError} role="alert">{cancelError}</p>}
     </div>
   );
 }

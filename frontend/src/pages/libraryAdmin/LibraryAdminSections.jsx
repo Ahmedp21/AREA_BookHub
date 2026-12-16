@@ -28,18 +28,19 @@ import styles from '../../components/admin/AdminTheme.module.css';
 /* 1. Overview */
 export function LibraryOverviewSection({ data, onNavigate }) {
   const { books, listings, rents, orders, activity, monthlyTrend } = data;
-  const physicalCopies = listings.reduce(
+  const overview = data.overview;
+  const physicalCopies = overview?.physicalCopies ?? listings.reduce(
     (s, l) => s + (l.status !== 'Paused' ? Number(l.quantity || 0) : 0),
     0
   );
-  const digitalCount = books.filter(
+  const digitalCount = overview?.digitalBooksCount ?? books.filter(
     (b) => b.digitalOrPhysical === 'Digital' || b.digitalOrPhysical === 'Both'
   ).length;
-  const activeRentals = rents.filter((r) => r.status === 'Active').length;
-  const overdueReturns = rents.filter((r) => r.status === 'Overdue').length;
-  const pendingBorrows = rents.filter((r) => r.status === 'Pending').length;
+  const activeRentals = overview?.activeRentalsCount ?? rents.filter((r) => r.status === 'Active').length;
+  const overdueReturns = overview?.overdueReturnsCount ?? rents.filter((r) => r.status === 'Overdue').length;
+  const pendingBorrows = overview?.pendingBorrowsCount ?? rents.filter((r) => r.status === 'Pending').length;
   const completedOrders = orders.filter((o) => o.status !== 'Cancelled');
-  const revenue =
+  const revenue = overview?.revenue ??
     completedOrders.reduce((s, o) => s + Number(o.transaction?.totalPrice || 0), 0) +
     rents
       .filter((r) => r.status !== 'Rejected')
@@ -64,13 +65,13 @@ export function LibraryOverviewSection({ data, onNavigate }) {
       </div>
 
       <div className={styles.statsGrid}>
-        <StatCard label="Total Titles" value={books.length} sublabel="Managed catalog" icon={<BookOpen size={16} />} />
-        <StatCard label="Physical Copies" value={physicalCopies} sublabel={`${listings.length} active listings`} icon={<Package size={16} />} />
+        <StatCard label="Total Titles" value={overview?.totalTitles ?? books.length} sublabel="Managed catalog" icon={<BookOpen size={16} />} />
+        <StatCard label="Physical Copies" value={physicalCopies} sublabel={`${overview?.activeListingsCount ?? listings.length} active listings`} icon={<Package size={16} />} />
         <StatCard label="Digital Books" value={digitalCount} sublabel="Online reader enabled" icon={<Globe size={16} />} />
         <StatCard label="Active Rentals" value={activeRentals} sublabel={`${pendingBorrows} pending requests`} icon={<Clock size={16} />} />
         <StatCard label="Overdue Returns" value={overdueReturns} sublabel="Require follow-up" icon={<AlertTriangle size={16} />} />
         <StatCard label="Pending Borrows" value={pendingBorrows} sublabel="Awaiting approval" icon={<CheckCircle2 size={16} />} />
-        <StatCard label="Orders This Month" value={completedOrders.length} sublabel="Purchases processed" icon={<ShoppingBag size={16} />} />
+        <StatCard label="Orders This Month" value={overview?.ordersThisMonthCount ?? completedOrders.length} sublabel="Purchases processed" icon={<ShoppingBag size={16} />} />
         <StatCard label="Revenue" value={`$${revenue.toFixed(0)}`} sublabel="Orders + rentals" icon={<DollarSign size={16} />} />
       </div>
 
@@ -235,6 +236,8 @@ export function LibraryProfileSection({
         ...form,
         locations: [form.libraryLocation, form.location2],
       });
+    } catch (err) {
+      setError(err.message || 'Could not save library details.');
     } finally {
       setSaving(false);
     }
@@ -242,8 +245,8 @@ export function LibraryProfileSection({
 
   const handleAdminSubmit = async (e) => {
     e.preventDefault();
-    if (!adminForm.name.trim()) {
-      setAdminError('Name is required.');
+    if (!adminForm.name.trim() || !adminForm.phone.trim()) {
+      setAdminError('Name and phone are required.');
       setAdminSuccess('');
       return;
     }
@@ -295,6 +298,7 @@ export function LibraryProfileSection({
       await onChangePassword?.({
         currentPassword: pwForm.currentPassword,
         newPassword: pwForm.newPassword,
+        confirmNewPassword: pwForm.confirmPassword,
       });
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
       setPwOpen(false);
@@ -458,7 +462,7 @@ export function LibraryProfileSection({
               </label>
 
               <label className={styles.field}>
-                <span className={styles.fieldLabel}>Phone</span>
+                <span className={styles.fieldLabel}>Phone *</span>
                 <input
                   type="text"
                   value={adminForm.phone}
@@ -661,7 +665,18 @@ export function LibraryProfileSection({
 }
 
 /* 3. Book Catalog */
-export function BookCatalogSection({ books, categories, listings, onSaveBook, onDeleteBook }) {
+export function BookCatalogSection({
+  books,
+  publicBooks = [],
+  publicBooksLoading,
+  publicBooksError,
+  onRetryPublicBooks,
+  categories,
+  listings,
+  onSaveBook,
+  onDeleteBook,
+  onGetPublicBook,
+}) {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [formatFilter, setFormatFilter] = useState('All');
@@ -672,6 +687,8 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
   const [editingBook, setEditingBook] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [publicBookLoading, setPublicBookLoading] = useState(false);
 
   const [form, setForm] = useState({
     title: '',
@@ -688,36 +705,64 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
     rentPricePerWeek: '',
   });
 
-  const getListingStatus = (bookId) =>
-    listings.find((l) => l.bookId === bookId)?.status || 'Active';
+  const mergedBooks = useMemo(() => {
+    const libraryBookIds = new Set(books.map((book) => String(book.bookId)));
+    const publicOnlyBooks = publicBooks
+      .filter((book) => !libraryBookIds.has(String(book.bookId)))
+      .map((book) => ({
+        ...book,
+        bookId: String(book.bookId),
+        categoryNames: book.categories,
+        categoryIds: book.categories
+          .map((name) =>
+            categories.find(
+              (category) => category.categoryName.toLowerCase() === name.toLowerCase()
+            )?.categoryId
+          )
+          .filter(Boolean),
+        coverTone: '#526B40',
+        listingStatus: 'Not listed',
+        isPublicOnly: true,
+      }));
+    return [...books, ...publicOnlyBooks];
+  }, [books, publicBooks, categories]);
 
-  const getCategoryNames = (ids = []) =>
-    ids
-      .map((id) => categories.find((c) => c.categoryId === id)?.categoryName)
-      .filter(Boolean)
-      .join(', ') || 'Uncategorized';
+  const getListingStatus = (book) =>
+    book.isPublicOnly
+      ? book.listingStatus
+      : books.find((item) => String(item.bookId) === String(book.bookId))?.listingStatus ||
+        listings.find((listing) => String(listing.bookId) === String(book.bookId))?.status ||
+        'Active';
+
+  const getCategoryNames = (ids = [], names = []) =>
+    names.length
+      ? names.join(', ')
+      : ids
+          .map((id) => categories.find((category) => category.categoryId === id)?.categoryName)
+          .filter(Boolean)
+          .join(', ') || 'Uncategorized';
 
   const filtered = useMemo(() => {
-    const list = books.filter((b) => {
+    const list = mergedBooks.filter((b) => {
       if (catFilter !== 'All' && !(b.categoryIds || []).includes(catFilter)) return false;
       if (formatFilter !== 'All' && b.digitalOrPhysical !== formatFilter) return false;
-      if (statusFilter !== 'All' && getListingStatus(b.bookId) !== statusFilter) return false;
+      if (statusFilter !== 'All' && getListingStatus(b) !== statusFilter) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         return (
-          b.title.toLowerCase().includes(q) ||
-          b.author.toLowerCase().includes(q) ||
-          b.bookId.toLowerCase().includes(q)
+          String(b.title).toLowerCase().includes(q) ||
+          String(b.author).toLowerCase().includes(q) ||
+          String(b.bookId).toLowerCase().includes(q)
         );
       }
       return true;
     });
     return [...list].sort((a, b) =>
       sortBy === 'author'
-        ? a.author.localeCompare(b.author)
-        : a.title.localeCompare(b.title)
+        ? String(a.author).localeCompare(String(b.author))
+        : String(a.title).localeCompare(String(b.title))
     );
-  }, [books, listings, catFilter, formatFilter, statusFilter, search, sortBy]);
+  }, [mergedBooks, books, listings, catFilter, formatFilter, statusFilter, search, sortBy]);
 
   const openAdd = () => {
     setEditingBook(null);
@@ -739,18 +784,43 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
     setDrawerOpen(true);
   };
 
-  const openEdit = (book) => {
+  const openEdit = async (book) => {
     setEditingBook(book);
     setFormError('');
     setForm({
       title: book.title,
       author: book.author,
-      description: book.description,
+      description: book.description || '',
       digitalOrPhysical: book.digitalOrPhysical,
       url: book.url || '',
       categoryIds: book.categoryIds || [],
     });
     setDrawerOpen(true);
+    if (!book.isPublicOnly || !onGetPublicBook) return;
+
+    setPublicBookLoading(true);
+    try {
+      const details = await onGetPublicBook(book.bookId);
+      const categoryIds = details.categories
+        .map((name) =>
+          categories.find(
+            (category) => category.categoryName.toLowerCase() === name.toLowerCase()
+          )?.categoryId
+        )
+        .filter(Boolean);
+      setForm({
+        title: details.title,
+        author: details.author,
+        description: details.description || '',
+        digitalOrPhysical: details.digitalOrPhysical,
+        url: details.url || '',
+        categoryIds,
+      });
+    } catch (err) {
+      setFormError(err.message || 'Could not load public book details.');
+    } finally {
+      setPublicBookLoading(false);
+    }
   };
 
   const toggleCat = (catId) => {
@@ -802,9 +872,9 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
         listingForm.rentCapability &&
         (listingForm.rentPricePerWeek === '' ||
           Number.isNaN(Number(listingForm.rentPricePerWeek)) ||
-          Number(listingForm.rentPricePerWeek) < 0)
+          Number(listingForm.rentPricePerWeek) <= 0)
       ) {
-        setFormError('Please enter a valid Rent Price Per Week (0 or greater).');
+        setFormError('Please enter a valid Rent Price Per Week (greater than 0).');
         return;
       }
 
@@ -817,13 +887,21 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           ? Number(listingForm.rentPricePerWeek)
           : null,
       };
-      await onSaveBook(form, null, listingPayload);
-      setDrawerOpen(false);
+      try {
+        await onSaveBook(form, null, listingPayload);
+        setDrawerOpen(false);
+      } catch (err) {
+        setFormError(err.message || 'Could not add the book.');
+      }
       return;
     }
 
-    await onSaveBook(form, editingBook?.bookId || null);
-    setDrawerOpen(false);
+    try {
+      await onSaveBook(form, editingBook?.bookId || null);
+      setDrawerOpen(false);
+    } catch (err) {
+      setFormError(err.message || 'Could not update the book.');
+    }
   };
 
   return (
@@ -885,6 +963,7 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
               { value: 'Active', label: 'Active' },
               { value: 'Paused', label: 'Paused' },
               { value: 'Out of Stock', label: 'Out of Stock' },
+              { value: 'Not listed', label: 'Not listed' },
             ],
           },
           {
@@ -900,11 +979,21 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
         ]}
       />
 
+      {publicBooksLoading && <p role="status">Loading public books…</p>}
+      {publicBooksError && (
+        <div className={styles.card}>
+          <p className={styles.fieldError} role="alert">{publicBooksError}</p>
+          <button type="button" onClick={onRetryPublicBooks} className={styles.btnSecondary}>
+            Retry
+          </button>
+        </div>
+      )}
       <DataTable
         rowKey={(b) => b.bookId}
         rows={filtered}
         emptyIcon={BookOpen}
-        emptyTitle="No books match your filters"
+        emptyTitle="No books found"
+        emptyDescription="Try changing the search text or filters."
         columns={[
           {
             key: 'title',
@@ -926,12 +1015,12 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           {
             key: 'categoryIds',
             header: 'Categories',
-            render: (b) => getCategoryNames(b.categoryIds),
+            render: (b) => getCategoryNames(b.categoryIds, b.categoryNames),
           },
           {
             key: 'status',
             header: 'Listing Status',
-            render: (b) => <StatusBadge label={getListingStatus(b.bookId)} />,
+            render: (b) => <StatusBadge label={getListingStatus(b)} />,
           },
         ]}
         renderActions={(b) => (
@@ -946,7 +1035,12 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
             </button>
             <button
               type="button"
-              onClick={() => setDeleteTarget(b)}
+              disabled={b.isPublicOnly}
+              title={b.isPublicOnly ? 'This book is not in your library catalog.' : undefined}
+              onClick={() => {
+                setDeleteError('');
+                setDeleteTarget(b);
+              }}
               className={`${styles.btnDanger} ${styles.btnSm}`}
             >
               <Trash2 size={13} aria-hidden="true" />
@@ -955,6 +1049,7 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
           </>
         )}
       />
+      {deleteError && <p className={styles.fieldError} role="alert">{deleteError}</p>}
 
       <FormDrawer
         open={drawerOpen}
@@ -965,12 +1060,18 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
             <button type="button" onClick={() => setDrawerOpen(false)} className={styles.btnSecondary}>
               Cancel
             </button>
-            <button type="button" onClick={handleSave} className={styles.btnPrimary}>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={publicBookLoading}
+              className={styles.btnPrimary}
+            >
               {editingBook ? 'Save Book' : 'Create Book'}
             </button>
           </>
         }
       >
+        {publicBookLoading && <p role="status">Loading book details…</p>}
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Title *</span>
           <input
@@ -1177,18 +1278,33 @@ export function BookCatalogSection({ books, categories, listings, onSaveBook, on
         confirmLabel="Delete Book"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
-          await onDeleteBook(deleteTarget.bookId);
-          setDeleteTarget(null);
+          try {
+            await onDeleteBook(deleteTarget.bookId);
+            setDeleteTarget(null);
+          } catch (err) {
+            setDeleteError(err.message || 'Could not remove the book from this library.');
+          }
         }}
       />
+
     </div>
   );
 }
 
 /* 4. Listings (Listed_Book) */
-export function ListingsSection({ listings, books, onUpdateListing, onBulkAction }) {
+export function ListingsSection({
+  listings,
+  books,
+  onUpdateListing,
+  onDeleteListing,
+  onBulkAction,
+}) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
   const [form, setForm] = useState({
     price: 20,
     quantity: 1,
@@ -1197,11 +1313,11 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
     rentPricePerWeek: 4,
   });
 
-  const enriched = listings.map((l) => {
-    const book = books.find((b) => b.bookId === l.bookId);
+  const enriched = listings.map((listing) => {
+    const book = books.find((item) => String(item.bookId) === String(listing.bookId));
     return {
-      ...l,
-      bookTitle: book?.title || l.bookId,
+      ...listing,
+      bookTitle: book?.title || listing.bookTitle || listing.bookId,
       digitalOrPhysical: book?.digitalOrPhysical || 'Physical',
     };
   });
@@ -1238,8 +1354,13 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             <button
               type="button"
               onClick={async () => {
-                await onBulkAction(selectedIds, 'activate');
-                setSelectedIds([]);
+                try {
+                  await onBulkAction(selectedIds, 'activate');
+                  setSelectedIds([]);
+                  setActionError('');
+                } catch (err) {
+                  setActionError(err.message || 'Could not activate the selected listings.');
+                }
               }}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
             >
@@ -1248,8 +1369,13 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             <button
               type="button"
               onClick={async () => {
-                await onBulkAction(selectedIds, 'pause');
-                setSelectedIds([]);
+                try {
+                  await onBulkAction(selectedIds, 'pause');
+                  setSelectedIds([]);
+                  setActionError('');
+                } catch (err) {
+                  setActionError(err.message || 'Could not pause the selected listings.');
+                }
               }}
               className={`${styles.btnSecondary} ${styles.btnSm}`}
             >
@@ -1258,8 +1384,13 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             <button
               type="button"
               onClick={async () => {
-                await onBulkAction(selectedIds, 'restock');
-                setSelectedIds([]);
+                try {
+                  await onBulkAction(selectedIds, 'restock');
+                  setSelectedIds([]);
+                  setActionError('');
+                } catch (err) {
+                  setActionError(err.message || 'Could not restock the selected listings.');
+                }
               }}
               className={`${styles.btnPrimary} ${styles.btnSm}`}
             >
@@ -1269,9 +1400,14 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
         )}
       </div>
 
+      {actionError && <p className={styles.fieldError} role="alert">{actionError}</p>}
+      {deleteError && <p className={styles.fieldError} role="alert">{deleteError}</p>}
+
       <DataTable
         rowKey={(r) => r.listingId}
         rows={enriched}
+        emptyTitle="No books found"
+        emptyDescription="There are no library listings to show."
         columns={[
           {
             key: 'select',
@@ -1297,7 +1433,11 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
               </div>
             ),
           },
-          { key: 'price', header: 'Price', render: (r) => `$${Number(r.price).toFixed(2)}` },
+          {
+            key: 'price',
+            header: 'Price',
+            render: (r) => `$${Number(r.price).toFixed(2)}`,
+          },
           {
             key: 'quantity',
             header: 'Quantity',
@@ -1336,14 +1476,27 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
           },
         ]}
         renderActions={(r) => (
-          <button
-            type="button"
-            onClick={() => openEdit(r)}
-            className={`${styles.btnSecondary} ${styles.btnSm}`}
-          >
-            <Pencil size={13} aria-hidden="true" />
-            <span>Edit Listing</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => openEdit(r)}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              <Pencil size={13} aria-hidden="true" />
+              <span>Edit Listing</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError('');
+                setDeleteTarget(r);
+              }}
+              className={`${styles.btnDanger} ${styles.btnSm}`}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              <span>Delete</span>
+            </button>
+          </>
         )}
       />
 
@@ -1359,14 +1512,19 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
             <button
               type="button"
               onClick={async () => {
-                await onUpdateListing(editing.listingId, {
-                  price: Number(form.price),
-                  quantity: Number(form.quantity),
-                  status: form.status,
-                  rentCapability: form.rentCapability,
-                  rentPricePerWeek: Number(form.rentPricePerWeek),
-                });
-                setEditing(null);
+                try {
+                  await onUpdateListing(editing.listingId, {
+                    price: Number(form.price),
+                    quantity: Number(form.quantity),
+                    status: form.status,
+                    rentCapability: form.rentCapability,
+                    rentPricePerWeek: Number(form.rentPricePerWeek),
+                  });
+                  setEditing(null);
+                  setFormError('');
+                } catch (err) {
+                  setFormError(err.message || 'Could not update this listing.');
+                }
               }}
               className={styles.btnPrimary}
             >
@@ -1375,11 +1533,12 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
           </>
         }
       >
+        {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Price ($)</span>
           <input
             type="number"
-            min="0"
+            min="0.01"
             step="0.5"
             value={form.price}
             onChange={(e) => setForm({ ...form, price: e.target.value })}
@@ -1430,6 +1589,23 @@ export function ListingsSection({ listings, books, onUpdateListing, onBulkAction
           </label>
         )}
       </FormDrawer>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Listing?"
+        message={`Remove "${deleteTarget?.bookTitle}" and its listing from your library? This cannot be undone.`}
+        confirmLabel="Delete Listing"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          try {
+            await onDeleteListing(deleteTarget.bookId);
+            setDeleteTarget(null);
+            setDeleteError('');
+          } catch (err) {
+            setDeleteError(err.message || 'Could not remove this listing.');
+          }
+        }}
+      />
     </div>
   );
 }
@@ -1439,11 +1615,15 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [formError, setFormError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
   const [form, setForm] = useState({ categoryName: '', description: '' });
 
   const withCounts = categories.map((c) => ({
     ...c,
-    bookCount: books.filter((b) => (b.categoryIds || []).includes(c.categoryId)).length,
+    bookCount:
+      c.booksCount ??
+      books.filter((b) => (b.categoryIds || []).includes(c.categoryId)).length,
   }));
 
   return (
@@ -1457,6 +1637,7 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           type="button"
           onClick={() => {
             setEditing(null);
+            setFormError('');
             setForm({ categoryName: '', description: '' });
             setDrawerOpen(true);
           }}
@@ -1482,6 +1663,7 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
               type="button"
               onClick={() => {
                 setEditing(c);
+                setFormError('');
                 setForm({ categoryName: c.categoryName, description: c.description });
                 setDrawerOpen(true);
               }}
@@ -1492,7 +1674,10 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
             </button>
             <button
               type="button"
-              onClick={() => setDeleteTarget(c)}
+              onClick={() => {
+                setDeleteError('');
+                setDeleteTarget(c);
+              }}
               className={`${styles.btnDanger} ${styles.btnSm}`}
             >
               <Trash2 size={13} aria-hidden="true" />
@@ -1501,6 +1686,8 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           </>
         )}
       />
+
+      {deleteError && <p className={styles.fieldError} role="alert">{deleteError}</p>}
 
       <FormDrawer
         open={drawerOpen}
@@ -1515,8 +1702,13 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
               type="button"
               onClick={async () => {
                 if (!form.categoryName.trim()) return;
-                await onSaveCategory(form, editing?.categoryId || null);
-                setDrawerOpen(false);
+                try {
+                  await onSaveCategory(form, editing?.categoryId || null);
+                  setDrawerOpen(false);
+                  setFormError('');
+                } catch (err) {
+                  setFormError(err.message || 'Could not save this category.');
+                }
               }}
               className={styles.btnPrimary}
             >
@@ -1525,6 +1717,7 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
           </>
         }
       >
+        {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Category_Name *</span>
           <input
@@ -1552,8 +1745,12 @@ export function BookCategoriesSection({ categories, books, onSaveCategory, onDel
         confirmLabel="Delete Category"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={async () => {
-          await onDeleteCategory(deleteTarget.categoryId);
-          setDeleteTarget(null);
+          try {
+            await onDeleteCategory(deleteTarget.categoryId);
+            setDeleteTarget(null);
+          } catch (err) {
+            setDeleteError(err.message || 'Could not delete this category.');
+          }
         }}
       />
     </div>

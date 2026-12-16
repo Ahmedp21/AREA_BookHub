@@ -47,6 +47,9 @@ export default function LibraryAdminPortal() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [publicBooks, setPublicBooks] = useState([]);
+  const [publicBooksLoading, setPublicBooksLoading] = useState(false);
+  const [publicBooksError, setPublicBooksError] = useState('');
   const { approvalNotice, dismissApprovalNotice } = useAdminApprovalNotice(
     user,
     isReadOnlyOversight
@@ -73,7 +76,8 @@ export default function LibraryAdminPortal() {
     setError('');
     try {
       const res = await libraryAdminService.loadDashboard(
-        venueIdParam || user?.assignedLibraryId || 'lib-oakwood'
+        venueIdParam || user?.assignedLibraryId || 'lib-oakwood',
+        { section, account: user }
       );
       setData(res);
     } catch (err) {
@@ -81,7 +85,23 @@ export default function LibraryAdminPortal() {
     } finally {
       setLoading(false);
     }
-  }, [venueIdParam, user?.assignedLibraryId]);
+  }, [section, venueIdParam, user]);
+
+  const loadPublicBooks = useCallback(async () => {
+    setPublicBooksLoading(true);
+    setPublicBooksError('');
+    try {
+      setPublicBooks(await libraryAdminService.loadPublicBooks());
+    } catch (err) {
+      if (err.status === 404) {
+        setPublicBooks([]);
+      } else {
+        setPublicBooksError(err.message || 'Unable to load public books.');
+      }
+    } finally {
+      setPublicBooksLoading(false);
+    }
+  }, []);
 
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
@@ -93,7 +113,13 @@ export default function LibraryAdminPortal() {
     loadData();
   }, [loadData]);
 
-  if (loading && !data) {
+  useEffect(() => {
+    if (section === 'catalog') {
+      loadPublicBooks();
+    }
+  }, [section, loadPublicBooks]);
+
+  if (loading) {
     return (
       <div style={{ padding: '2rem', maxWidth: '80rem', margin: '0 auto' }}>
         <Skeleton count={4} />
@@ -151,6 +177,18 @@ export default function LibraryAdminPortal() {
       onSelectSection={handleSelectSection}
       notifications={mergedNotifications}
       onMarkAllRead={() => {
+        if (libraryAdminService.isBackendMode(user)) {
+          setData((prev) => ({
+            ...prev,
+            notifications: (prev.notifications || []).map((notification) => ({
+              ...notification,
+              read: true,
+            })),
+          }));
+          dismissApprovalNotice();
+          notify('Notifications marked read for this view; the API has no read-status endpoint.');
+          return;
+        }
         const nextNotifs = libraryAdminService.markAllNotificationsRead(data.library.libraryId);
         setData((prev) => ({ ...prev, notifications: nextNotifs }));
         dismissApprovalNotice();
@@ -212,21 +250,34 @@ export default function LibraryAdminPortal() {
       {section === 'profile' && (
         <LibraryProfileSection
           library={data.library}
-          adminUser={user}
+          adminUser={data.adminUser || user}
           onSave={async (updates) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.updateLibraryProfile(data.library.libraryId, updates);
+            await libraryAdminService.updateLibraryProfile(
+              data.library.libraryId,
+              updates,
+              user
+            );
             notify('Library profile updated');
             await loadData();
           }}
           onSaveAdmin={async (updates) => {
             if (blockIfReadOnly()) return;
-            await updateProfile(updates);
+            if (libraryAdminService.isBackendMode(user)) {
+              await libraryAdminService.updateAdminDetails(updates, user);
+              await loadData();
+            } else {
+              await updateProfile(updates);
+            }
             notify('Administrator details updated');
           }}
           onChangePassword={async (payload) => {
             if (blockIfReadOnly()) return;
-            await changePassword(payload);
+            if (libraryAdminService.isBackendMode(user)) {
+              await libraryAdminService.changeAdminPassword(payload, user);
+            } else {
+              await changePassword(payload);
+            }
             notify('Password updated');
           }}
         />
@@ -235,24 +286,32 @@ export default function LibraryAdminPortal() {
       {section === 'catalog' && (
         <BookCatalogSection
           books={data.books}
+          publicBooks={publicBooks}
+          publicBooksLoading={publicBooksLoading}
+          publicBooksError={publicBooksError}
+          onRetryPublicBooks={loadPublicBooks}
           categories={data.categories}
           listings={data.listings}
+          onGetPublicBook={(bookId) =>
+            libraryAdminService.getPublicBookById(bookId)
+          }
           onSaveBook={async (payload, existingId, listingPayload) => {
             if (blockIfReadOnly()) return;
             await libraryAdminService.saveBook(
               payload,
               existingId,
               data.library.libraryId,
-              listingPayload
+              listingPayload,
+              user
             );
             notify(existingId ? 'Book updated' : 'Book added to catalog');
-            await loadData();
+            await Promise.all([loadData(), loadPublicBooks()]);
           }}
           onDeleteBook={async (bookId) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.deleteBook(bookId);
+            await libraryAdminService.deleteBook(bookId, user);
             notify('Book removed from catalog');
-            await loadData();
+            await Promise.all([loadData(), loadPublicBooks()]);
           }}
         />
       )}
@@ -263,13 +322,24 @@ export default function LibraryAdminPortal() {
           books={data.books}
           onUpdateListing={async (id, updates) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.updateListing(id, updates);
+            await libraryAdminService.updateListing(id, updates, user);
             notify(`Listing ${id} updated`);
+            await loadData();
+          }}
+          onDeleteListing={async (bookId) => {
+            if (blockIfReadOnly()) return;
+            await libraryAdminService.deleteBook(bookId, user);
+            notify('Book listing removed from your library');
             await loadData();
           }}
           onBulkAction={async (ids, action) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.bulkUpdateListings(ids, action);
+            try {
+              await libraryAdminService.bulkUpdateListings(ids, action, data.listings, user);
+            } catch (err) {
+              await loadData();
+              throw err;
+            }
             notify(`Updated ${ids.length} listing(s)`);
             await loadData();
           }}
@@ -282,13 +352,13 @@ export default function LibraryAdminPortal() {
           books={data.books}
           onSaveCategory={async (payload, id) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.saveCategory(payload, id);
+            await libraryAdminService.saveCategory(payload, id, user);
             notify(id ? 'Category updated' : 'Category created');
             await loadData();
           }}
           onDeleteCategory={async (id) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.deleteCategory(id);
+            await libraryAdminService.deleteCategory(id, user);
             notify('Category deleted');
             await loadData();
           }}
@@ -303,16 +373,21 @@ export default function LibraryAdminPortal() {
           onUpdateRentStatus={async (rentRecord, nextStatus) => {
             if (blockIfReadOnly()) return;
             try {
-              await libraryAdminService.updateRentStatus(rentRecord, nextStatus);
+              await libraryAdminService.updateRentStatus(rentRecord, nextStatus, user);
               notify(`Rental for "${rentRecord.bookTitle}" marked ${nextStatus}`);
               await loadData();
             } catch (err) {
               notify(err.message, 'error');
+              throw err;
             }
           }}
           onCreateRent={async (payload) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.createRentRecord(payload, data.library.libraryId);
+            await libraryAdminService.createRentRecord(
+              payload,
+              data.library.libraryId,
+              user
+            );
             notify('Rental created');
             await loadData();
           }}
@@ -322,9 +397,10 @@ export default function LibraryAdminPortal() {
       {section === 'orders' && (
         <OrdersTransactionsSection
           orders={data.orders}
+          onGetOrder={(orderId) => libraryAdminService.getOrderById(orderId, user)}
           onCancelOrder={async (orderId) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.cancelOrder(orderId);
+            await libraryAdminService.cancelOrder(orderId, user);
             notify(`Order ${orderId} cancelled`);
             await loadData();
           }}
