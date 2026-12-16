@@ -378,10 +378,15 @@ export function resolveProtectedSoftCopy({
 }) {
   const listing = getPublicListingById(listingId);
   const matchingRental = rentals.find((r) => r.listingId === listingId);
-  const targetBookId = listing?.bookId || matchingRental?.bookId;
+  const matchingOrderItem = orders
+    .filter((ord) => ord.transaction && ord.status !== 'Cancelled')
+    .flatMap((ord) => ord.items || [])
+    .find((item) => item.listingId === listingId);
+  const targetBookId =
+    listing?.bookId || matchingRental?.bookId || matchingOrderItem?.bookId;
   const book = targetBookId ? getPublicBookById(targetBookId) : null;
 
-  if (!book && !listing) {
+  if (!book && !listing && !matchingRental && !matchingOrderItem) {
     return {
       allowed: false,
       reason: 'not-found',
@@ -392,9 +397,14 @@ export function resolveProtectedSoftCopy({
 
   const effectiveBook = book || {
     bookId: targetBookId,
-    title: matchingRental?.title || 'AREA Soft Copy',
-    author: matchingRental?.author || 'AREA Author',
-    digitalOrPhysical: 'Digital',
+    title:
+      matchingRental?.title || matchingOrderItem?.title || 'AREA Soft Copy',
+    author:
+      matchingRental?.author || matchingOrderItem?.author || 'AREA Author',
+    digitalOrPhysical:
+      matchingOrderItem?.softCopyUrl || matchingRental
+        ? 'Digital'
+        : matchingOrderItem?.digitalOrPhysical || 'Digital',
     excerpt: 'Full digital text hosted in AREA Reader.',
   };
 
@@ -429,13 +439,17 @@ export function resolveProtectedSoftCopy({
   };
 
   if (paidPurchase) {
+    const purchasedItem = (paidPurchase.items || []).find(
+      (item) =>
+        item.listingId === listingId && item.digitalOrPhysical !== 'Physical'
+    );
     return {
       allowed: true,
       accessType: 'purchased',
       book: effectiveBook,
       listing,
       order: paidPurchase,
-      url: vault.url,
+      url: purchasedItem?.softCopyUrl || vault.url,
       chapters: vault.chapters,
     };
   }
@@ -448,7 +462,11 @@ export function resolveProtectedSoftCopy({
   );
 
   const activeRent = matchingRentals.find(
-    (r) => r.transaction && isDateWithinInclusive(todayIso, r.startDate, r.endDate)
+    (r) =>
+      (r.transaction || r.source === 'api') &&
+      (r.displayStatus || r.status || '') !== 'Cancelled' &&
+      (r.source !== 'api' || r.canOpenSoftCopy !== false) &&
+      isDateWithinInclusive(todayIso, r.startDate, r.endDate)
   );
 
   if (activeRent) {
@@ -465,7 +483,12 @@ export function resolveProtectedSoftCopy({
 
   // 3) Check if previously rented but now past End_Date
   const expiredRent = [...matchingRentals]
-    .filter((r) => r.transaction && todayIso > String(r.endDate).slice(0, 10))
+    .filter(
+      (r) =>
+        (r.transaction || r.source === 'api') &&
+        (r.displayStatus || r.status || '') !== 'Cancelled' &&
+        todayIso > String(r.endDate).slice(0, 10)
+    )
     .sort((a, b) => (a.endDate < b.endDate ? 1 : -1))[0];
 
   if (expiredRent) {
@@ -606,6 +629,7 @@ export function computeRentalNotices(rentals = [], todayIso = getTodayIso()) {
   // base notices only on the latest End_Date per Listing_ID.
   const latestByListing = new Map();
   rentals.forEach((rent) => {
+    if ((rent.displayStatus || rent.status || '') === 'Cancelled') return;
     const existing = latestByListing.get(rent.listingId);
     if (!existing || rent.endDate > existing.endDate) {
       latestByListing.set(rent.listingId, rent);

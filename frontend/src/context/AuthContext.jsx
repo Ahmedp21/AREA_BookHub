@@ -18,7 +18,7 @@ import {
   sellService,
 } from '../services/sellService';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation';
-import { getTodayIso } from '../utils/clock';
+import { getTodayIso, offsetIso } from '../utils/clock';
 import { useArea } from './AreaContext';
 
 const AuthContext = createContext(null);
@@ -332,9 +332,39 @@ export function AuthProvider({ children }) {
       if (!user?.email) {
         return { eligible: false, reason: 'auth', message: 'Please sign in first.' };
       }
+      const apiRent = rentals.find((rent) => rent.rentKey === rentKey);
+      if (apiRent?.source === 'api') {
+        const status = apiRent.displayStatus || apiRent.status || '';
+        if (!apiRent.canRenew || status === 'Cancelled') {
+          return {
+            eligible: false,
+            reason: status === 'Cancelled' ? 'cancelled' : 'not-rentable',
+            message:
+              status === 'Cancelled'
+                ? 'Cancelled rentals cannot be renewed.'
+                : status === 'Pending Start'
+                  ? 'This rental has not started yet.'
+                  : 'Renewals are unavailable for this rental.',
+          };
+        }
+        const todayIso = getTodayIso();
+        const endDate = String(apiRent.endDate || '').slice(0, 10);
+        const baseDate = endDate && endDate >= todayIso ? endDate : todayIso;
+        const weeklyPrice = Number(apiRent.weeklyPrice || 0);
+        return {
+          eligible: true,
+          rent: apiRent,
+          newStartDate: baseDate,
+          newEndDate: offsetIso(7, baseDate),
+          weeklyPrice,
+          totalPrice: Number(weeklyPrice.toFixed(2)),
+          singleWeekOnly: true,
+          extendsExistingRent: true,
+        };
+      }
       return accountService.checkRenewalEligibility(user.email, rentKey, weeks);
     },
-    [user?.email]
+    [user?.email, rentals]
   );
 
   const renewRent = useCallback(

@@ -40,21 +40,41 @@ export default function RentCard({ rent, compact = false }) {
   const [renewError, setRenewError] = useState('');
 
   const cancelling = isPendingRemoval(`rent:${rent.rentKey}`);
-  const isPendingStart = todayIso < String(rent.startDate).slice(0, 10);
+  const apiStatus = rent.source === 'api' ? rent.displayStatus || rent.status : '';
+  const isCancelled = apiStatus === 'Cancelled' || rent.status === 'Cancelled';
+  const isPendingStart = apiStatus
+    ? apiStatus === 'Pending Start'
+    : todayIso < String(rent.startDate).slice(0, 10);
   const daysLeft = daysBetween(todayIso, rent.endDate);
-  const isExpired = daysLeft < 0 || todayIso > String(rent.endDate).slice(0, 10);
-  const isDueSoon = !isExpired && daysLeft <= 2 && !isPendingStart;
+  const isExpired = apiStatus
+    ? apiStatus === 'Expired'
+    : daysLeft < 0 || todayIso > String(rent.endDate).slice(0, 10);
+  const isDueSoon = apiStatus
+    ? apiStatus === 'Due Soon'
+    : !isExpired && daysLeft <= 2 && !isPendingStart;
   const isDigital = rent.digitalOrPhysical !== 'Physical';
+  const canOpenSoftCopy =
+    rent.source === 'api'
+      ? Boolean(rent.canOpenSoftCopy)
+      : isDigital && !isExpired && !isPendingStart && !isCancelled;
+  const canCancelRent =
+    rent.source === 'api' ? Boolean(rent.canCancel) && !isCancelled : isPendingStart;
+  const canRenewRent =
+    rent.source === 'api' ? Boolean(rent.canRenew) && !isCancelled : !isPendingStart && !isCancelled;
 
   const statusText = cancelling
     ? 'cancelling...'
-    : isPendingStart
-      ? 'Pending Start'
-      : isExpired
-        ? 'Expired'
-        : isDueSoon
-          ? 'Due Soon'
-          : 'Active Rent';
+    : apiStatus
+      ? apiStatus
+      : isCancelled
+        ? 'Cancelled'
+        : isPendingStart
+          ? 'Pending Start'
+          : isExpired
+            ? 'Expired'
+            : isDueSoon
+              ? 'Due Soon'
+              : 'Active Rent';
 
   const eligibility = useMemo(() => {
     if (!renewOpen) return null;
@@ -69,7 +89,9 @@ export default function RentCard({ rent, compact = false }) {
       const res = await renewRent(rent.rentKey, { weeks, paymentMethod });
       setRenewOpen(false);
       notify(
-        `Renewed! New Rent (${res.newRent.startDate} → ${res.newRent.endDate}) & Order ${res.newOrder.orderId} created.`
+        res.newOrder
+          ? `Renewed! New Rent (${res.newRent.startDate} → ${res.newRent.endDate}) & Order ${res.newOrder.orderId} created.`
+          : `Renewed! Rental period extended to ${res.newRent.endDate}.`
       );
     } catch (err) {
       setRenewError(err.message || 'Renewal failed.');
@@ -148,7 +170,7 @@ export default function RentCard({ rent, compact = false }) {
         <div className={styles.rightCol}>
           <span className={styles.price}>${Number(rent.totalPrice || 0).toFixed(2)}</span>
           <div className={styles.actions}>
-            {isDigital && !isExpired && !isPendingStart && !cancelling && (
+            {canOpenSoftCopy && !cancelling && (
               <Link
                 to={`/read/${encodeURIComponent(rent.listingId)}`}
                 className={styles.secondaryBtn}
@@ -158,7 +180,7 @@ export default function RentCard({ rent, compact = false }) {
               </Link>
             )}
 
-            {!isPendingStart && !cancelling && (
+            {canRenewRent && !cancelling && (
               <button
                 type="button"
                 onClick={() => {
@@ -179,7 +201,7 @@ export default function RentCard({ rent, compact = false }) {
               </button>
             )}
 
-            {isPendingStart && (
+            {canCancelRent && (
               <button
                 type="button"
                 disabled={cancelling}
@@ -253,25 +275,40 @@ export default function RentCard({ rent, compact = false }) {
             ) : (
               <form onSubmit={handleConfirmRenew} className={styles.renewForm}>
                 <p className={styles.author}>
-                  Creates a <strong>new Rent row</strong> ({eligibility?.newStartDate} →{' '}
-                  {eligibility?.newEndDate}) + <strong>new Order</strong> +{' '}
-                  <strong>new Transaction</strong> without modifying previous rental history.
+                  {eligibility?.extendsExistingRent ? (
+                    <>
+                      Extends this rental by <strong>1 week</strong> ({eligibility?.newStartDate} →{' '}
+                      {eligibility?.newEndDate}) through the BookHub backend.
+                    </>
+                  ) : (
+                    <>
+                      Creates a <strong>new Rent row</strong> ({eligibility?.newStartDate} →{' '}
+                      {eligibility?.newEndDate}) + <strong>new Order</strong> +{' '}
+                      <strong>new Transaction</strong> without modifying previous rental history.
+                    </>
+                  )}
                 </p>
 
-                <label className={styles.fieldLabel}>
-                  <span>Extra Weeks (${Number(rent.weeklyPrice || 0).toFixed(2)}/week)</span>
-                  <select
-                    value={weeks}
-                    onChange={(e) => setWeeks(Number(e.target.value))}
-                  >
-                    {[1, 2, 3, 4].map((w) => (
-                      <option key={w} value={w}>
-                        {w} week{w > 1 ? 's' : ''} — $
-                        {(w * Number(rent.weeklyPrice || 0)).toFixed(2)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {eligibility?.singleWeekOnly ? (
+                  <p className={styles.author}>
+                    1 week — ${Number(eligibility?.totalPrice || 0).toFixed(2)}
+                  </p>
+                ) : (
+                  <label className={styles.fieldLabel}>
+                    <span>Extra Weeks (${Number(rent.weeklyPrice || 0).toFixed(2)}/week)</span>
+                    <select
+                      value={weeks}
+                      onChange={(e) => setWeeks(Number(e.target.value))}
+                    >
+                      {[1, 2, 3, 4].map((w) => (
+                        <option key={w} value={w}>
+                          {w} week{w > 1 ? 's' : ''} — $
+                          {(w * Number(rent.weeklyPrice || 0)).toFixed(2)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 <label className={styles.fieldLabel}>
                   <span>Payment Method</span>

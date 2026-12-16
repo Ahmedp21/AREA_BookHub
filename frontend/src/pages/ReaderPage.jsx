@@ -15,6 +15,7 @@ import {
   getPublicListingById,
   resolveProtectedSoftCopy,
 } from '../services/bookCatalogService';
+import { clientService } from '../services/clientService';
 import { getTodayIso } from '../utils/clock';
 import styles from './ReaderPage.module.css';
 
@@ -41,6 +42,11 @@ export default function ReaderPage({ listingId }) {
   const [paymentMethod, setPaymentMethod] = useState('Card •• 4242');
   const [renewBusy, setRenewBusy] = useState(false);
   const [renewError, setRenewError] = useState('');
+  const [apiSoftCopy, setApiSoftCopy] = useState({
+    loading: false,
+    error: '',
+    access: null,
+  });
 
   // Auto-check access periodically (every 3s), on window focus, and on mocked clock change
   useEffect(() => {
@@ -69,6 +75,38 @@ export default function ReaderPage({ listingId }) {
       }),
     [listingId, user?.email, orders, rentals, todayIso]
   );
+
+  useEffect(() => {
+    const apiRent =
+      access.allowed && access.activeRent?.source === 'api'
+        ? access.activeRent
+        : null;
+    if (!apiRent) {
+      setApiSoftCopy({ loading: false, error: '', access: null });
+      return undefined;
+    }
+    let active = true;
+    setApiSoftCopy({ loading: true, error: '', access: null });
+    clientService
+      .getSoftCopyAccess(apiRent.rentId)
+      .then((data) => {
+        if (active) setApiSoftCopy({ loading: false, error: '', access: data });
+      })
+      .catch((err) => {
+        if (active) {
+          setApiSoftCopy({
+            loading: false,
+            error:
+              err.message ||
+              'Unable to verify soft-copy access with the BookHub API.',
+            access: null,
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [access]);
 
   useEffect(() => {
     if (!access.allowed && access.reason === 'expired') {
@@ -101,7 +139,9 @@ export default function ReaderPage({ listingId }) {
       });
       setRenewOpen(false);
       notify(
-        `Renewed! New Rent ${res.newRent.startDate} – ${res.newRent.endDate} & Transaction ${res.newOrder.orderId} recorded.`
+        res.newOrder
+          ? `Renewed! New Rent ${res.newRent.startDate} – ${res.newRent.endDate} & Transaction ${res.newOrder.orderId} recorded.`
+          : `Renewed! Rental period extended to ${res.newRent.endDate}.`
       );
     } catch (err) {
       setRenewError(err.message || 'Unable to renew this rental.');
@@ -135,8 +175,13 @@ export default function ReaderPage({ listingId }) {
     );
   }
 
-  if (!access.allowed) {
-    const isExpired = access.reason === 'expired';
+  const apiSoftCopyBlocked =
+    access.allowed &&
+    access.activeRent?.source === 'api' &&
+    Boolean(apiSoftCopy.error);
+
+  if (!access.allowed || apiSoftCopyBlocked) {
+    const isExpired = !apiSoftCopyBlocked && access.reason === 'expired';
     return (
       <div className={styles.page}>
         <section className={styles.lockedCard} role="alert" aria-live="assertive">
@@ -154,7 +199,9 @@ export default function ReaderPage({ listingId }) {
           </h1>
 
           <p className={styles.desc}>
-            {sessionRevokedMsg || access.message}
+            {apiSoftCopyBlocked
+              ? apiSoftCopy.error
+              : sessionRevokedMsg || access.message}
           </p>
 
           <div className={styles.metaStrip}>
@@ -227,11 +274,69 @@ export default function ReaderPage({ listingId }) {
               ) : (
                 <form onSubmit={handleConfirmRenew} className={styles.renewForm}>
                   <p className={styles.desc}>
-                    Weekly Rate: ${Number(listingMeta?.rentPricePerWeek || 4).toFixed(2)}/wk
+                    {renewalCheck?.extendsExistingRent ? (
+                      <>
+                        Extends this rental by 1 week:{' '}
+                        <strong>{renewalCheck?.newStartDate}</strong> →{' '}
+                        <strong>{renewalCheck?.newEndDate}</strong>
+                      </>
+                    ) : (
+                      <>
+                        New rental period starts cleanly from previous End_Date:{' '}
+                        <strong>{renewalCheck?.newStartDate}</strong> →{' '}
+                        <strong>{renewalCheck?.newEndDate}</strong>
+                      </>
+                    )}
                   </p>
-                  <button type="button" onClick={() => setRenewOpen(false)} className={styles.secondaryBtn}>
-                    Close
-                  </button>
+
+                  {!renewalCheck?.singleWeekOnly && (
+                    <>
+                      <label className={styles.field}>
+                        <span>Extra duration (weeks)</span>
+                        <select
+                          value={renewWeeks}
+                          onChange={(e) => setRenewWeeks(Number(e.target.value))}
+                        >
+                          <option value={1}>1 week (${Number(renewalCheck?.weeklyPrice || 4).toFixed(2)})</option>
+                          <option value={2}>2 weeks (${Number((renewalCheck?.weeklyPrice || 4) * 2).toFixed(2)})</option>
+                          <option value={3}>3 weeks (${Number((renewalCheck?.weeklyPrice || 4) * 3).toFixed(2)})</option>
+                        </select>
+                      </label>
+                      <label className={styles.field}>
+                        <span>Payment Method</span>
+                        <select
+                          value={paymentMethod}
+                          onChange={(e) => setPaymentMethod(e.target.value)}
+                        >
+                          <option value="Card •• 4242">Card •• 4242</option>
+                          <option value="AREA Desk Cash">AREA Desk Cash</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
+
+                  <p className={styles.totalLine}>
+                    Total: <strong>${Number(renewalCheck?.totalPrice || 0).toFixed(2)}</strong>
+                  </p>
+
+                  {renewError && <p className={styles.errorText}>{renewError}</p>}
+
+                  <div className={styles.actions}>
+                    <button
+                      type="button"
+                      onClick={() => setRenewOpen(false)}
+                      className={styles.secondaryBtn}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={renewBusy}
+                      className={styles.primaryBtn}
+                    >
+                      {renewBusy ? 'Processing…' : 'Confirm & Pay Renewal'}
+                    </button>
+                  </div>
                 </form>
               )}
             </div>
@@ -344,33 +449,47 @@ export default function ReaderPage({ listingId }) {
             ) : (
               <form onSubmit={handleConfirmRenew} className={styles.renewForm}>
                 <p className={styles.desc}>
-                  New rental period starts cleanly from previous End_Date:{' '}
-                  <strong>{renewalCheck?.newStartDate}</strong> →{' '}
-                  <strong>{renewalCheck?.newEndDate}</strong>
+                  {renewalCheck?.extendsExistingRent ? (
+                    <>
+                      Extends this rental by 1 week:{' '}
+                      <strong>{renewalCheck?.newStartDate}</strong> →{' '}
+                      <strong>{renewalCheck?.newEndDate}</strong>
+                    </>
+                  ) : (
+                    <>
+                      New rental period starts cleanly from previous End_Date:{' '}
+                      <strong>{renewalCheck?.newStartDate}</strong> →{' '}
+                      <strong>{renewalCheck?.newEndDate}</strong>
+                    </>
+                  )}
                 </p>
 
-                <label className={styles.field}>
-                  <span>Extra duration (weeks)</span>
-                  <select
-                    value={renewWeeks}
-                    onChange={(e) => setRenewWeeks(Number(e.target.value))}
-                  >
-                    <option value={1}>1 week (${Number(renewalCheck?.weeklyPrice || 4).toFixed(2)})</option>
-                    <option value={2}>2 weeks (${Number((renewalCheck?.weeklyPrice || 4) * 2).toFixed(2)})</option>
-                    <option value={3}>3 weeks (${Number((renewalCheck?.weeklyPrice || 4) * 3).toFixed(2)})</option>
-                  </select>
-                </label>
+                {!renewalCheck?.singleWeekOnly && (
+                  <>
+                    <label className={styles.field}>
+                      <span>Extra duration (weeks)</span>
+                      <select
+                        value={renewWeeks}
+                        onChange={(e) => setRenewWeeks(Number(e.target.value))}
+                      >
+                        <option value={1}>1 week (${Number(renewalCheck?.weeklyPrice || 4).toFixed(2)})</option>
+                        <option value={2}>2 weeks (${Number((renewalCheck?.weeklyPrice || 4) * 2).toFixed(2)})</option>
+                        <option value={3}>3 weeks (${Number((renewalCheck?.weeklyPrice || 4) * 3).toFixed(2)})</option>
+                      </select>
+                    </label>
 
-                <label className={styles.field}>
-                  <span>Payment Method</span>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                  >
-                    <option value="Card •• 4242">Card •• 4242</option>
-                    <option value="AREA Desk Cash">AREA Desk Cash</option>
-                  </select>
-                </label>
+                    <label className={styles.field}>
+                      <span>Payment Method</span>
+                      <select
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                      >
+                        <option value="Card •• 4242">Card •• 4242</option>
+                        <option value="AREA Desk Cash">AREA Desk Cash</option>
+                      </select>
+                    </label>
+                  </>
+                )}
 
                 <p className={styles.totalLine}>
                   Total: <strong>${Number(renewalCheck?.totalPrice || 0).toFixed(2)}</strong>
