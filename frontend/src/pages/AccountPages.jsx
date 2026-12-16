@@ -661,23 +661,41 @@ export function AccountOverviewPage() {
  * /account/bookings — Combined Reading Spaces & Hobby Rooms Bookings page.
  */
 export function AccountBookingsPage() {
-  const {
-    bookings,
-    dashboardLoading,
-    dashboardError,
-    refreshDashboard,
-    cancelBooking,
-  } = useAuth();
-  const { tableBookings } = useHobby();
-  const { notify } = useArea();
+  const { tableBookings: localTableBookings } = useHobby();
   const { searchParams, navigate } = useRouter();
+  const [bookingResponse, setBookingResponse] = useState(null);
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+  const [bookingsError, setBookingsError] = useState('');
   const [tab, setTab] = useState(
     searchParams.get('tab') === 'rooms' ? 'rooms' : 'spaces'
   );
 
+  const loadBookings = useCallback(async () => {
+    setBookingsLoading(true);
+    setBookingsError('');
+    try {
+      setBookingResponse(await clientService.getMyBookings());
+    } catch (error) {
+      setBookingsError(error.message || 'Unable to load your bookings.');
+    } finally {
+      setBookingsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBookings();
+  }, [loadBookings]);
+
   useEffect(() => {
     setTab(searchParams.get('tab') === 'rooms' ? 'rooms' : 'spaces');
   }, [searchParams]);
+
+  const readingSpaceBookings = bookingResponse?.readingSpaces || [];
+  const hobbyRoomBookings =
+    bookingResponse == null
+      ? localTableBookings
+      : bookingResponse.hobbyRooms ?? localTableBookings;
+  const hobbyRoomBookingsFromApi = bookingResponse?.hobbyRooms;
 
   const handleTabChange = (nextTab) => {
     setTab(nextTab);
@@ -692,7 +710,7 @@ export function AccountBookingsPage() {
       subtitle={
         tab === 'rooms'
           ? 'Craft studios and hobby rooms reserved across AREA Hobby Hubs.'
-          : 'Review quiet tables, reschedule hours, or cancel with undo protection.'
+          : 'Review your quiet table reservations across AREA Reading Spaces.'
       }
       headerAction={
         tab === 'rooms' ? (
@@ -717,7 +735,7 @@ export function AccountBookingsPage() {
           className={`${styles.tabBtn} ${tab === 'spaces' ? styles.tabBtnActive : ''}`}
         >
           <span>Reading Spaces</span>
-          <span className={styles.tabCount}>{bookings.length}</span>
+          <span className={styles.tabCount}>{readingSpaceBookings.length}</span>
         </button>
         <button
           type="button"
@@ -727,25 +745,28 @@ export function AccountBookingsPage() {
           className={`${styles.tabBtn} ${tab === 'rooms' ? styles.tabBtnActive : ''}`}
         >
           <span>Hobby Rooms</span>
-          <span className={styles.tabCount}>{tableBookings.length}</span>
+          <span className={styles.tabCount}>{hobbyRoomBookings.length}</span>
         </button>
       </div>
 
       {tab === 'rooms' ? (
-        <HobbyRoomsBookingsTab />
+        <HobbyRoomsBookingsTab
+          bookings={hobbyRoomBookingsFromApi ?? undefined}
+          loading={hobbyRoomBookingsFromApi == null ? undefined : false}
+          error={
+            bookingsError ||
+            (hobbyRoomBookingsFromApi != null ? '' : undefined)
+          }
+          onRetry={loadBookings}
+        />
       ) : (
-        <>
-          {dashboardError && (
-            <AccountErrorState
-              message={dashboardError}
-              onRetry={() => refreshDashboard()}
-            />
-          )}
-
+        bookingsError ? (
+          <AccountErrorState message={bookingsError} onRetry={loadBookings} />
+        ) : (
           <section className={styles.sectionCard}>
-            {dashboardLoading ? (
+            {bookingsLoading ? (
               <AccountSkeleton rows={3} />
-            ) : bookings.length === 0 ? (
+            ) : readingSpaceBookings.length === 0 ? (
               <EmptyState
                 icon={CalendarCheck}
                 title="No reading space reservations yet"
@@ -755,19 +776,17 @@ export function AccountBookingsPage() {
               />
             ) : (
               <div className={styles.listStack}>
-                {bookings.map((booking) => (
+                {readingSpaceBookings.map((booking) => (
                   <BookingCard
                     key={booking.id}
                     booking={booking}
-                    onCancel={async (id) => {
-                      await cancelBooking(id);
-                    }}
+                    actionsUnavailable
                   />
                 ))}
               </div>
             )}
           </section>
-        </>
+        )
       )}
     </AccountLayout>
   );

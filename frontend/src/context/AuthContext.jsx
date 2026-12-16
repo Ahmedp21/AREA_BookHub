@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { accountService } from '../services/accountService';
+import { updateStoredApiAccount } from '../services/apiClient.js';
 import {
   computeRentalNotices,
   dismissNoticeClientSide,
@@ -36,6 +37,11 @@ export function AuthProvider({ children }) {
   const [salesError, setSalesError] = useState('');
   const [clockTick, setClockTick] = useState(0);
   const [noticeTick, setNoticeTick] = useState(0);
+
+  const syncBackendUser = useCallback((updates) => {
+    setUser((current) => (current ? { ...current, ...updates } : current));
+    updateStoredApiAccount(updates);
+  }, []);
 
   const loadSales = useCallback(async (email, options = {}) => {
     if (!email) return;
@@ -426,6 +432,7 @@ export function AuthProvider({ children }) {
         updateSellListing,
         deleteSellListing,
         updateProfile,
+        syncBackendUser,
         changePassword,
         updatePreferences,
         deleteAccount,

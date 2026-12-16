@@ -1,6 +1,8 @@
 import { apiRequest, hasApiToken } from './apiClient.js';
 import {
   adaptPublishedSellBook,
+  adaptPublicSellBook,
+  adaptPublicSellBooks,
   adaptSellBookCatalog,
   toSellBookRequest,
 } from './sellBookAdapters.js';
@@ -40,6 +42,18 @@ export const sellBookService = {
   async getCatalog() {
     const response = await clientRequest('/api/SellBook');
     return adaptSellBookCatalog(response);
+  },
+
+  async getPublicBooks() {
+    const response = await apiRequest('/api/books', { auth: false });
+    return adaptPublicSellBooks(response);
+  },
+
+  async getPublicBookById(bookId) {
+    const response = await apiRequest(`/api/books/${encodeURIComponent(bookId)}`, {
+      auth: false,
+    });
+    return adaptPublicSellBook(response);
   },
 
   async publish(formData) {

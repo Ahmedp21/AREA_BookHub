@@ -22,6 +22,59 @@ export function adaptSellBookCatalog(response) {
   });
 }
 
+export function adaptPublicSellBooks(response) {
+  if (!Array.isArray(response)) {
+    throw new Error('The BookHub server returned an invalid public book response.');
+  }
+
+  return response.map((book, index) => {
+    const title = String(field(book, 'title') || '');
+    const author = String(field(book, 'author') || '');
+    const categories = field(book, 'categories');
+    const category = Array.isArray(categories)
+      ? categories.map((item) => String(item ?? '').trim()).find(Boolean) || ''
+      : '';
+    return {
+      id: String(field(book, 'bookId') ?? `book-${index}`),
+      title,
+      author,
+      category,
+      summary: String(field(book, 'description') || ''),
+    };
+  });
+}
+
+export function adaptPublicSellBook(response) {
+  let book = response;
+  if (typeof book === 'string') {
+    try {
+      book = JSON.parse(book);
+    } catch {
+      throw new Error('The BookHub server returned an invalid public book details response.');
+    }
+  }
+  if (!book || typeof book !== 'object' || Array.isArray(book)) {
+    throw new Error('The BookHub server returned an invalid public book details response.');
+  }
+
+  const bookId = field(book, 'bookId');
+  if (bookId == null) {
+    throw new Error('The BookHub server returned book details without an ID.');
+  }
+  const categories = field(book, 'categories');
+  return {
+    bookId: String(bookId),
+    title: String(field(book, 'title') || ''),
+    author: String(field(book, 'author') || ''),
+    url: String(field(book, 'url') || ''),
+    description: String(field(book, 'description') || ''),
+    digitalOrPhysical: String(field(book, 'digitalOrPhysical') || ''),
+    categories: Array.isArray(categories)
+      ? categories.map((category) => String(category ?? '').trim()).filter(Boolean)
+      : [],
+  };
+}
+
 export function toSellBookRequest(formData) {
   return {
     bookTitle: String(formData.title || '').trim(),

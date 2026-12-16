@@ -7,6 +7,7 @@ import {
   adaptClientListingsResponse,
   toClientListingStatus,
 } from './clientListingsAdapters.js';
+import { adaptClientBookingsResponse } from './clientBookingsAdapters.js';
 
 const CLIENT_TOKEN_ERROR =
   'A backend Client session is required. Sign in with a Client account connected to the BookHub API.';
@@ -62,6 +63,11 @@ export const clientService = {
   async getMyListings() {
     const response = await clientRequest('/api/ClientAccount/my-listings');
     return adaptClientListingsResponse(response);
+  },
+
+  async getMyBookings() {
+    const response = await clientRequest('/api/ClientAccount/my-bookings');
+    return adaptClientBookingsResponse(response);
   },
 
   updateMyListingStatus(listingId, status) {

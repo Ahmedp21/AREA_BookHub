@@ -11,82 +11,61 @@ import {
   AccountSkeleton,
 } from '../components/account/AccountSkeleton';
 import EmptyState from '../components/account/EmptyState';
-import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
-import { useRouter } from '../context/RouterContext';
-import { getBookingCancellationMessage } from '../utils/bookingCancellation';
 import styles from './AccountHobbyPages.module.css';
 
-/**
- * Hobby Rooms tab content inside /account/bookings.
- * Cancelling uses deferred-commit Undo and deletes the Booking row
- * (no status column added to Booking; Available_Places & Equipment restore automatically).
- */
-export function HobbyRoomsBookingsTab() {
+/** Hobby Rooms tab content inside /account/bookings. */
+export function HobbyRoomsBookingsTab({
+  bookings: bookingsOverride,
+  loading: loadingOverride,
+  error: errorOverride,
+  onRetry,
+}) {
   const {
     tableBookings,
     loading,
     error,
     refreshHobbyHub,
-    cancelTableBooking,
   } = useHobby();
-  const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
-  const { navigate } = useRouter();
-
-  const handleCancelWithUndo = (tb) => {
-    const cancellationMessage = getBookingCancellationMessage(tb.date, tb.startHour);
-    if (cancellationMessage) {
-      notify(cancellationMessage, 'info');
-      return;
-    }
-
-    scheduleUndoableAction({
-      key: `hobby-booking:${tb.bookingId}`,
-      label: `Room booking "${tb.roomName}" cancelled`,
-      commit: async () => {
-        const cancellationMessage = getBookingCancellationMessage(tb.date, tb.startHour);
-        if (cancellationMessage) {
-          notify(cancellationMessage, 'info');
-          return;
-        }
-        await cancelTableBooking(tb.bookingId);
-      },
-    });
-  };
+  const currentBookings = bookingsOverride ?? tableBookings;
+  const currentLoading = loadingOverride ?? loading;
+  const currentError = errorOverride ?? error;
 
   return (
     <>
-      {error && (
-        <AccountErrorState message={error} onRetry={() => refreshHobbyHub()} />
-      )}
-
-      <section className={styles.sectionCard}>
-        {loading ? (
-          <AccountSkeleton rows={3} />
-        ) : tableBookings.length === 0 ? (
-          <EmptyState
-            icon={LayoutGrid}
-            title="No hobby room bookings yet"
-            description="Reserve an easel studio, craft room, or community maker hall by the hour."
-            actionLabel="Reserve a Hobby Room"
-            actionTo="/hobby-hub"
-          />
-        ) : (
-          <div className={styles.listStack}>
-            {tableBookings.map((tb) => {
-              const cancelling = isPendingRemoval(`hobby-booking:${tb.bookingId}`);
-              return (
+      {currentError ? (
+        <AccountErrorState
+          message={currentError}
+          onRetry={onRetry || (() => refreshHobbyHub())}
+        />
+      ) : (
+        <section className={styles.sectionCard}>
+          {currentLoading ? (
+            <AccountSkeleton rows={3} />
+          ) : currentBookings.length === 0 ? (
+            <EmptyState
+              icon={LayoutGrid}
+              title="No hobby room bookings yet"
+              description="Reserve an easel studio, craft room, or community maker hall by the hour."
+              actionLabel="Reserve a Hobby Room"
+              actionTo="/hobby-hub"
+            />
+          ) : (
+            <div className={styles.listStack}>
+              {currentBookings.map((tb) => (
                 <article
                   key={tb.bookingId}
-                  className={`${styles.itemCard} ${cancelling ? styles.itemCancelling : ''}`}
+                  className={styles.itemCard}
                 >
                   <div className={styles.itemMain}>
                     <div className={styles.badges}>
                       <span className={styles.catPill}>
-                        {cancelling ? 'cancelling...' : 'Confirmed'}
+                        {tb.status || 'Confirmed'}
                       </span>
                       <span className={styles.refPill}>{tb.bookingId}</span>
-                      <span className={styles.refPill}>Listing {tb.listingId}</span>
+                      {tb.listingId && (
+                        <span className={styles.refPill}>Listing {tb.listingId}</span>
+                      )}
                     </div>
                     <h3 className={styles.itemTitle}>
                       {tb.listingType} · {tb.hubName}
@@ -122,14 +101,8 @@ export function HobbyRoomsBookingsTab() {
                     </strong>
                     <button
                       type="button"
-                      disabled={cancelling}
-                      onClick={() => {
-                        const params = new URLSearchParams({
-                          hub: tb.hubId || '',
-                          listing: tb.listingId || '',
-                        });
-                        navigate(`/hobby-hub?${params.toString()}`);
-                      }}
+                      disabled
+                      title="Not available yet"
                       className={styles.secondaryBtn}
                     >
                       <RefreshCw size={14} aria-hidden="true" />
@@ -137,19 +110,19 @@ export function HobbyRoomsBookingsTab() {
                     </button>
                     <button
                       type="button"
-                      disabled={cancelling}
-                      onClick={() => handleCancelWithUndo(tb)}
+                      disabled
+                      title="Not available yet"
                       className={styles.dangerBtn}
                     >
-                      {cancelling ? 'Cancelling…' : 'Cancel'}
+                      Cancel
                     </button>
                   </div>
                 </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 }

@@ -73,39 +73,6 @@ export function mapCategoriesResponse(response) {
   return list(response, 'categories').map(mapCategory);
 }
 
-export function mapPublicBook(book) {
-  const cheapestPrice = field(book, 'cheapestPrice');
-  const cheapestRentPricePerWeek = field(book, 'cheapestRentPricePerWeek');
-  return {
-    bookId: stringId(field(book, 'bookId')),
-    title: field(book, 'title') || '',
-    author: field(book, 'author') || '',
-    url: field(book, 'url') || '',
-    description: field(book, 'description') || '',
-    digitalOrPhysical: field(book, 'digitalOrPhysical') || '',
-    cheapestPrice: cheapestPrice == null ? null : Number(cheapestPrice),
-    cheapestRentPricePerWeek:
-      cheapestRentPricePerWeek == null ? null : Number(cheapestRentPricePerWeek),
-    isRentable: Boolean(field(book, 'isRentable')),
-    categories: list(field(book, 'categories'), 'public book categories').map(String),
-    listings: list(field(book, 'listings'), 'public book listings').map((listing) => ({
-      listedBookId: stringId(field(listing, 'listedBookId')),
-      providerId: stringId(field(listing, 'providerId')),
-      providerName: field(listing, 'providerName') || '',
-      providerType: field(listing, 'providerType') || '',
-      status: field(listing, 'status') || '',
-      price: Number(field(listing, 'price') || 0),
-      quantity: Number(field(listing, 'quantity') || 0),
-      rentCapability: Boolean(field(listing, 'rentCapability')),
-      rentPricePerWeek: Number(field(listing, 'rentPricePerWeek') || 0),
-    })),
-  };
-}
-
-export function mapPublicBooksResponse(response) {
-  return list(response, 'public books').map(mapPublicBook);
-}
-
 export function mapListing(listing) {
   return {
     listingId: stringId(field(listing, 'listingId')),
@@ -119,10 +86,11 @@ export function mapListing(listing) {
   };
 }
 
-export function mapListingsResponse(response) {
-  return list(response, 'listings')
-    .map(mapListing)
-    .filter((listing) => listing.status.trim().toLowerCase() !== 'unlisted');
+export function mapListingsResponse(response, { includeUnlisted = false } = {}) {
+  const listings = list(response, 'listings').map(mapListing);
+  return includeUnlisted
+    ? listings
+    : listings.filter((listing) => listing.status.trim().toLowerCase() !== 'unlisted');
 }
 
 export function mapRental(rental) {

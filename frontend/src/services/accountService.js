@@ -1936,6 +1936,23 @@ export const accountService = {
 
   requireSystemAdmin(actorEmail) {
     const key = (actorEmail || loadSessionEmail()).trim().toLowerCase();
+    if (isApiSessionActive()) {
+      const sessionAccount = getStoredApiAccount();
+      const sessionEmail = String(sessionAccount?.email || '').trim().toLowerCase();
+      const sessionRole = normalizeRole(
+        sessionAccount?.role || sessionAccount?.userType
+      );
+      if (
+        !sessionAccount ||
+        sessionEmail !== key ||
+        sessionRole !== ROLES.SYSTEM_ADMIN ||
+        sessionAccount.readerCard?.status === 'Suspended'
+      ) {
+        throw new Error('Unauthorized: System Administrator privileges required.');
+      }
+      return sessionAccount;
+    }
+
     const db = loadDatabase();
     const actor = db[key];
     const role = normalizeRole(actor?.account);

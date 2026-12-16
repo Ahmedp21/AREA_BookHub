@@ -175,7 +175,14 @@ export default function AccountSalesPage() {
                 key={listing.listingId}
                 listing={listing}
                 pendingRemoval={isPendingRemoval(`listed-book:${listing.listingId}`)}
-                onEdit={(id) => navigate(`/sell/new?edit=${encodeURIComponent(id)}`)}
+                onEdit={(id) => {
+                  const editListing = sellerListings.find(
+                    (item) => item.listingId === id
+                  );
+                  navigate(`/sell/new?edit=${encodeURIComponent(id)}`, {
+                    state: { editListing },
+                  });
+                }}
                 onToggleStatus={async (item) => {
                   const nextStatus = item.status === 'Available' ? 'Paused' : 'Available';
                   setSalesLoading(true);

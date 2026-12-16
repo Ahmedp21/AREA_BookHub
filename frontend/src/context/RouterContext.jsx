@@ -4,11 +4,12 @@ const RouterContext = createContext(null);
 
 function parseLocation() {
   if (typeof window === 'undefined') {
-    return { pathname: '/', search: '' };
+    return { pathname: '/', search: '', state: null };
   }
   return {
     pathname: window.location.pathname || '/',
     search: window.location.search || '',
+    state: window.history.state || null,
   };
 }
 
@@ -24,19 +25,19 @@ export function RouterProvider({ children }) {
   }, []);
 
   const navigate = useCallback((to, options = {}) => {
-    const { replace = false, scrollToTop = true } = options;
+    const { replace = false, scrollToTop = true, state = null } = options;
     const url = new URL(to, window.location.origin);
     const nextPath = url.pathname;
     const nextSearch = url.search;
     const full = `${nextPath}${nextSearch}${url.hash}`;
 
     if (replace) {
-      window.history.replaceState({}, '', full);
+      window.history.replaceState(state, '', full);
     } else {
-      window.history.pushState({}, '', full);
+      window.history.pushState(state, '', full);
     }
 
-    setLocation({ pathname: nextPath, search: nextSearch });
+    setLocation({ pathname: nextPath, search: nextSearch, state });
 
     if (url.hash) {
       const targetId = url.hash.slice(1);
@@ -56,6 +57,7 @@ export function RouterProvider({ children }) {
       value={{
         pathname: location.pathname,
         search: location.search,
+        state: location.state,
         searchParams,
         navigate,
       }}

@@ -14,6 +14,7 @@ export default function BookingCard({
   booking,
   onCancel,
   compact = false,
+  actionsUnavailable = false,
 }) {
   const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
   const { navigate } = useRouter();
@@ -63,7 +64,7 @@ export default function BookingCard({
               {booking.locationName}
               {booking.spotName ? ` · ${booking.spotName}` : ''}
             </h3>
-            <StatusBadge status={cancelling ? 'cancelling...' : 'Confirmed'} />
+            <StatusBadge status={cancelling ? 'cancelling...' : booking.status || 'Confirmed'} />
           </div>
 
           <div className={styles.metaRow}>
@@ -96,6 +97,8 @@ export default function BookingCard({
             {!cancelling && (
               <button
                 type="button"
+                disabled={actionsUnavailable}
+                title={actionsUnavailable ? 'Not available yet' : undefined}
                 onClick={() => {
                   const params = new URLSearchParams({
                     reschedule: booking.id,
@@ -110,10 +113,11 @@ export default function BookingCard({
                 <span>Reschedule</span>
               </button>
             )}
-            {onCancel && (
+            {(onCancel || actionsUnavailable) && (
               <button
                 type="button"
-                disabled={cancelling}
+                disabled={cancelling || actionsUnavailable}
+                title={actionsUnavailable ? 'Not available yet' : undefined}
                 onClick={handleUndoableCancel}
                 className={styles.cancelBtn}
               >
