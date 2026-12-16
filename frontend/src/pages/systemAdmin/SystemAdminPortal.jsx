@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -18,6 +18,8 @@ import { useRouter } from '../../context/RouterContext';
 import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { accountService } from '../../services/accountService';
 import { systemAdminService } from '../../services/systemAdminService';
+import { systemAdminDirectoryService } from '../../services/systemAdminDirectoryService.js';
+import { systemAdminProfileService } from '../../services/systemAdminProfileService.js';
 import {
   DashboardOverviewSection,
   DirectorySection,
@@ -43,6 +45,13 @@ const VALID_ADMIN_SECTIONS = new Set([
   'profile',
 ]);
 
+const DIRECTORY_SECTION_IDS = new Set([
+  'clients',
+  'library-admins',
+  'hobby-admins',
+  'reading-admins',
+]);
+
 const ROLE_DISPLAY_LABELS = {
   [ROLES.SYSTEM_ADMIN]: 'System Admin',
   [ROLES.LIBRARY_ADMIN]: 'Library Admin',
@@ -59,12 +68,19 @@ function sectionFromPathname(pathname) {
 }
 
 export default function SystemAdminPortal() {
-  const { user, updateProfile } = useAuth();
+  const { user, syncBackendUser } = useAuth();
   const { notify } = useArea();
   const { pathname, navigate } = useRouter();
   const [activeSection, setActiveSection] = useState(() => sectionFromPathname(pathname));
   const [search, setSearch] = useState('');
   const [data, setData] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [directoryUsers, setDirectoryUsers] = useState([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState('');
+  const directoryRequestId = useRef(0);
 
   useEffect(() => {
     if (
@@ -102,6 +118,77 @@ export default function SystemAdminPortal() {
       notify(err.message || 'Could not load System Administrator data.', 'error');
     }
   }, [user?.email, notify]);
+
+  const loadProfile = useCallback(async () => {
+    setProfileLoading(true);
+    setProfileError('');
+    try {
+      const loadedProfile = await systemAdminProfileService.getProfile();
+      setProfile(loadedProfile);
+      syncBackendUser({
+        id: loadedProfile.id,
+        name: loadedProfile.name,
+        email: loadedProfile.email,
+        phone: loadedProfile.phone,
+        role: loadedProfile.role,
+        userType: loadedProfile.userType,
+      });
+      return loadedProfile;
+    } catch (error) {
+      setProfileError(error?.message || 'Could not load System Admin profile.');
+      throw error;
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [syncBackendUser]);
+
+  const loadDirectory = useCallback(async (section) => {
+    const requestId = ++directoryRequestId.current;
+    setDirectoryLoading(true);
+    setDirectoryError('');
+    try {
+      let users;
+      if (section === 'clients') {
+        users = await systemAdminDirectoryService.getClients();
+      } else if (section === 'library-admins') {
+        users = await systemAdminDirectoryService.getLibraryAdmins();
+      } else if (section === 'hobby-admins') {
+        users = await systemAdminDirectoryService.getHobbyHubAdmins();
+      } else if (section === 'reading-admins') {
+        users = await systemAdminDirectoryService.getReadingSpaceAdmins();
+      } else {
+        throw new Error('Unsupported System Admin directory.');
+      }
+
+      if (requestId === directoryRequestId.current) {
+        setDirectoryUsers(users);
+      }
+      return users;
+    } catch (error) {
+      if (requestId === directoryRequestId.current) {
+        setDirectoryError(
+          error?.message || 'Could not load this System Admin directory.'
+        );
+      }
+      throw error;
+    } finally {
+      if (requestId === directoryRequestId.current) {
+        setDirectoryLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (DIRECTORY_SECTION_IDS.has(activeSection)) {
+      loadDirectory(activeSection).catch(() => {});
+    }
+  }, [activeSection, loadDirectory]);
+
+  useEffect(() => {
+    if (activeSection === 'profile') {
+      loadProfile().catch(() => {});
+    }
+  }, [activeSection, loadProfile]);
 
   useEffect(() => {
     loadAll();
@@ -173,38 +260,29 @@ export default function SystemAdminPortal() {
   };
 
   const handleToggleUserStatus = async (target) => {
-    const nextStatus =
-      target.readerCard?.status === 'Suspended' ? 'Active' : 'Suspended';
     try {
-      await accountService.adminUpdateUser(user.email, target.email, {
-        status: nextStatus,
-      });
-      systemAdminService.logActivity(
-        user.email,
-        user.name,
-        `${nextStatus === 'Active' ? 'Activated' : 'Suspended'} account`,
-        target.name
-      );
-      notify(`${target.name} is now ${nextStatus}.`);
-      await loadAll();
-      return true;
+      if (activeSection === 'clients') {
+        await systemAdminDirectoryService.toggleClientStatus(target.id);
+      } else {
+        const nextStatus =
+          target.readerCard?.status === 'Active' ? 'Suspended' : 'Active';
+        await systemAdminDirectoryService.updateAdminStatus(
+          target.id,
+          nextStatus
+        );
+      }
+      await loadDirectory(activeSection);
+      notify(`${target.name} status updated.`);
     } catch (err) {
-      notify(err.message || 'Could not update status.', 'error');
-      return false;
+      notify(err.message || 'Could not update account status.', 'error');
     }
   };
 
   const handleDeleteClient = async (target) => {
     try {
-      await accountService.adminDeleteUser(user.email, target.email);
-      systemAdminService.logActivity(
-        user.email,
-        user.name,
-        'Removed account',
-        target.name
-      );
+      await systemAdminDirectoryService.deleteClient(target.id);
+      await loadDirectory('clients');
       notify(`Removed ${target.name}`);
-      await loadAll();
     } catch (err) {
       notify(err.message || 'Could not remove client.', 'error');
     }
@@ -251,12 +329,16 @@ export default function SystemAdminPortal() {
 
   const handleSaveProfile = async (updates) => {
     try {
-      await updateProfile(updates);
+      await systemAdminProfileService.updateProfile(updates);
+      await loadProfile();
       notify('Administrator profile updated.');
     } catch (err) {
       notify(err.message || 'Could not save profile.', 'error');
     }
   };
+
+  const handleChangePassword = (payload) =>
+    systemAdminProfileService.changePassword(payload);
 
   const activeNav = navItems.find((n) => n.id === activeSection) || navItems[0];
 
@@ -285,16 +367,20 @@ export default function SystemAdminPortal() {
         activeSection === 'reading-admins') && (
         <DirectorySection
           mode={activeSection}
-          users={data.users}
-          orgs={data.oversight.orgs}
+          users={directoryUsers}
+          loading={directoryLoading}
+          error={directoryError}
+          onRetry={() => loadDirectory(activeSection).catch(() => {})}
           onToggleStatus={handleToggleUserStatus}
         />
       )}
       {activeSection === 'clients' && (
         <DirectorySection
           mode="clients"
-          users={data.users}
-          orgs={data.oversight.orgs}
+          users={directoryUsers}
+          loading={directoryLoading}
+          error={directoryError}
+          onRetry={() => loadDirectory('clients').catch(() => {})}
           onToggleStatus={handleToggleUserStatus}
           onDeleteUser={handleDeleteClient}
         />
@@ -322,8 +408,24 @@ export default function SystemAdminPortal() {
       )}
       {activeSection === 'profile' && (
         <ProfileSection
-          user={user}
+          user={
+            profile
+              ? {
+                  ...user,
+                  ...profile,
+                  readerCard: {
+                    ...user?.readerCard,
+                    status: profile.accountStatus,
+                    joinDate: profile.memberSince,
+                  },
+                }
+              : user
+          }
+          loading={profileLoading}
+          loadError={profileError}
+          onRetryProfile={() => loadProfile().catch(() => {})}
           onSaveProfile={handleSaveProfile}
+          onChangePassword={handleChangePassword}
           onNotify={notify}
         />
       )}

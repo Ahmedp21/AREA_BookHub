@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, useCallback, useEffect, useState } from 'react';
 import {
   BadgeCheck,
   BarChart3,
@@ -34,7 +34,35 @@ import {
   OrdersTransactionsSection,
 } from './LibraryAdminOpsSections';
 
-export default function LibraryAdminPortal() {
+function catalogBookStorageKey(libraryId) {
+  return `area_library_admin_created_catalog_books_v1:${encodeURIComponent(String(libraryId))}`;
+}
+
+function readCreatedCatalogBookIds(libraryId) {
+  if (!libraryId || typeof window === 'undefined') return [];
+  try {
+    const stored = window.sessionStorage.getItem(catalogBookStorageKey(libraryId));
+    const ids = JSON.parse(stored || '[]');
+    return Array.isArray(ids) ? [...new Set(ids.map(String))] : [];
+  } catch (err) {
+    console.error('Could not restore recently added catalog books.', err);
+    return [];
+  }
+}
+
+function storeCreatedCatalogBookIds(libraryId, ids) {
+  if (!libraryId || typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(
+      catalogBookStorageKey(libraryId),
+      JSON.stringify([...new Set(ids.map(String))])
+    );
+  } catch (err) {
+    console.error('Could not persist recently added catalog books.', err);
+  }
+}
+
+function LibraryAdminPortalContent() {
   const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
   const { pathname, searchParams, navigate } = useRouter();
@@ -47,9 +75,8 @@ export default function LibraryAdminPortal() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [publicBooks, setPublicBooks] = useState([]);
-  const [publicBooksLoading, setPublicBooksLoading] = useState(false);
-  const [publicBooksError, setPublicBooksError] = useState('');
+  const [createdCatalogBookIds, setCreatedCatalogBookIds] = useState([]);
+  const catalogLibraryId = data?.library?.libraryId;
   const { approvalNotice, dismissApprovalNotice } = useAdminApprovalNotice(
     user,
     isReadOnlyOversight
@@ -79,29 +106,25 @@ export default function LibraryAdminPortal() {
         venueIdParam || user?.assignedLibraryId || 'lib-oakwood',
         { section, account: user }
       );
-      setData(res);
+      const asList = (value) => (Array.isArray(value) ? value : []);
+      setData({
+        ...res,
+        books: asList(res?.books),
+        catalogBooks: asList(res?.catalogBooks),
+        categories: asList(res?.categories),
+        listings: asList(res?.listings),
+        rents: asList(res?.rents),
+        orders: asList(res?.orders),
+        activity: asList(res?.activity),
+        monthlyTrend: asList(res?.monthlyTrend),
+        notifications: asList(res?.notifications),
+      });
     } catch (err) {
       setError(err.message || 'Unable to load Library Admin console.');
     } finally {
       setLoading(false);
     }
   }, [section, venueIdParam, user]);
-
-  const loadPublicBooks = useCallback(async () => {
-    setPublicBooksLoading(true);
-    setPublicBooksError('');
-    try {
-      setPublicBooks(await libraryAdminService.loadPublicBooks());
-    } catch (err) {
-      if (err.status === 404) {
-        setPublicBooks([]);
-      } else {
-        setPublicBooksError(err.message || 'Unable to load public books.');
-      }
-    } finally {
-      setPublicBooksLoading(false);
-    }
-  }, []);
 
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
@@ -114,10 +137,25 @@ export default function LibraryAdminPortal() {
   }, [loadData]);
 
   useEffect(() => {
-    if (section === 'catalog') {
-      loadPublicBooks();
-    }
-  }, [section, loadPublicBooks]);
+    if (!catalogLibraryId) return;
+    setCreatedCatalogBookIds(readCreatedCatalogBookIds(catalogLibraryId));
+  }, [catalogLibraryId]);
+
+  useEffect(() => {
+    if (section !== 'catalog' || !catalogLibraryId) return;
+    const listingIds = new Set(
+      (Array.isArray(data?.listings) ? data.listings : []).map((listing) =>
+        String(listing.bookId)
+      )
+    );
+    setCreatedCatalogBookIds((currentIds) => {
+      const pendingIds = currentIds.filter((id) => !listingIds.has(String(id)));
+      if (pendingIds.length !== currentIds.length) {
+        storeCreatedCatalogBookIds(catalogLibraryId, pendingIds);
+      }
+      return pendingIds;
+    });
+  }, [section, catalogLibraryId, data?.listings]);
 
   if (loading) {
     return (
@@ -285,33 +323,40 @@ export default function LibraryAdminPortal() {
 
       {section === 'catalog' && (
         <BookCatalogSection
-          books={data.books}
-          publicBooks={publicBooks}
-          publicBooksLoading={publicBooksLoading}
-          publicBooksError={publicBooksError}
-          onRetryPublicBooks={loadPublicBooks}
+          books={data.catalogBooks}
           categories={data.categories}
           listings={data.listings}
-          onGetPublicBook={(bookId) =>
-            libraryAdminService.getPublicBookById(bookId)
-          }
+          createdBookIds={createdCatalogBookIds}
           onSaveBook={async (payload, existingId, listingPayload) => {
             if (blockIfReadOnly()) return;
-            await libraryAdminService.saveBook(
+            const result = await libraryAdminService.saveBook(
               payload,
               existingId,
               data.library.libraryId,
               listingPayload,
               user
             );
+            if (!existingId) {
+              const bookId = result?.bookId ?? result?.BookId;
+              if (bookId != null) {
+                const nextIds = [...createdCatalogBookIds, String(bookId)];
+                setCreatedCatalogBookIds([...new Set(nextIds)]);
+                storeCreatedCatalogBookIds(data.library.libraryId, nextIds);
+              }
+            }
             notify(existingId ? 'Book updated' : 'Book added to catalog');
-            await Promise.all([loadData(), loadPublicBooks()]);
+            await loadData();
           }}
           onDeleteBook={async (bookId) => {
             if (blockIfReadOnly()) return;
             await libraryAdminService.deleteBook(bookId, user);
+            const nextIds = createdCatalogBookIds.filter(
+              (id) => String(id) !== String(bookId)
+            );
+            setCreatedCatalogBookIds(nextIds);
+            storeCreatedCatalogBookIds(data.library.libraryId, nextIds);
             notify('Book removed from catalog');
-            await Promise.all([loadData(), loadPublicBooks()]);
+            await loadData();
           }}
         />
       )}
@@ -409,5 +454,34 @@ export default function LibraryAdminPortal() {
 
       {section === 'reports' && <LibraryReportsSection data={data} />}
     </AdminLayout>
+  );
+}
+
+class LibraryAdminErrorBoundary extends Component {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div role="alert" style={{ padding: '2rem', maxWidth: '40rem', margin: '0 auto' }}>
+          <h1>Library Admin content could not be displayed</h1>
+          <p>Please reload the page and try again.</p>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+export default function LibraryAdminPortal() {
+  return (
+    <LibraryAdminErrorBoundary>
+      <LibraryAdminPortalContent />
+    </LibraryAdminErrorBoundary>
   );
 }

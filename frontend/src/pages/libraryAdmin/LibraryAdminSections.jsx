@@ -666,17 +666,20 @@ export function LibraryProfileSection({
 
 /* 3. Book Catalog */
 export function BookCatalogSection({
-  books,
-  publicBooks = [],
-  publicBooksLoading,
-  publicBooksError,
-  onRetryPublicBooks,
-  categories,
-  listings,
+  books = [],
+  categories = [],
+  listings = [],
+  createdBookIds = [],
   onSaveBook,
   onDeleteBook,
-  onGetPublicBook,
 }) {
+  books = Array.isArray(books) ? books : [];
+  categories = Array.isArray(categories) ? categories : [];
+  listings = Array.isArray(listings) ? listings : [];
+  createdBookIds = Array.isArray(createdBookIds)
+    ? createdBookIds.map(String)
+    : [];
+
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [formatFilter, setFormatFilter] = useState('All');
@@ -688,7 +691,6 @@ export function BookCatalogSection({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState('');
   const [deleteError, setDeleteError] = useState('');
-  const [publicBookLoading, setPublicBookLoading] = useState(false);
 
   const [form, setForm] = useState({
     title: '',
@@ -705,34 +707,9 @@ export function BookCatalogSection({
     rentPricePerWeek: '',
   });
 
-  const mergedBooks = useMemo(() => {
-    const libraryBookIds = new Set(books.map((book) => String(book.bookId)));
-    const publicOnlyBooks = publicBooks
-      .filter((book) => !libraryBookIds.has(String(book.bookId)))
-      .map((book) => ({
-        ...book,
-        bookId: String(book.bookId),
-        categoryNames: book.categories,
-        categoryIds: book.categories
-          .map((name) =>
-            categories.find(
-              (category) => category.categoryName.toLowerCase() === name.toLowerCase()
-            )?.categoryId
-          )
-          .filter(Boolean),
-        coverTone: '#526B40',
-        listingStatus: 'Not listed',
-        isPublicOnly: true,
-      }));
-    return [...books, ...publicOnlyBooks];
-  }, [books, publicBooks, categories]);
-
   const getListingStatus = (book) =>
-    book.isPublicOnly
-      ? book.listingStatus
-      : books.find((item) => String(item.bookId) === String(book.bookId))?.listingStatus ||
-        listings.find((listing) => String(listing.bookId) === String(book.bookId))?.status ||
-        'Active';
+    listings.find((listing) => String(listing.bookId) === String(book.bookId))?.status ||
+    'Not listed';
 
   const getCategoryNames = (ids = [], names = []) =>
     names.length
@@ -743,7 +720,14 @@ export function BookCatalogSection({
           .join(', ') || 'Uncategorized';
 
   const filtered = useMemo(() => {
-    const list = mergedBooks.filter((b) => {
+    const listedBookIds = new Set(listings.map((listing) => String(listing.bookId)));
+    const rememberedBookIds = new Set(createdBookIds);
+    const libraryBooks = books.filter(
+      (book) =>
+        listedBookIds.has(String(book.bookId)) ||
+        rememberedBookIds.has(String(book.bookId))
+    );
+    const list = libraryBooks.filter((b) => {
       if (catFilter !== 'All' && !(b.categoryIds || []).includes(catFilter)) return false;
       if (formatFilter !== 'All' && b.digitalOrPhysical !== formatFilter) return false;
       if (statusFilter !== 'All' && getListingStatus(b) !== statusFilter) return false;
@@ -762,7 +746,7 @@ export function BookCatalogSection({
         ? String(a.author).localeCompare(String(b.author))
         : String(a.title).localeCompare(String(b.title))
     );
-  }, [mergedBooks, books, listings, catFilter, formatFilter, statusFilter, search, sortBy]);
+  }, [books, listings, createdBookIds, catFilter, formatFilter, statusFilter, search, sortBy]);
 
   const openAdd = () => {
     setEditingBook(null);
@@ -784,7 +768,7 @@ export function BookCatalogSection({
     setDrawerOpen(true);
   };
 
-  const openEdit = async (book) => {
+  const openEdit = (book) => {
     setEditingBook(book);
     setFormError('');
     setForm({
@@ -796,31 +780,6 @@ export function BookCatalogSection({
       categoryIds: book.categoryIds || [],
     });
     setDrawerOpen(true);
-    if (!book.isPublicOnly || !onGetPublicBook) return;
-
-    setPublicBookLoading(true);
-    try {
-      const details = await onGetPublicBook(book.bookId);
-      const categoryIds = details.categories
-        .map((name) =>
-          categories.find(
-            (category) => category.categoryName.toLowerCase() === name.toLowerCase()
-          )?.categoryId
-        )
-        .filter(Boolean);
-      setForm({
-        title: details.title,
-        author: details.author,
-        description: details.description || '',
-        digitalOrPhysical: details.digitalOrPhysical,
-        url: details.url || '',
-        categoryIds,
-      });
-    } catch (err) {
-      setFormError(err.message || 'Could not load public book details.');
-    } finally {
-      setPublicBookLoading(false);
-    }
   };
 
   const toggleCat = (catId) => {
@@ -979,20 +938,11 @@ export function BookCatalogSection({
         ]}
       />
 
-      {publicBooksLoading && <p role="status">Loading public books…</p>}
-      {publicBooksError && (
-        <div className={styles.card}>
-          <p className={styles.fieldError} role="alert">{publicBooksError}</p>
-          <button type="button" onClick={onRetryPublicBooks} className={styles.btnSecondary}>
-            Retry
-          </button>
-        </div>
-      )}
       <DataTable
         rowKey={(b) => b.bookId}
         rows={filtered}
         emptyIcon={BookOpen}
-        emptyTitle="No books found"
+        emptyTitle="No books yet"
         emptyDescription="Try changing the search text or filters."
         columns={[
           {
@@ -1035,8 +985,6 @@ export function BookCatalogSection({
             </button>
             <button
               type="button"
-              disabled={b.isPublicOnly}
-              title={b.isPublicOnly ? 'This book is not in your library catalog.' : undefined}
               onClick={() => {
                 setDeleteError('');
                 setDeleteTarget(b);
@@ -1063,7 +1011,6 @@ export function BookCatalogSection({
             <button
               type="button"
               onClick={handleSave}
-              disabled={publicBookLoading}
               className={styles.btnPrimary}
             >
               {editingBook ? 'Save Book' : 'Create Book'}
@@ -1071,7 +1018,6 @@ export function BookCatalogSection({
           </>
         }
       >
-        {publicBookLoading && <p role="status">Loading book details…</p>}
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Title *</span>
           <input

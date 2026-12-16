@@ -299,10 +299,19 @@ export function NotificationsSection({ notifications = [], loading = false, onMa
   );
 }
 
-export function ProfileSection({ user, loading = false, onSaveProfile, onNotify }) {
+export function ProfileSection({
+  user,
+  loading = false,
+  loadError = '',
+  onRetryProfile,
+  onSaveProfile,
+  onChangePassword,
+  onNotify,
+}) {
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const [pwOpen, setPwOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -327,7 +336,11 @@ export function ProfileSection({ user, loading = false, onSaveProfile, onNotify 
     e.preventDefault();
     setSavingProfile(true);
     try {
-      await onSaveProfile({ name, phone });
+      if (loadError) {
+        await onRetryProfile?.();
+      } else {
+        await onSaveProfile({ name, phone });
+      }
     } finally {
       setSavingProfile(false);
     }
@@ -352,7 +365,7 @@ export function ProfileSection({ user, loading = false, onSaveProfile, onNotify 
     }
   };
 
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
     if (!currentPassword) {
@@ -371,9 +384,23 @@ export function ProfileSection({ user, loading = false, onSaveProfile, onNotify 
     setPwErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onNotify?.('Password updated');
-    resetPasswordForm();
-    setPwOpen(false);
+    setSavingPassword(true);
+    try {
+      await onChangePassword({
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      });
+      onNotify?.('Password updated successfully.');
+      resetPasswordForm();
+      setPwOpen(false);
+    } catch (error) {
+      setPwErrors({
+        form: error.message || 'Could not update password. Please try again.',
+      });
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   if (loading || !user) {
@@ -480,8 +507,19 @@ export function ProfileSection({ user, loading = false, onSaveProfile, onNotify 
             </div>
 
             <div>
+              {loadError && (
+                <p className={styles.fieldErrorText} role="alert">
+                  {loadError}
+                </p>
+              )}
               <button type="submit" disabled={savingProfile} className={styles.amberPillBtn}>
-                {savingProfile ? 'Saving...' : 'Save Profile'}
+                {savingProfile
+                  ? loadError
+                    ? 'Retrying...'
+                    : 'Saving...'
+                  : loadError
+                    ? 'Retry Profile Load'
+                    : 'Save Profile'}
               </button>
             </div>
           </div>
@@ -647,8 +685,13 @@ export function ProfileSection({ user, loading = false, onSaveProfile, onNotify 
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-              <button type="submit" className={styles.amberPillBtn}>
-                Update Password
+              {pwErrors.form && (
+                <p className={styles.fieldErrorText} role="alert">
+                  {pwErrors.form}
+                </p>
+              )}
+              <button type="submit" disabled={savingPassword} className={styles.amberPillBtn}>
+                {savingPassword ? 'Updating...' : 'Update Password'}
               </button>
               <button
                 type="button"

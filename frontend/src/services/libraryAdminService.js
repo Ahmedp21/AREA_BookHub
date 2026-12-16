@@ -8,13 +8,12 @@ import {
 import {
   apiId,
   mapCategoriesResponse,
+  mapCatalogResponse,
   mapLibraryCatalogResponse,
   mapLibraryProfile,
   mapListingsResponse,
   mapOrdersResponse,
   mapOverview,
-  mapPublicBook,
-  mapPublicBooksResponse,
   mapRentalsOverview,
   toChangePasswordRequest,
   toCreateBookRequest,
@@ -43,13 +42,15 @@ function libraryAdminRequest(path, options = {}) {
   return apiRequest(path, { ...options, auth: true, requireToken: true });
 }
 
-async function loadApiCatalogAndCategories() {
+async function loadApiCatalogAndCategories({ includeUnlisted = false } = {}) {
   const [rawBooks, rawCategories] = await Promise.all([
     libraryAdminRequest('/api/library-admin/catalog'),
     libraryAdminRequest('/api/library-admin/Categories'),
   ]);
   return {
-    books: mapLibraryCatalogResponse(rawBooks),
+    books: includeUnlisted
+      ? mapCatalogResponse(rawBooks)
+      : mapLibraryCatalogResponse(rawBooks),
     categories: mapCategoriesResponse(rawCategories),
   };
 }
@@ -64,6 +65,7 @@ async function loadBackendDashboard(section, libraryId) {
   const data = {
     ...mapOverview(overviewResponse),
     books: [],
+    catalogBooks: [],
     categories: [],
     listings: [],
     rents: [],
@@ -74,9 +76,9 @@ async function loadBackendDashboard(section, libraryId) {
     const rawBooks = await libraryAdminRequest('/api/library-admin/catalog');
     return mapLibraryCatalogResponse(rawBooks);
   };
-  const loadListings = async () => {
+  const loadListings = async ({ includeUnlisted = false } = {}) => {
     const rawListings = await libraryAdminRequest('/api/library-admin/listings');
-    return mapListingsResponse(rawListings);
+    return mapListingsResponse(rawListings, { includeUnlisted });
   };
   const loadRentals = async () => {
     const response = await libraryAdminRequest('/api/library-admin/rentals');
@@ -97,10 +99,16 @@ async function loadBackendDashboard(section, libraryId) {
 
   if (section === 'catalog' || section === 'categories') {
     const [catalogData, listings] = await Promise.all([
-      loadApiCatalogAndCategories(),
-      section === 'catalog' ? loadListings() : Promise.resolve([]),
+      loadApiCatalogAndCategories({ includeUnlisted: section === 'catalog' }),
+      section === 'catalog'
+        ? loadListings({ includeUnlisted: true })
+        : Promise.resolve([]),
     ]);
-    data.books = catalogData.books;
+    if (section === 'catalog') {
+      data.catalogBooks = catalogData.books;
+    } else {
+      data.books = catalogData.books;
+    }
     data.categories = catalogData.categories;
     data.listings = listings;
   } else if (section === 'listings') {
@@ -408,24 +416,15 @@ export const libraryAdminService = {
     return loadApiCatalogAndCategories();
   },
 
-  async loadPublicBooks() {
-    const response = await apiRequest('/api/books', { auth: false });
-    return mapPublicBooksResponse(response);
-  },
-
-  async getPublicBookById(bookId) {
-    const response = await apiRequest(`/api/books/${apiId(bookId, 'book')}`, {
-      auth: false,
-    });
-    return mapPublicBook(response);
-  },
-
   async loadDashboard(
     libraryId = 'lib-oakwood',
     { simulateError = false, section = 'overview', account } = {}
   ) {
     if (isLibraryAdminApiMode(account)) {
       return loadBackendDashboard(section, libraryId);
+    }
+    if (section === 'catalog') {
+      throw new Error('Catalog data requires a backend Library Admin session.');
     }
     await delay(180);
     if (simulateError) {

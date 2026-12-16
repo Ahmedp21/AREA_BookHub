@@ -575,27 +575,12 @@ export function DashboardOverviewSection({ data, onNavigate }) {
   );
 }
 
-function resolveAdminVenueId(adminUser, orgs) {
-  if (adminUser.assignedLibraryId && orgs.some((o) => o.id === adminUser.assignedLibraryId)) {
-    return adminUser.assignedLibraryId;
-  }
-  const hubId = adminUser.assignedHubIds?.[0];
-  if (hubId && orgs.some((o) => o.id === hubId)) {
-    return hubId;
-  }
-  const branch = adminUser.readerCard?.homeBranch;
-  if (branch) {
-    const matched = orgs.find((o) => o.name === branch);
-    if (matched) return matched.id;
-  }
-  return '';
-}
-
 export function DirectorySection({
   mode,
-  users,
-  orgs,
+  users = [],
   loading = false,
+  error = '',
+  onRetry,
   onToggleStatus,
   onDeleteUser,
 }) {
@@ -642,13 +627,9 @@ export function DirectorySection({
           : normalizeHubType(adminUser?.hubAdminType) === HUB_TYPES.READING_SPACE
             ? '/reading-space-admin'
             : '/hobby-hub-admin';
-      const venueId = resolveAdminVenueId(adminUser, orgs);
       const params = new URLSearchParams({
         oversight: 'readonly',
       });
-      if (venueId) {
-        params.set('venueId', venueId);
-      }
       if (adminUser?.id) {
         params.set('adminId', adminUser.id);
       }
@@ -692,7 +673,19 @@ export function DirectorySection({
           </div>
         </div>
 
-        {loading ? (
+        {error ? (
+          <div className={styles.card} role="alert">
+            <p className={styles.sectionSub}>{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={loading}
+              className={styles.outlineBtn}
+            >
+              Retry
+            </button>
+          </div>
+        ) : loading ? (
           <div className={styles.adminGrid2} aria-busy="true">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div key={idx} className={styles.adminSkeleton} />
@@ -714,7 +707,7 @@ export function DirectorySection({
           <div className={styles.adminGrid2}>
             {admins.map((u) => {
               const roleLabel = getUserRoleLabel(u);
-              const status = u.readerCard?.status || 'Active';
+              const status = u.readerCard?.status || '—';
               const isRowBusy = Boolean(inFlightByEmail[u.email]);
 
               return (
@@ -835,7 +828,25 @@ export function DirectorySection({
         subtitle="Registered neighborhood readers, borrowing counts, and account status."
       />
 
-      {list.length === 0 ? (
+      {error ? (
+        <div className={styles.card} role="alert">
+          <p className={styles.sectionSub}>{error}</p>
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={loading}
+            className={styles.outlineBtn}
+          >
+            Retry
+          </button>
+        </div>
+      ) : loading ? (
+        <div className={styles.grid2} aria-busy="true">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className={styles.adminSkeleton} />
+          ))}
+        </div>
+      ) : list.length === 0 ? (
         <div
           className={styles.card}
           style={{
@@ -850,8 +861,9 @@ export function DirectorySection({
       ) : (
         <div className={styles.grid2}>
           {list.map((u) => {
-            const status = u.readerCard?.status || 'Active';
-            const joinDate = u.readerCard?.joinDate || u.joinDate || 'March 14, 2025';
+            const status = u.readerCard?.status || '—';
+            const joinDate = u.readerCard?.joinDate || u.joinDate || '—';
+            const isRowBusy = Boolean(inFlightByEmail[u.email]);
             return (
               <div key={u.email} className={styles.card}>
                 <div className={styles.cardHead}>
@@ -886,10 +898,18 @@ export function DirectorySection({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
                     <button
                       type="button"
-                      onClick={() => onToggleStatus(u)}
+                      disabled={isRowBusy}
+                      onClick={async () => {
+                        setInFlightByEmail((prev) => ({ ...prev, [u.email]: true }));
+                        try {
+                          await onToggleStatus?.(u);
+                        } finally {
+                          setInFlightByEmail((prev) => ({ ...prev, [u.email]: false }));
+                        }
+                      }}
                       className={styles.outlineBtn}
                     >
-                      {status === 'Active' ? 'Suspend' : 'Activate'}
+                      {isRowBusy ? 'Updating...' : status === 'Active' ? 'Suspend' : 'Activate'}
                     </button>
                     <button
                       type="button"
