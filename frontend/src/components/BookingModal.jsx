@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   CheckCircle2,
@@ -13,6 +13,8 @@ import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
 import { formatHour } from '../data/catalog';
+import { hasApiToken } from '../services/apiClient';
+import { readingSpacesService } from '../services/readingSpacesService';
 import styles from './BookingModal.module.css';
 
 function toDateStr(date) {
@@ -36,13 +38,12 @@ function findFirstOpenDate(closedWeekdays) {
 }
 
 export default function BookingModal({ location, onClose }) {
-  const { addToCart, confirmReadingBooking, getBookedHoursForDate, notify } =
-    useArea();
+  const { addToCart, notify } = useArea();
   const { isAuthenticated } = useAuth();
   const { navigate } = useRouter();
 
   const [selectedDate, setSelectedDate] = useState(() =>
-    location ? findFirstOpenDate(location.closedWeekdays) : new Date()
+    location ? findFirstOpenDate(location.closedWeekdays || []) : new Date()
   );
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
@@ -50,19 +51,60 @@ export default function BookingModal({ location, onClose }) {
   const [readers, setReaders] = useState(1);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [bookedHours, setBookedHours] = useState([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
+  const [confirming, setConfirming] = useState(false);
   const [confirmedRecord, setConfirmedRecord] = useState(null);
+  const availabilityRequestId = useRef(0);
 
   useEffect(() => {
     if (!location) return;
-    setSelectedDate(findFirstOpenDate(location.closedWeekdays));
+    setSelectedDate(findFirstOpenDate(location.closedWeekdays || []));
     setStartHour(null);
     setDuration(2);
-    setSpotId(location.spots[0]?.id ?? '');
+    setSpotId(location.spots?.[0]?.id ?? '');
     setReaders(1);
     setNotes('');
     setError('');
     setConfirmedRecord(null);
   }, [location]);
+
+  const dateStr = toDateStr(selectedDate);
+  const selectedSpot =
+    location?.spots?.find((spot) => spot.id === spotId) ?? location?.spots?.[0];
+
+  const loadAvailability = useCallback(async () => {
+    if (!location || !selectedSpot) return;
+    const requestId = availabilityRequestId.current + 1;
+    availabilityRequestId.current = requestId;
+    setAvailabilityLoading(true);
+    setAvailabilityError('');
+    setBookedHours([]);
+    try {
+      const hours = await readingSpacesService.getAvailability(
+        selectedSpot.id,
+        dateStr
+      );
+      if (availabilityRequestId.current === requestId) setBookedHours(hours);
+    } catch (err) {
+      if (availabilityRequestId.current === requestId) {
+        setAvailabilityError(err.message || 'Unable to load slot availability.');
+      }
+    } finally {
+      if (availabilityRequestId.current === requestId) {
+        setAvailabilityLoading(false);
+      }
+    }
+  }, [dateStr, location, selectedSpot]);
+
+  useEffect(() => {
+    if (!location || !selectedSpot) return undefined;
+    loadAvailability();
+    return () => {
+      availabilityRequestId.current += 1;
+    };
+  }, [location, loadAvailability, selectedSpot]);
 
   useEffect(() => {
     if (!location) return undefined;
@@ -89,11 +131,10 @@ export default function BookingModal({ location, onClose }) {
   }, []);
 
   if (!location) return null;
+  if (!location.spots?.length) return null;
 
-  const dateStr = toDateStr(selectedDate);
   const todayStr = toDateStr(new Date());
-  const isClosedDay = location.closedWeekdays.includes(selectedDate.getDay());
-  const bookedHours = getBookedHoursForDate(location.id, dateStr);
+  const isClosedDay = (location.closedWeekdays || []).includes(selectedDate.getDay());
   const allHours = Array.from(
     { length: location.endHour - location.startHour },
     (_, i) => location.startHour + i
@@ -117,7 +158,12 @@ export default function BookingModal({ location, onClose }) {
   })();
 
   const handleSelectHour = (hour) => {
-    if (bookedHours.includes(hour) || isClosedDay) return;
+    if (
+      availabilityLoading ||
+      availabilityError ||
+      bookedHours.includes(hour) ||
+      isClosedDay
+    ) return;
     setError('');
     if (startHour === null) {
       setStartHour(hour);
@@ -135,8 +181,6 @@ export default function BookingModal({ location, onClose }) {
     setDuration(1);
   };
 
-  const selectedSpot =
-    location.spots.find((s) => s.id === spotId) ?? location.spots[0];
   const maxReaders = Math.min(
     location.capacity,
     selectedSpot?.maxSeats ?? location.capacity
@@ -155,7 +199,7 @@ export default function BookingModal({ location, onClose }) {
     if (!val) return;
     const parsed = new Date(`${val}T00:00:00`);
     if (Number.isNaN(parsed.getTime())) return;
-    if (location.closedWeekdays.includes(parsed.getDay())) {
+    if ((location.closedWeekdays || []).includes(parsed.getDay())) {
       setError(`${location.name} is closed on that day of the week.`);
       return;
     }
@@ -165,6 +209,14 @@ export default function BookingModal({ location, onClose }) {
   };
 
   const validateBooking = () => {
+    if (availabilityLoading) {
+      setError('Please wait for the selected seating availability to load.');
+      return false;
+    }
+    if (availabilityError) {
+      setError('Availability could not be loaded. Select the date or seating type to retry.');
+      return false;
+    }
     if (isClosedDay) {
       setError(`${location.name} is closed on this day. Please choose another date.`);
       return false;
@@ -180,23 +232,39 @@ export default function BookingModal({ location, onClose }) {
     return true;
   };
 
-  const handleConfirmNow = () => {
+  const handleConfirmNow = async () => {
+    if (!isAuthenticated) {
+      notify('Sign in first', 'info');
+      return;
+    }
+    if (!hasApiToken()) {
+      setError(
+        'A backend Client session is required to confirm a booking. Sign in with a Client account connected to the BookHub API.'
+      );
+      return;
+    }
     if (!validateBooking()) return;
-    const record = confirmReadingBooking({
-      locationId: location.id,
+    setError('');
+    setConfirming(true);
+    try {
+      const record = await readingSpacesService.confirmBooking({
+      listingId: selectedSpot.id,
+      date: dateStr,
+      startHour,
+      durationHours: duration,
+      readersCount: readers,
       locationName: location.name,
       spotName: selectedSpot.name,
-      dateStr,
-      dateLabel: readableDate,
-      startHour,
-      duration,
-      timeRange: `${formatHour(startHour)} – ${formatHour(startHour + duration)}`,
-      seats: readers,
       total: totalPrice,
-      notes: notes.trim(),
-    });
-    setConfirmedRecord(record);
-    notify(`Booking confirmed at ${location.name}`);
+      });
+      await loadAvailability();
+      setConfirmedRecord(record);
+      notify(`Booking confirmed at ${location.name}`);
+    } catch (err) {
+      setError(err.message || 'Could not confirm this Reading Space booking.');
+    } finally {
+      setConfirming(false);
+    }
   };
 
   const handleAddToCart = () => {
@@ -333,7 +401,7 @@ export default function BookingModal({ location, onClose }) {
                 <div className={styles.dateStrip}>
                   {upcomingDays.map((d) => {
                     const ds = toDateStr(d);
-                    const closed = location.closedWeekdays.includes(d.getDay());
+                    const closed = (location.closedWeekdays || []).includes(d.getDay());
                     const selected = ds === dateStr;
                     return (
                       <button
@@ -344,6 +412,7 @@ export default function BookingModal({ location, onClose }) {
                           setSelectedDate(d);
                           setStartHour(null);
                           setError('');
+                          if (selected && availabilityError) loadAvailability();
                         }}
                         className={`${styles.dateChip} ${
                           selected ? styles.dateChipSelected : ''
@@ -371,8 +440,11 @@ export default function BookingModal({ location, onClose }) {
                   <span>2. Available Time Slots</span>
                 </h3>
                 <p className={styles.helperText}>
-                  Tap a start time, then tap an end slot or adjust duration below.
-                  Booked slots are unavailable.
+                  {availabilityLoading
+                    ? 'Loading booked slots…'
+                    : availabilityError
+                      ? 'Availability is unavailable. Select the date or seating type to retry.'
+                      : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
                 </p>
 
                 <div className={styles.slotsGrid}>
@@ -387,7 +459,7 @@ export default function BookingModal({ location, onClose }) {
                       <button
                         key={hour}
                         type="button"
-                        disabled={isBooked}
+                        disabled={availabilityLoading || Boolean(availabilityError) || isBooked}
                         onClick={() => handleSelectHour(hour)}
                         className={`${styles.slotBtn} ${
                           isBooked ? styles.slotBooked : ''
@@ -454,10 +526,14 @@ export default function BookingModal({ location, onClose }) {
                         key={spot.id}
                         type="button"
                         onClick={() => {
+                          const retryAvailability = active && availabilityError;
                           setSpotId(spot.id);
+                          setStartHour(null);
                           setReaders((r) =>
                             Math.min(r, Math.min(location.capacity, spot.maxSeats))
                           );
+                          setError('');
+                          if (retryAvailability) loadAvailability();
                         }}
                         className={`${styles.spotCard} ${
                           active ? styles.spotCardActive : ''
@@ -525,9 +601,11 @@ export default function BookingModal({ location, onClose }) {
                 />
               </section>
 
-              {error && (
+              {(availabilityError || error) && (
                 <p role="alert" className={styles.errorBox}>
-                  {error}
+                  {availabilityError
+                    ? `${availabilityError} Select the date or seating type to retry.`
+                    : error}
                 </p>
               )}
             </div>
@@ -549,6 +627,7 @@ export default function BookingModal({ location, onClose }) {
                 <button
                   type="button"
                   onClick={handleConfirmNow}
+                  disabled={confirming || availabilityLoading || Boolean(availabilityError)}
                   className={styles.primaryBtn}
                 >
                   Confirm Booking

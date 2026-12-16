@@ -7,7 +7,6 @@ import {
   List,
   Pencil,
   Plus,
-  Repeat,
 } from 'lucide-react';
 import {
   CalendarView,
@@ -191,18 +190,6 @@ export function HubSchedulesSection({
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <button
-            type="button"
-            onClick={() => {
-              const hub = hubs.find((item) => item.hubId === initialHubId) || hubs[0];
-              setBulkForm(createBulkForm(hub, rooms));
-              setBulkOpen(true);
-            }}
-            className={styles.btnSecondary}
-          >
-            <Repeat size={15} aria-hidden="true" />
-            <span>Bulk Recurring Slots</span>
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -645,6 +632,7 @@ export function HubSchedulesSection({
 /* 7. Reservations */
 export function HubReservationsSection({
   bookings,
+  onGetReservationDetails,
   onCancelBooking,
   isReadingSpace = false,
 }) {
@@ -657,6 +645,34 @@ export function HubReservationsSection({
 
   const handleCancel = async (booking) => {
     return onCancelBooking(booking.bookingId);
+  };
+
+  const handleSelectBooking = async (booking) => {
+    setSelected(booking);
+    if (isReadingSpace) return;
+
+    const details = await onGetReservationDetails(booking.bookingId);
+    if (!details) return;
+    setSelected((current) => {
+      if (current?.bookingId !== booking.bookingId) return current;
+      const equipmentNames = new Map(
+        (current.equipmentItems || []).map((item) => [
+          String(item.equipmentId),
+          item.name,
+        ])
+      );
+      return {
+        ...current,
+        ...details,
+        equipmentItems: (details.equipmentItems || []).map((item) => ({
+          ...item,
+          name:
+            equipmentNames.get(String(item.equipmentId)) ||
+            item.name ||
+            `Equipment #${item.equipmentId}`,
+        })),
+      };
+    });
   };
 
   const reservationDates = useMemo(
@@ -773,7 +789,7 @@ export function HubReservationsSection({
             status: b.status,
             raw: b,
           }))}
-          onSelectEvent={(ev) => setSelected(ev.raw)}
+          onSelectEvent={(ev) => handleSelectBooking(ev.raw)}
         />
       ) : (
         <DataTable
@@ -826,7 +842,7 @@ export function HubReservationsSection({
             <>
               <button
                 type="button"
-                onClick={() => setSelected(b)}
+                onClick={() => handleSelectBooking(b)}
                 className={`${styles.btnSecondary} ${styles.btnSm}`}
               >
                 <Eye size={13} aria-hidden="true" />

@@ -26,12 +26,15 @@ export function SellLandingPage() {
  * /sell/new — Protected multi-step wizard for creating or editing a Book + Listed_Book.
  */
 export function SellWizardPage() {
-  const { searchParams } = useRouter();
+  const { searchParams, state } = useRouter();
   const { sellerListings } = useAuth();
 
   const editId = searchParams.get('edit');
+  const routeListing = state?.editListing;
   const existingListing = editId
-    ? sellerListings.find((item) => item.listingId === editId) || null
+    ? routeListing?.listingId === editId
+      ? routeListing
+      : sellerListings.find((item) => item.listingId === editId) || null
     : null;
 
   const prefill = {

@@ -1,14 +1,3 @@
-/**
- * ERD-aligned Hobby Hub Service Layer.
- *
- * Manages:
- * - Hobby_Hub, Room, Hobby_Category, Listed_Booking, Available_Equipment queries
- * - Booking (Hobby_Booking) creation with Available_Places & Available_Equipment.Quantity validation
- * - Booking deletion on cancel (no status column added to Booking; restores Listed_Booking.Available_Places
- *   and Available_Equipment remaining quantity automatically)
- * - Client-side .ics download for reserved sessions
- */
-
 import {
   AVAILABLE_EQUIPMENT,
   HOBBY_CATEGORIES,

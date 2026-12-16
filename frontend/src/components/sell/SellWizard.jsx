@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   RotateCcw,
   Save,
-  Search,
   Send,
 } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
@@ -16,6 +15,7 @@ import {
   SELL_BOOK_CATEGORIES,
   sellService,
 } from '../../services/sellService';
+import { sellBookService } from '../../services/sellBookService.js';
 import WizardStepper from './WizardStepper';
 import styles from './SellWizard.module.css';
 
@@ -25,15 +25,25 @@ const WIZARD_STEPS = [
   { id: 'review', label: 'Review & Publish' },
 ];
 
+function createInitialBookDetails() {
+  return {
+    bookId: '',
+    title: '',
+    author: '',
+    categoryName: SELL_BOOK_CATEGORIES[0].categoryName,
+    digitalOrPhysical: 'Physical',
+    description: '',
+  };
+}
+
 function createInitialForm(prefill = {}) {
   return {
+    ...createInitialBookDetails(),
     bookId: prefill.bookId || '',
     title: prefill.title || '',
     author: prefill.author || '',
     categoryName: prefill.category || SELL_BOOK_CATEGORIES[0].categoryName,
-    digitalOrPhysical: 'Physical',
     url: '',
-    description: '',
     price: '15',
     quantity: 1,
     status: 'Available',
@@ -43,23 +53,38 @@ function createInitialForm(prefill = {}) {
   };
 }
 
+function mapBookFormat(format) {
+  const normalized = String(format || '').trim().toLowerCase();
+  if (normalized.includes('both')) return 'Both';
+  if (normalized.includes('digital')) return 'Digital';
+  return 'Physical';
+}
+
 /**
  * 3-Step Sell / List Book Wizard mapped strictly to Book + Listed_Book under Provider(type='Client').
  */
 export default function SellWizard({ prefill = {}, existingListing = null }) {
-  const { user, submitSellListing, updateSellListing } = useAuth();
+  const { user } = useAuth();
   const { notify } = useArea();
 
   const isEditing = Boolean(existingListing);
   const hasPrefill = Boolean(prefill.title || prefill.author || prefill.bookId);
 
   const [step, setStep] = useState(0);
-  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogBooks, setCatalogBooks] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
+  const [matchedBookLoading, setMatchedBookLoading] = useState(false);
+  const [matchedBookError, setMatchedBookError] = useState('');
+  const matchedBookRequest = useRef(0);
+  const editBookHydrationStarted = useRef(false);
+  const userChangedBookMatch = useRef(false);
   const [formData, setFormData] = useState(() => {
     if (existingListing) {
       return {
         ...createInitialForm(),
         ...existingListing,
+        digitalOrPhysical: mapBookFormat(existingListing.digitalOrPhysical),
         price: String(existingListing.price ?? '15'),
         rentPricePerWeek: String(existingListing.rentPricePerWeek ?? '4'),
         acceptedTerms: true,
@@ -81,10 +106,106 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     () => !isEditing && !hasPrefill && Boolean(user?.email && sellService.loadDraft(user.email))
   );
 
-  const catalogMatches = useMemo(
-    () => sellService.searchCatalogBooks(catalogQuery),
-    [catalogQuery]
-  );
+  useEffect(() => {
+    let active = true;
+    sellBookService
+      .getPublicBooks()
+      .then((books) => {
+        if (active) {
+          setCatalogBooks(books);
+          setCatalogLoading(false);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setCatalogError(error?.message || 'Could not load catalog books.');
+          setCatalogLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      matchedBookRequest.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      !isEditing ||
+      catalogLoading ||
+      editBookHydrationStarted.current ||
+      userChangedBookMatch.current
+    ) {
+      return;
+    }
+
+    editBookHydrationStarted.current = true;
+    if (catalogError) return;
+
+    const normalize = (value) => String(value || '').trim().toLowerCase();
+    const listingBook = catalogBooks.find(
+      (book) =>
+        normalize(book.title) === normalize(existingListing.title) &&
+        normalize(book.author) === normalize(existingListing.author)
+    );
+    if (!listingBook) {
+      setMatchedBookError("Could not find this listing's book in the catalog.");
+      return;
+    }
+
+    const requestId = ++matchedBookRequest.current;
+    setFormData((previous) => ({
+      ...previous,
+      bookId: listingBook.id,
+    }));
+    setMatchedBookLoading(true);
+    sellBookService
+      .getPublicBookById(listingBook.id)
+      .then((book) => {
+        if (requestId !== matchedBookRequest.current || userChangedBookMatch.current) return;
+        setFormData((previous) => ({
+          ...previous,
+          bookId: previous.bookId || listingBook.id,
+          categoryName: previous.categoryName || book.categories[0] || '',
+          url: previous.url || book.url,
+        }));
+      })
+      .catch((error) => {
+        if (requestId !== matchedBookRequest.current || userChangedBookMatch.current) return;
+        setMatchedBookError(
+          error?.status
+            ? `Could not load listing book details (HTTP ${error.status}).`
+            : error?.message || 'Could not load listing book details.'
+        );
+      })
+      .finally(() => {
+        if (requestId === matchedBookRequest.current) {
+          setMatchedBookLoading(false);
+        }
+      });
+  }, [
+    catalogBooks,
+    catalogError,
+    catalogLoading,
+    existingListing,
+    isEditing,
+  ]);
+
+  const databaseCategories = Array.from(
+    new Set(catalogBooks.flatMap((book) => (book.category ? [book.category] : [])))
+  ).sort((a, b) => a.localeCompare(b));
+  const categoryOptions = databaseCategories.length
+    ? databaseCategories.map((categoryName) => ({ categoryId: categoryName, categoryName }))
+    : [...SELL_BOOK_CATEGORIES];
+  if (
+    formData.categoryName &&
+    !categoryOptions.some((category) => category.categoryName === formData.categoryName)
+  ) {
+    categoryOptions.unshift({
+      categoryId: formData.categoryName,
+      categoryName: formData.categoryName,
+    });
+  }
 
   useEffect(() => {
     if (isEditing || submittedListing || !user?.email) return undefined;
@@ -101,6 +222,47 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
       Object.keys(patch).forEach((k) => delete next[k]);
       return next;
     });
+  };
+
+  const handleBookMatchChange = async (event) => {
+    userChangedBookMatch.current = true;
+    const selectedBook = catalogBooks.find((book) => book.id === event.target.value);
+    const requestId = ++matchedBookRequest.current;
+    setMatchedBookError('');
+
+    if (!selectedBook) {
+      setMatchedBookLoading(false);
+      updateFields(createInitialBookDetails());
+      return;
+    }
+
+    setMatchedBookLoading(true);
+    try {
+      const book = await sellBookService.getPublicBookById(selectedBook.id);
+      if (requestId !== matchedBookRequest.current) return;
+
+      const patch = {
+        bookId: book.bookId,
+        title: book.title,
+        author: book.author,
+        digitalOrPhysical: mapBookFormat(book.digitalOrPhysical),
+        description: book.description,
+        url: book.url,
+      };
+      if (book.categories[0]) patch.categoryName = book.categories[0];
+      updateFields(patch);
+    } catch (error) {
+      if (requestId !== matchedBookRequest.current) return;
+      setMatchedBookError(
+        error?.status
+          ? `Could not load book details (HTTP ${error.status}).`
+          : error?.message || 'Could not load book details.'
+      );
+    } finally {
+      if (requestId === matchedBookRequest.current) {
+        setMatchedBookLoading(false);
+      }
+    }
   };
 
   const validateStep = (targetStep) => {
@@ -142,6 +304,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isEditing) return;
     if (!validateStep(2)) return;
     setSubmitting(true);
     setSubmitError('');
@@ -154,15 +317,10 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
           ? Number(formData.rentPricePerWeek)
           : 0,
       };
-      if (isEditing) {
-        const updated = await updateSellListing(existingListing.listingId, payload);
-        setSubmittedListing(updated);
-        notify(`Listed_Book ${updated.listingId} updated`);
-      } else {
-        const created = await submitSellListing(payload);
-        setSubmittedListing(created);
-        notify(`Listed_Book ${created.listingId} published`);
-      }
+      const created = await sellBookService.publish(payload);
+      if (user?.email) sellService.clearDraft(user.email);
+      setSubmittedListing(created);
+      notify(`Listed_Book ${created.listingId} published`);
     } catch (err) {
       setSubmitError(err.message || 'Unable to save your Listed_Book.');
     } finally {
@@ -271,38 +429,40 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
             <div className={styles.catalogBox}>
               <label className={styles.fieldLabel}>
                 <span>Match an existing catalog Book (optional)</span>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Search size={16} aria-hidden="true" style={{ marginTop: 14 }} />
-                  <input
-                    type="search"
-                    value={catalogQuery}
-                    onChange={(e) => setCatalogQuery(e.target.value)}
-                    placeholder="Filter catalog titles or authors..."
-                    className={styles.fieldInput}
-                  />
-                </div>
+                <select
+                  value={formData.bookId || ''}
+                  onChange={handleBookMatchChange}
+                  className={styles.fieldSelect}
+                  aria-label="Match an existing catalog book"
+                >
+                  <option value="">No match (new book)</option>
+                  {catalogBooks.map((book) => (
+                    <option key={book.id} value={book.id}>
+                      {book.title} - {book.author}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <div className={styles.catalogResults}>
-                {catalogMatches.map((bk) => (
-                  <button
-                    key={bk.id}
-                    type="button"
-                    onClick={() =>
-                      updateFields({
-                        bookId: bk.id,
-                        title: bk.title,
-                        author: bk.author,
-                        categoryName: bk.category,
-                        description: bk.summary,
-                      })
-                    }
-                    className={styles.catalogChip}
-                  >
-                    <strong>{bk.title}</strong>
-                    <span>{bk.author}</span>
-                  </button>
-                ))}
-              </div>
+              {catalogLoading && (
+                <span className={styles.errorText} role="status">
+                  Loading books...
+                </span>
+              )}
+              {catalogError && (
+                <span className={styles.errorText} role="alert">
+                  {catalogError} Manual entry is available.
+                </span>
+              )}
+              {matchedBookLoading && (
+                <span className={styles.errorText} role="status">
+                  Loading selected book details...
+                </span>
+              )}
+              {matchedBookError && (
+                <span className={styles.errorText} role="alert">
+                  {matchedBookError}
+                </span>
+              )}
             </div>
 
             <div className={`${styles.formGrid} ${styles.formGridTwo}`}>
@@ -337,7 +497,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                   onChange={(e) => updateFields({ categoryName: e.target.value })}
                   className={styles.fieldSelect}
                 >
-                  {SELL_BOOK_CATEGORIES.map((cat) => (
+                  {categoryOptions.map((cat) => (
                     <option key={cat.categoryId} value={cat.categoryName}>
                       {cat.categoryName}
                     </option>
@@ -534,7 +694,12 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         ) : (
-          <button type="submit" disabled={submitting} className={styles.primaryBtn}>
+          <button
+            type="submit"
+            disabled={submitting || isEditing}
+            title={isEditing ? "Saving edits isn't available yet" : undefined}
+            className={styles.primaryBtn}
+          >
             <Send size={15} aria-hidden="true" />
             <span>
               {submitting

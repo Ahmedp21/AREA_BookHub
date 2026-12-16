@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookCheck, Layers, Plus, Repeat, Search, Tag } from 'lucide-react';
 import AccountLayout from '../components/account/AccountLayout';
 import {
@@ -8,9 +8,8 @@ import {
 import EmptyState from '../components/account/EmptyState';
 import ListingCard from '../components/sell/ListingCard';
 import { useArea } from '../context/AreaContext';
-import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
-import { computeDerivedListingStats } from '../services/sellService';
+import { clientService } from '../services/clientService.js';
 import styles from './AccountSalesPage.module.css';
 
 const FILTER_TABS = [
@@ -20,28 +19,41 @@ const FILTER_TABS = [
 ];
 
 /**
- * /account/sales — Client's Private Seller Listed_Book management with derived
- * read-only counts and deferred-commit Undo removal.
+ * /account/sales — API-backed Client Listed_Book management with deferred-commit
+ * Undo removal.
  */
 export default function AccountSalesPage() {
-  const {
-    sellerListings,
-    salesLoading,
-    salesError,
-    refreshSales,
-    updateSellListing,
-    deleteSellListing,
-  } = useAuth();
   const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
   const { navigate } = useRouter();
 
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
+  const [sellerListings, setSellerListings] = useState([]);
+  const [derivedStats, setDerivedStats] = useState({
+    activeListings: 0,
+    totalCopiesListed: 0,
+    rentableListings: 0,
+  });
+  const [salesLoading, setSalesLoading] = useState(true);
+  const [salesError, setSalesError] = useState('');
 
-  const derivedStats = useMemo(
-    () => computeDerivedListingStats(sellerListings),
-    [sellerListings]
-  );
+  const refreshSales = useCallback(async () => {
+    setSalesLoading(true);
+    setSalesError('');
+    try {
+      const result = await clientService.getMyListings();
+      setSellerListings(result.listings);
+      setDerivedStats(result.stats);
+    } catch (error) {
+      setSalesError(error.message || 'Unable to load your Listed_Books.');
+    } finally {
+      setSalesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshSales();
+  }, [refreshSales]);
 
   const filtered = useMemo(() => {
     return sellerListings.filter((item) => {
@@ -69,7 +81,7 @@ export default function AccountSalesPage() {
         </Link>
       }
     >
-      {/* Derived read-only summary counts computed directly from Listed_Book */}
+      {/* Summary counts returned with the Client's listings */}
       <section className={styles.summaryGrid} aria-label="Derived listing counts">
         <div className={styles.statCard}>
           <span className={styles.statIcon} aria-hidden="true">
@@ -144,7 +156,7 @@ export default function AccountSalesPage() {
 
         {salesLoading ? (
           <AccountSkeleton rows={3} />
-        ) : filtered.length === 0 ? (
+        ) : salesError && sellerListings.length === 0 ? null : filtered.length === 0 ? (
           <EmptyState
             icon={Tag}
             title={
@@ -163,18 +175,52 @@ export default function AccountSalesPage() {
                 key={listing.listingId}
                 listing={listing}
                 pendingRemoval={isPendingRemoval(`listed-book:${listing.listingId}`)}
-                onEdit={(id) => navigate(`/sell/new?edit=${encodeURIComponent(id)}`)}
+                onEdit={(id) => {
+                  const editListing = sellerListings.find(
+                    (item) => item.listingId === id
+                  );
+                  navigate(`/sell/new?edit=${encodeURIComponent(id)}`, {
+                    state: { editListing },
+                  });
+                }}
                 onToggleStatus={async (item) => {
                   const nextStatus = item.status === 'Available' ? 'Paused' : 'Available';
-                  await updateSellListing(item.listingId, { status: nextStatus });
-                  notify(`Listing ${item.listingId} set to ${nextStatus}`);
+                  setSalesLoading(true);
+                  setSalesError('');
+                  try {
+                    await clientService.updateMyListingStatus(
+                      item.listingId,
+                      nextStatus
+                    );
+                    notify(`Listing ${item.listingId} set to ${nextStatus}`);
+                    await refreshSales();
+                  } catch (error) {
+                    setSalesError(error.message || 'Unable to update this listing.');
+                    setSalesLoading(false);
+                    notify(
+                      error.message || 'Unable to update this listing.',
+                      'error'
+                    );
+                  }
                 }}
                 onRemove={(item) => {
                   scheduleUndoableAction({
                     key: `listed-book:${item.listingId}`,
                     label: `Listed_Book "${item.title}" removed`,
                     commit: async () => {
-                      await deleteSellListing(item.listingId);
+                      setSalesLoading(true);
+                      setSalesError('');
+                      try {
+                        await clientService.deleteMyListing(item.listingId);
+                        await refreshSales();
+                      } catch (error) {
+                        setSalesError(error.message || 'Unable to delete this listing.');
+                        setSalesLoading(false);
+                        notify(
+                          error.message || 'Unable to delete this listing.',
+                          'error'
+                        );
+                      }
                     },
                   });
                 }}
