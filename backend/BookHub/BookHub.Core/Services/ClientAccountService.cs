@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using BookHub.Core.Domain.RepositoryContracts;
 using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.SellBook;
 using BookHub.Core.ServiceContracts;
 
 namespace BookHub.Core.Services
@@ -43,7 +44,13 @@ namespace BookHub.Core.Services
                 listedBookId,
                 status);
         }
-
+        public async Task UpdateListedBookAsync(
+    int listedBookId,
+    SellBookRequestDTO request)
+        {
+            await _clientRepository.UpdateListedBookAsync(
+                listedBookId, request);
+        }
         public async Task<bool> DeleteListingAsync(
             Guid clientId,
             int listedBookId)

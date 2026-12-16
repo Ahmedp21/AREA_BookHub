@@ -1,11 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
 using BookHub.Core.Domain.RepositoryContracts;
 using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.SellBook;
 using BookHub.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookHub.Infrastructure.Repositories
@@ -13,10 +16,12 @@ namespace BookHub.Infrastructure.Repositories
     public class ClientAccountRepository: IClientAccountRepository
     {
         private readonly BookHubDbContext _context;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ClientAccountRepository(BookHubDbContext context)
+        public ClientAccountRepository(BookHubDbContext context,IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<AllClientBookingDTO> GetClientBookingsAsync(Guid clientId)
@@ -246,6 +251,68 @@ namespace BookHub.Infrastructure.Repositories
             await _context.SaveChangesAsync();
 
             return true;
+        }
+
+        public async Task UpdateListedBookAsync(
+    int listedBookId,
+    SellBookRequestDTO request)
+        {
+            // 1. Get authenticated user
+            var userId = _httpContextAccessor.HttpContext?
+                .User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!Guid.TryParse(userId, out Guid clientId))
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            // 2. Get provider ID
+            int providerId = await _context.Clients
+                .Where(c => c.ClientId == clientId)
+                .Select(c => c.ProviderId)
+                .FirstOrDefaultAsync();
+
+            if (providerId == 0)
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            // 3. Find listing and verify ownership
+            var listing = await _context.ListedBooks
+                .Include(lb => lb.Book)
+                    .ThenInclude(b => b.Categories)
+                .FirstOrDefaultAsync(lb =>
+                    lb.ListedBookId == listedBookId &&
+                    lb.ProviderId == providerId);
+
+            if (listing == null)
+                throw new KeyNotFoundException("Listing not found.");
+
+            // 4. Update Book information
+            var book = listing.Book;
+
+            book.Title = request.BookTitle;
+            book.Author = request.AuthorName;
+            book.Description = request.Description;
+            book.Url = request.URL;
+            book.DigitalOrPhysical = request.Format;
+
+            // 5. Update Book category
+            var category = await _context.BookCategories
+                .FirstOrDefaultAsync(c =>
+                    c.CategoryName == request.BookCategory);
+
+            if (category == null)
+                throw new KeyNotFoundException("Category not found.");
+
+            book.Categories.Clear();
+            book.Categories.Add(category);
+
+            // 6. Update ListedBook information
+            listing.Status = request.Status;
+            listing.Price = request.SalePrice;
+            listing.Quantity = request.Quantity;
+            listing.RentCapability = request.RentCapability;
+            listing.RentPricePerWeek = request.RentPricePerWeek;
+
+            // 7. Save changes
+            await _context.SaveChangesAsync();
         }
 
 

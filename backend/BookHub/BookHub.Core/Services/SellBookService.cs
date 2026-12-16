@@ -19,7 +19,7 @@ namespace BookHub.Core.Services
             _SellBookRepository = SellBookRepository;
         }
 
-        public async Task<List<BookCatalogDTO>> GetBookCatalogsAsync()
+        public async Task<BookCatalogResponseDTO> GetBookCatalogsAsync()
         {
             return await _SellBookRepository.GetBookCatalogsAsync();
         }

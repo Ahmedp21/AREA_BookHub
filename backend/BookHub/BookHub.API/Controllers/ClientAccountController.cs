@@ -1,5 +1,7 @@
 ﻿using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.SellBook;
 using BookHub.Core.ServiceContracts;
+using BookHub.Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -93,6 +95,43 @@ namespace BookHub.API.Controllers
             catch (Exception ex)
             {
                 return BadRequest(new { message = ex.Message });
+            }
+        }
+        [HttpPut("my-listing/{listedBookId}")]
+        public async Task<IActionResult> UpdateListedBook(
+    int listedBookId,
+    [FromBody] SellBookRequestDTO request)
+        {
+            try
+            {
+                await _clientService.UpdateListedBookAsync(
+                    listedBookId, request);
+
+                return Ok(new
+                {
+                    Message = "Listing updated successfully."
+                });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new
+                {
+                    Message = ex.Message
+                });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new
+                {
+                    Message = ex.Message
+                });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred."
+                });
             }
         }
 

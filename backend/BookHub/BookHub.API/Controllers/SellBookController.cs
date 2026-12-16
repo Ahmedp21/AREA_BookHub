@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace BookHub.API.Controllers
 {
     [Authorize(Roles = "Client")]
-    [Route("api/[controller]")]
+    [Route("api/sell-book")]
     [ApiController]
     public class SellBookController : Controller
     {
@@ -18,7 +18,7 @@ namespace BookHub.API.Controllers
             _SellBookService = SellBookService;
         }
 
-        [HttpGet]
+        [HttpGet("list")]
         [ProducesResponseType(typeof(List<BookCatalogDTO>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetBookCatalogsAsync()
         {
