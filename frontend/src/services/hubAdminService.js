@@ -98,11 +98,22 @@ function mapAdminUser(adminDetails, fallback) {
 }
 
 function toApiEquipmentId(rawId) {
-  const direct = Number(rawId);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const digits = String(rawId ?? '').replace(/\D/g, '');
-  const parsed = digits ? Number(digits) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  const id = Number(rawId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function mapApiEquipmentCatalog(items) {
+  if (!Array.isArray(items)) {
+    throw new Error('The equipment catalog response is invalid.');
+  }
+  return items.map((item) => {
+    const equipmentId = toApiEquipmentId(item?.equipmentId);
+    const name = String(item?.name || '').trim();
+    if (!equipmentId || !name) {
+      throw new Error('The equipment catalog returned an item without a valid ID or name.');
+    }
+    return { equipmentId: String(equipmentId), name };
+  });
 }
 
 async function loadApiDashboard(activeHubId, requiredHubType) {
@@ -310,8 +321,6 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
     assignedHubs,
     rooms,
     scheduleRooms: rooms,
-    // Equipment catalog has no backend endpoint yet; keep the GUI catalog.
-    equipmentCatalog: loadDb().equipmentCatalog || [],
     availableEquipment,
     hobbyCategories,
     listedBookings,
@@ -605,6 +614,15 @@ export const hubAdminService = {
 
   isApiMode() {
     return isHubAdminApiMode();
+  },
+
+  async getEquipmentCatalog() {
+    if (isHubAdminApiMode()) {
+      const items = await apiRequest('/api/HubAdmin/equipment-names');
+      return mapApiEquipmentCatalog(items);
+    }
+    await delay(100);
+    return loadDb().equipmentCatalog || [];
   },
 
   async loadDashboard(
@@ -995,8 +1013,12 @@ export const hubAdminService = {
       const quantity = Number(payload.quantity);
       const pricePerHour = Number(payload.pricePerHour);
       if (existingAvailId) {
+        const availableEquipmentId = toApiEquipmentId(existingAvailId);
+        if (!availableEquipmentId) {
+          throw new Error('Select a valid equipment inventory item.');
+        }
         await apiRequest(
-          `/api/HubAdmin/equipments/${encodeURIComponent(existingAvailId)}`,
+          `/api/HubAdmin/equipments/${availableEquipmentId}`,
           {
             method: 'PUT',
             body: { quantity, pricePerHour },
@@ -1058,6 +1080,40 @@ export const hubAdminService = {
     return db.availableEquipment;
   },
 
+  async deleteAvailableEquipment(hubId, availableEquipmentId) {
+    if (isHubAdminApiMode()) {
+      const id = toApiEquipmentId(availableEquipmentId);
+      if (!id) {
+        throw new Error('Select a valid equipment inventory item.');
+      }
+      await apiRequest(`/api/HubAdmin/equipments/${id}`, { method: 'DELETE' });
+      return true;
+    }
+
+    await delay(130);
+    const db = loadDb();
+    const target = db.availableEquipment.find(
+      (item) => String(item.availableEquipmentId) === String(availableEquipmentId)
+    );
+    if (!target) {
+      throw new Error('Equipment not found.');
+    }
+    const hasBookings = db.bookings.some((booking) =>
+      booking.hubId === hubId &&
+      (booking.equipmentItems || []).some(
+        (item) => String(item.equipmentId) === String(target.equipmentId)
+      )
+    );
+    if (hasBookings) {
+      throw new Error('Cannot delete this equipment because it is referenced by bookings.');
+    }
+    db.availableEquipment = db.availableEquipment.filter(
+      (item) => String(item.availableEquipmentId) !== String(availableEquipmentId)
+    );
+    saveDb(db);
+    return db.availableEquipment;
+  },
+
   async saveListedBooking(hubId, payload, existingId = null) {
     if (isHubAdminApiMode()) {
       const roomName = String(payload.roomName || payload.roomId || '').trim();
@@ -1077,6 +1133,7 @@ export const hubAdminService = {
             body: {
               availablePlaces,
               price: Number.isFinite(price) ? price : 0,
+              date: toDateString(payload.date),
             },
           }
         );
@@ -1272,6 +1329,39 @@ export const hubAdminService = {
     );
     saveDb(db);
     return db.listedBookings;
+  },
+
+  async getReservationDetails(bookingId) {
+    if (isHubAdminApiMode()) {
+      const reservation = await apiRequest(
+        `/api/HubAdmin/reservations/${encodeURIComponent(bookingId)}`
+      );
+      return {
+        bookingId: String(reservation.bookingId),
+        roomName: reservation.roomName || '',
+        clientName: reservation.clientName || '',
+        date: toDateString(reservation.date),
+        startTime: toTimeString(reservation.startTime),
+        endTime: toTimeString(reservation.endTime),
+        totalPrice: Number(reservation.totalPrice) || 0,
+        equipmentItems: (reservation.bookedEquipments || []).map((item) => {
+          const equipmentId = String(item.availableEquipmentId);
+          return {
+            equipmentId,
+            name: `Equipment #${equipmentId}`,
+            bookedQuantity: Number(item.quantity) || 0,
+            pricePerHour: Number(item.pricePerHour) || 0,
+          };
+        }),
+      };
+    }
+
+    await delay(100);
+    const reservation = loadDb().bookings.find(
+      (booking) => String(booking.bookingId) === String(bookingId)
+    );
+    if (!reservation) throw new Error('Booking not found.');
+    return reservation;
   },
 
   async cancelBooking(bookingId) {

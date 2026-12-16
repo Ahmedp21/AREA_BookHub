@@ -428,6 +428,7 @@ namespace BookHub.Infrastructure.Repositories
             return await _context.Equipment
                 .Select(e => new EquipmentNameDTO
                 {
+                    EquipmentId = e.EquipmentId,
                     Name = e.Name
                 })
                 .OrderBy(e => e.Name)
