@@ -199,13 +199,24 @@ export function getCatalogBooks() {
 
   // Include user-created books that don't match an existing catalog Book_ID
   userListings.forEach((ul) => {
-    if (!catalog.some((b) => b.bookId === ul.bookId)) {
+    if (!ul || typeof ul !== 'object') return;
+    const bookId = ul.bookId ?? ul.id;
+    const title = String(ul.title ?? ul.bookName ?? '').trim();
+    const author = String(ul.author ?? ul.authorName ?? '').trim();
+    if (bookId == null || !title) return;
+
+    if (!catalog.some((b) => String(b.bookId) === String(bookId))) {
+      const categories = Array.isArray(ul.categories) ? ul.categories : [];
       catalog.push({
-        bookId: ul.bookId,
-        title: ul.title,
-        author: ul.author,
+        bookId,
+        title,
+        author,
         description: ul.description,
-        categoryName: ul.categoryName || 'Fiction',
+        categoryName:
+          ul.categoryName ??
+          ul.category ??
+          categories.find((category) => String(category ?? '').trim()) ??
+          'Fiction',
         digitalOrPhysical: ul.digitalOrPhysical || 'Physical',
         hasSoftCopy: (ul.digitalOrPhysical || 'Physical') !== 'Physical',
         excerpt: ul.description,
@@ -233,6 +244,8 @@ export function getPublicBookById(bookId) {
 export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   const book = getPublicBookById(bookId);
   if (!book) return [];
+  const bookTitle = String(book.title ?? book.bookName ?? '').trim();
+  const bookAuthor = String(book.author ?? book.authorName ?? '').trim();
 
   const allLibraries = getLibraries();
   const libSources = LIBRARY_LISTINGS.filter((l) => l.bookId === bookId).map((l) => {
@@ -247,8 +260,8 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
     return {
       listingId: l.listingId,
       bookId: l.bookId,
-      bookTitle: book.title,
-      bookAuthor: book.author,
+      bookTitle,
+      bookAuthor,
       digitalOrPhysical: book.digitalOrPhysical,
       coverTone: book.coverTone,
       coverAccent: book.coverAccent,
@@ -270,8 +283,21 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   });
 
   const userSources = getAllPublicUserListedBooks()
-    .filter((ul) => ul.bookId === bookId || ul.title.toLowerCase() === book.title.toLowerCase())
+    .filter((ul) => {
+      if (!ul || typeof ul !== 'object') return false;
+      const userBookId = ul.bookId ?? ul.id;
+      const userBookTitle = String(ul.title ?? ul.bookName ?? '').trim();
+      const sameBookId =
+        userBookId != null && bookId != null && String(userBookId) === String(bookId);
+      const sameTitle =
+        bookTitle &&
+        userBookTitle &&
+        userBookTitle.toLowerCase() === bookTitle.toLowerCase();
+      return Boolean(sameBookId || sameTitle);
+    })
     .map((ul) => {
+      const userTitle = String(ul.title ?? ul.bookName ?? bookTitle).trim();
+      const userAuthor = String(ul.author ?? ul.authorName ?? bookAuthor).trim();
       const outOfStock = ul.status !== 'Available' || Number(ul.quantity || 0) <= 0;
       const disabledReason =
         ul.status === 'Paused'
@@ -282,8 +308,8 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
       return {
         listingId: ul.listingId,
         bookId: book.bookId,
-        bookTitle: book.title,
-        bookAuthor: book.author,
+        bookTitle: userTitle || bookTitle,
+        bookAuthor: userAuthor || bookAuthor,
         digitalOrPhysical: ul.digitalOrPhysical || book.digitalOrPhysical,
         coverTone: ul.coverTone || book.coverTone,
         coverAccent: ul.coverAccent || book.coverAccent,

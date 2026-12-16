@@ -278,14 +278,61 @@ export default function SystemAdminPortal() {
     }
   };
 
+  const handleToggleClientStatus = async (target) => {
+    let updatedClient;
+    try {
+      updatedClient = await systemAdminDirectoryService.toggleClientStatus(
+        target.id
+      );
+    } catch (err) {
+      notify(err.message || 'Could not update client status.', 'error');
+      return false;
+    }
+
+    setDirectoryUsers((current) =>
+      current.map((client) =>
+        String(client.id) === String(updatedClient.id) ? updatedClient : client
+      )
+    );
+    const nextStatus = updatedClient.readerCard?.status;
+    notify(
+      `${target.name} ${
+        nextStatus === 'Suspended' ? 'suspended' : 'activated'
+      }.`
+    );
+
+    try {
+      await loadDirectory('clients');
+    } catch (err) {
+      notify(
+        `Client status updated, but the list could not be refreshed: ${err.message}`,
+        'error'
+      );
+    }
+    return true;
+  };
+
   const handleDeleteClient = async (target) => {
     try {
       await systemAdminDirectoryService.deleteClient(target.id);
-      await loadDirectory('clients');
-      notify(`Removed ${target.name}`);
+      setDirectoryUsers((current) =>
+        current.filter((client) => String(client.id) !== String(target.id))
+      );
+      notify(`Deleted ${target.name}.`);
     } catch (err) {
       notify(err.message || 'Could not remove client.', 'error');
+      return false;
     }
+
+    try {
+      await loadDirectory('clients');
+    } catch (err) {
+      notify(
+        `Client deleted, but the list could not be refreshed: ${err.message}`,
+        'error'
+      );
+    }
+    return true;
   };
 
   const handleVerificationDecision = (id, status, reason) => {
@@ -381,7 +428,7 @@ export default function SystemAdminPortal() {
           loading={directoryLoading}
           error={directoryError}
           onRetry={() => loadDirectory('clients').catch(() => {})}
-          onToggleStatus={handleToggleUserStatus}
+          onToggleStatus={handleToggleClientStatus}
           onDeleteUser={handleDeleteClient}
         />
       )}

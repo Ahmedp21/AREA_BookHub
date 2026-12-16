@@ -37,71 +37,115 @@ function downloadCsv(filename, headers, rows) {
 }
 
 /* 7. Borrowing and Rentals */
+function createInitialRentForm() {
+  return {
+    listingId: '',
+    borrowerName: '',
+    borrowerEmail: '',
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    totalPrice: 4,
+  };
+}
+
 export function BorrowingRentalsSection({
   rents,
   listings,
   books,
   onUpdateRentStatus,
   onCreateRent,
+  onLoadListings,
 }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [listingsLoading, setListingsLoading] = useState(false);
+  const [listingsError, setListingsError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [updatingRentId, setUpdatingRentId] = useState(null);
+  const [rentalListings, setRentalListings] = useState(
+    Array.isArray(listings) ? listings : []
+  );
 
-  const rentableListings = listings.filter((l) => l.rentCapability);
-  const [form, setForm] = useState({
-    listingId: rentableListings[0]?.listingId || '',
-    borrowerName: '',
-    borrowerEmail: '',
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-    totalPrice: rentableListings[0]?.rentPricePerWeek || 4,
-  });
+  const rentableListings = rentalListings.filter(
+    (listing) =>
+      listing.listingId && listing.rentCapability && listing.quantity > 0
+  );
+  const [form, setForm] = useState(createInitialRentForm);
 
   const filtered = useMemo(() => {
-    return rents.filter((r) => {
+    return (Array.isArray(rents) ? rents : []).filter((r) => {
       if (statusFilter !== 'All' && r.status !== statusFilter) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
-        return (
-          r.bookTitle.toLowerCase().includes(q) ||
-          (r.listingId || '').toLowerCase().includes(q) ||
-          r.borrowerName.toLowerCase().includes(q) ||
-          (r.borrowerEmail || '').toLowerCase().includes(q)
+        return [r.bookTitle, r.listingId, r.borrowerName, r.borrowerEmail].some(
+          (value) => String(value || '').toLowerCase().includes(q)
         );
       }
       return true;
     });
   }, [rents, statusFilter, search]);
 
-  const overdueCount = rents.filter((r) => r.status === 'Overdue').length;
+  const overdueCount = (Array.isArray(rents) ? rents : []).filter(
+    (r) => r.status === 'Overdue'
+  ).length;
 
   const handleUpdateStatus = async (rent, nextStatus) => {
+    setUpdatingRentId(rent.rentId);
     try {
       await onUpdateRentStatus(rent, nextStatus);
       setActionError('');
     } catch (err) {
       setActionError(err.message || 'Could not update this rental.');
+    } finally {
+      setUpdatingRentId(null);
     }
   };
 
   const handleCreate = async () => {
+    if (!form.listingId) {
+      setFormError('Select a listing.');
+      return;
+    }
     if (!form.borrowerName.trim() || !form.borrowerEmail.trim()) {
       setFormError('Borrower name and email are required.');
       return;
     }
-    if (form.endDate < form.startDate) {
+    if (!form.startDate || !form.endDate) {
+      setFormError('Start_Date and End_Date are required.');
+      return;
+    }
+    if (form.endDate <= form.startDate) {
       setFormError('End_Date must be after Start_Date.');
       return;
     }
     setFormError('');
+    setSubmitting(true);
     try {
       await onCreateRent(form);
+      setForm(createInitialRentForm());
       setDrawerOpen(false);
     } catch (err) {
       setFormError(err.message || 'Conflict detected.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenDrawer = async () => {
+    setFormError('');
+    setDrawerOpen(true);
+    setListingsLoading(true);
+    setListingsError('');
+    try {
+      const result = await onLoadListings();
+      setRentalListings(Array.isArray(result) ? result : []);
+    } catch (err) {
+      setListingsError(err.message || 'Could not load listings.');
+    } finally {
+      setListingsLoading(false);
     }
   };
 
@@ -116,10 +160,7 @@ export function BorrowingRentalsSection({
         </div>
         <button
           type="button"
-          onClick={() => {
-            setFormError('');
-            setDrawerOpen(true);
-          }}
+          onClick={handleOpenDrawer}
           className={styles.btnPrimary}
         >
           <Plus size={16} aria-hidden="true" />
@@ -179,7 +220,7 @@ export function BorrowingRentalsSection({
       />
 
       <DataTable
-        rowKey={(r) => `${r.borrowerEmail || r.borrowerName}::${r.listingId}::${r.startDate}`}
+        rowKey={(r) => r.rentId || `${r.borrowerEmail || r.borrowerName}::${r.listingId}::${r.startDate}`}
         rows={filtered}
         emptyIcon={CalendarClock}
         emptyTitle="No rental records match"
@@ -226,6 +267,7 @@ export function BorrowingRentalsSection({
                 <button
                   type="button"
                   onClick={() => handleUpdateStatus(r, 'Active')}
+                  disabled={updatingRentId === r.rentId}
                   className={`${styles.btnPrimary} ${styles.btnSm}`}
                 >
                   <Check size={13} aria-hidden="true" />
@@ -234,6 +276,7 @@ export function BorrowingRentalsSection({
                 <button
                   type="button"
                   onClick={() => handleUpdateStatus(r, 'Rejected')}
+                  disabled={updatingRentId === r.rentId}
                   className={`${styles.btnDanger} ${styles.btnSm}`}
                 >
                   <X size={13} aria-hidden="true" />
@@ -245,6 +288,7 @@ export function BorrowingRentalsSection({
               <button
                 type="button"
                 onClick={() => handleUpdateStatus(r, 'Returned')}
+                disabled={updatingRentId === r.rentId}
                 className={`${styles.btnSecondary} ${styles.btnSm}`}
               >
                 <RotateCcw size={13} aria-hidden="true" />
@@ -264,8 +308,13 @@ export function BorrowingRentalsSection({
             <button type="button" onClick={() => setDrawerOpen(false)} className={styles.btnSecondary}>
               Cancel
             </button>
-            <button type="button" onClick={handleCreate} className={styles.btnPrimary}>
-              Confirm Rent
+            <button
+              type="button"
+              onClick={handleCreate}
+              disabled={submitting}
+              className={styles.btnPrimary}
+            >
+              {submitting ? 'Submitting...' : 'Confirm Rent'}
             </button>
           </>
         }
@@ -274,8 +323,11 @@ export function BorrowingRentalsSection({
           <span className={styles.fieldLabel}>Listing (Listed_Book)</span>
           <select
             value={form.listingId}
+            disabled={listingsLoading}
             onChange={(e) => {
-              const l = rentableListings.find((x) => x.listingId === e.target.value);
+              const l = rentableListings.find(
+                (x) => String(x.listingId) === e.target.value
+              );
               setForm({
                 ...form,
                 listingId: e.target.value,
@@ -284,15 +336,34 @@ export function BorrowingRentalsSection({
             }}
             className={styles.fieldControl}
           >
+            <option value="">Select a listing</option>
             {rentableListings.map((l) => {
-              const b = books.find((bk) => bk.bookId === l.bookId);
+              const b = (Array.isArray(books) ? books : []).find(
+                (bk) => String(bk.bookId) === String(l.bookId)
+              );
               return (
                 <option key={l.listingId} value={l.listingId}>
-                  {b?.title || l.bookId} ({l.listingId} · Qty {l.quantity})
+                  {l.bookTitle || b?.title || l.bookId} - {l.listingId} (Available qty: {l.quantity})
                 </option>
               );
             })}
           </select>
+          {listingsLoading && <small>Loading listings...</small>}
+          {!listingsLoading && listingsError && (
+            <p className={styles.fieldError} role="alert">
+              {listingsError}{' '}
+              <button
+                type="button"
+                onClick={handleOpenDrawer}
+                className={styles.btnSecondary}
+              >
+                Retry
+              </button>
+            </p>
+          )}
+          {!listingsLoading && !listingsError && rentableListings.length === 0 && (
+            <small>No rentable, available listings found.</small>
+          )}
         </label>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Borrower Name *</span>
@@ -337,7 +408,11 @@ export function BorrowingRentalsSection({
 }
 
 /* 8. Orders & Transactions (Read-only financial data + cancellation management) */
-export function OrdersTransactionsSection({ orders, onGetOrder, onCancelOrder }) {
+export function OrdersTransactionsSection({
+  orders = [],
+  onGetOrder,
+  onCancelOrder,
+}) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [dateFilter, setDateFilter] = useState('');
@@ -346,6 +421,15 @@ export function OrdersTransactionsSection({ orders, onGetOrder, onCancelOrder })
   const [detailsError, setDetailsError] = useState('');
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelError, setCancelError] = useState('');
+  const orderStatuses = useMemo(
+    () =>
+      [...new Set(
+        (Array.isArray(orders) ? orders : [])
+          .map((order) => String(order?.status || '').trim())
+          .filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b)),
+    [orders]
+  );
 
   const handleOpenOrder = async (order) => {
     setSelectedOrder(order);
@@ -362,15 +446,17 @@ export function OrdersTransactionsSection({ orders, onGetOrder, onCancelOrder })
   };
 
   const filtered = useMemo(() => {
-    return orders.filter((o) => {
+    return (Array.isArray(orders) ? orders : []).filter((o) => {
       if (statusFilter !== 'All' && o.status !== statusFilter) return false;
       if (dateFilter && o.createdAt !== dateFilter) return false;
       if (search.trim()) {
         const q = search.trim().toLowerCase();
-        return (
-          o.orderId.toLowerCase().includes(q) ||
-          o.clientName.toLowerCase().includes(q) ||
-          (o.transaction?.transactionId || '').toLowerCase().includes(q)
+        return [
+          o.orderId,
+          o.clientName,
+          o.transaction?.transactionId,
+        ].some((value) =>
+          String(value || '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -406,9 +492,10 @@ export function OrdersTransactionsSection({ orders, onGetOrder, onCancelOrder })
                 onChange: setStatusFilter,
                 options: [
                   { value: 'All', label: 'All Statuses' },
-                  { value: 'Processing', label: 'Processing' },
-                  { value: 'Completed', label: 'Completed' },
-                  { value: 'Cancelled', label: 'Cancelled' },
+                  ...orderStatuses.map((status) => ({
+                    value: status,
+                    label: status,
+                  })),
                 ],
               },
             ]}
@@ -427,7 +514,7 @@ export function OrdersTransactionsSection({ orders, onGetOrder, onCancelOrder })
         rowKey={(o) => o.orderId}
         rows={filtered}
         emptyIcon={ShoppingBag}
-        emptyTitle="No orders match your filter"
+        emptyTitle="No orders found"
         columns={[
           {
             key: 'orderId',

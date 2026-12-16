@@ -416,6 +416,14 @@ export const libraryAdminService = {
     return loadApiCatalogAndCategories();
   },
 
+  async loadRentalListings(account) {
+    if (!isLibraryAdminApiMode(account)) {
+      throw new Error('Listing data requires a backend Library Admin session.');
+    }
+    const response = await libraryAdminRequest('/api/library-admin/listings');
+    return mapListingsResponse(response);
+  },
+
   async loadDashboard(
     libraryId = 'lib-oakwood',
     { simulateError = false, section = 'overview', account } = {}
@@ -425,6 +433,9 @@ export const libraryAdminService = {
     }
     if (section === 'catalog') {
       throw new Error('Catalog data requires a backend Library Admin session.');
+    }
+    if (section === 'orders') {
+      throw new Error('Orders require a backend Library Admin session.');
     }
     await delay(180);
     if (simulateError) {
@@ -663,10 +674,11 @@ export const libraryAdminService = {
       const rentPrice = rentCapability
         ? Number(listingPayload?.rentPricePerWeek ?? 5)
         : null;
+      const requestedStatus = listingPayload?.status;
       const status =
-        isDigitalOnly || Number(quantity) > 0
-          ? 'Active'
-          : bookPayload.digitalOrPhysical === 'Physical' && Number(quantity) === 0
+        !isDigitalOnly && Number(quantity) === 0
+          ? 'Out of Stock'
+          : requestedStatus === 'Out of Stock'
             ? 'Out of Stock'
             : 'Active';
 
