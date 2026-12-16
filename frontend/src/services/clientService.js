@@ -8,6 +8,13 @@ import {
   toClientListingStatus,
 } from './clientListingsAdapters.js';
 import { adaptClientBookingsResponse } from './clientBookingsAdapters.js';
+import {
+  adaptClientReceipt,
+  adaptClientReceiptsResponse,
+  adaptClientRental,
+  adaptClientRentalsResponse,
+  adaptSoftCopyAccess,
+} from './clientLendingsAdapters.js';
 
 const CLIENT_TOKEN_ERROR =
   'A backend Client session is required. Sign in with a Client account connected to the BookHub API.';
@@ -85,5 +92,50 @@ export const clientService = {
     return clientRequest(`/api/ClientAccount/my-listings/${id}`, {
       method: 'DELETE',
     });
+  },
+
+  async getRentals() {
+    const response = await clientRequest('/api/client/lendings/rentals');
+    return adaptClientRentalsResponse(response);
+  },
+
+  async renewRental(rentId) {
+    const id = encodeURIComponent(rentId);
+    const response = await clientRequest(
+      `/api/client/lendings/rentals/${id}/renew`,
+      { method: 'PUT' }
+    );
+    return adaptClientRental(response);
+  },
+
+  async cancelRental(rentId) {
+    const id = encodeURIComponent(rentId);
+    const response = await clientRequest(
+      `/api/client/lendings/rentals/${id}/cancel`,
+      { method: 'PUT' }
+    );
+    return adaptClientRental(response);
+  },
+
+  async getSoftCopyAccess(rentId) {
+    const id = encodeURIComponent(rentId);
+    const response = await clientRequest(
+      `/api/client/lendings/rentals/${id}/soft-copy`
+    );
+    return adaptSoftCopyAccess(response);
+  },
+
+  async getReceipts() {
+    const response = await clientRequest('/api/client/lendings/receipts');
+    return adaptClientReceiptsResponse(response);
+  },
+
+  async cancelLendingOrder(orderId) {
+    const id = encodeURIComponent(orderId);
+    const response = await clientRequest(
+      `/api/client/lendings/orders/${id}/cancel`,
+      { method: 'PUT' }
+    );
+    return adaptClientReceipt(response);
   },
 };

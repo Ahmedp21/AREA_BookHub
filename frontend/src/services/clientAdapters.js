@@ -48,6 +48,9 @@ export function mapClientProfileResponse(response, currentUser = {}) {
     accountStatus: String(status || fallback.accountStatus || ''),
     readerCard: {
       ...(fallback.readerCard || {}),
+      memberId: String(
+        clientId || fallback.readerCard?.memberId || fallback.id || ''
+      ),
       status: String(status || fallback.readerCard?.status || ''),
     },
   };

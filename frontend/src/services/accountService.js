@@ -22,6 +22,7 @@ import {
   tryBackendLogin,
   tryBackendRegister,
 } from './apiClient.js';
+import { clientService } from './clientService.js';
 
 export function makeRentCompositeKey(clientEmail, listingId, startDate) {
   return `${String(clientEmail || '').trim().toLowerCase()}::${String(listingId || '')}::${String(startDate || '').slice(0, 10)}`;
@@ -665,6 +666,21 @@ function formatReadableNameFromEmail(email) {
     .join(' ');
 }
 
+function normalizeApiAccountReaderCard(apiAccount) {
+  if (!apiAccount) return apiAccount;
+  const memberId =
+    String(apiAccount.readerCard?.memberId || '').trim() ||
+    (apiAccount.id ? String(apiAccount.id) : '');
+  if (memberId === apiAccount.readerCard?.memberId) return apiAccount;
+  return {
+    ...apiAccount,
+    readerCard: {
+      ...(apiAccount.readerCard || {}),
+      memberId,
+    },
+  };
+}
+
 export const accountService = {
   getCurrentSessionEmail() {
     return loadSessionEmail();
@@ -676,7 +692,7 @@ export const accountService = {
     if (!email) return null;
     const apiAccount = getStoredApiAccount();
     if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === email) {
-      return apiAccount;
+      return normalizeApiAccountReaderCard(apiAccount);
     }
     const db = loadDatabase();
     const record = db[email];
@@ -1406,11 +1422,21 @@ export const accountService = {
     const key = email.trim().toLowerCase();
     const apiAccount = getStoredApiAccount();
     if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === key) {
+      const db = loadDatabase();
+      const localRecord = db[key];
+      const [apiRentalsResult, apiReceiptsResult] = await Promise.allSettled([
+        clientService.getRentals(),
+        clientService.getReceipts(),
+      ]);
+      const apiRentals =
+        apiRentalsResult.status === 'fulfilled' ? apiRentalsResult.value : [];
+      const apiOrders =
+        apiReceiptsResult.status === 'fulfilled' ? apiReceiptsResult.value : [];
       return {
-        account: apiAccount,
-        bookings: [],
-        orders: [],
-        rentals: [],
+        account: normalizeApiAccountReaderCard(apiAccount),
+        bookings: localRecord?.bookings || [],
+        orders: [...apiOrders, ...(localRecord?.orders || [])],
+        rentals: [...apiRentals, ...(localRecord?.rentals || [])],
       };
     }
     const db = loadDatabase();
@@ -1578,6 +1604,15 @@ export const accountService = {
   async cancelOrder(email, orderId) {
     await delay(160);
     const key = email.trim().toLowerCase();
+    const apiAccount = getStoredApiAccount();
+    const isApiSessionUser =
+      isApiSessionActive() &&
+      String(apiAccount?.email || '').trim().toLowerCase() === key;
+    if (isApiSessionUser && /^\d+$/.test(String(orderId))) {
+      await clientService.cancelLendingOrder(orderId);
+      const dashboard = await this.getAccountDashboard(email);
+      return dashboard.orders;
+    }
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
@@ -1603,6 +1638,16 @@ export const accountService = {
   async cancelPendingRent(email, rentKey) {
     await delay(150);
     const key = email.trim().toLowerCase();
+    const apiAccount = getStoredApiAccount();
+    const isApiSessionUser =
+      isApiSessionActive() &&
+      String(apiAccount?.email || '').trim().toLowerCase() === key;
+    if (isApiSessionUser && String(rentKey).startsWith('api-rent-')) {
+      const rentId = String(rentKey).slice('api-rent-'.length);
+      await clientService.cancelRental(rentId);
+      const dashboard = await this.getAccountDashboard(email);
+      return dashboard.rentals;
+    }
     const db = loadDatabase();
     const record = db[key];
     if (!record) throw new Error('Session expired.');
@@ -1696,6 +1741,26 @@ export const accountService = {
   async renewRent(email, rentKey, { weeks = 1, paymentMethod = 'Card •• 4242' } = {}) {
     await delay(200);
     const key = email.trim().toLowerCase();
+    const apiAccount = getStoredApiAccount();
+    const isApiSessionUser =
+      isApiSessionActive() &&
+      String(apiAccount?.email || '').trim().toLowerCase() === key;
+    if (isApiSessionUser && String(rentKey).startsWith('api-rent-')) {
+      const rentId = String(rentKey).slice('api-rent-'.length);
+      const updated = await clientService.renewRental(rentId);
+      let dashboard = null;
+      try {
+        dashboard = await this.getAccountDashboard(email);
+      } catch {
+        dashboard = null;
+      }
+      return {
+        newRent: updated,
+        newOrder: null,
+        orders: dashboard?.orders || [],
+        rentals: dashboard?.rentals || [updated],
+      };
+    }
     const check = this.checkRenewalEligibility(key, rentKey, weeks);
     if (!check.eligible) {
       throw new Error(check.message);
@@ -1785,8 +1850,44 @@ export const accountService = {
     await delay(220);
     const key = email.trim().toLowerCase();
     const db = loadDatabase();
-    const record = db[key];
-    if (!record) throw new Error('Please sign in before completing checkout.');
+    const apiAccount = getStoredApiAccount();
+    const isApiSessionUser =
+      isApiSessionActive() &&
+      String(apiAccount?.email || '').trim().toLowerCase() === key;
+    let record = db[key];
+    if (!record) {
+      if (!isApiSessionUser) {
+        throw new Error('Please sign in before completing checkout.');
+      }
+      // Backend-authenticated clients do not have a local account record yet.
+      // Create one on checkout so cart Orders/Rentals/Bookings can be recorded.
+      const role =
+        normalizeRole(apiAccount?.role || apiAccount?.userType) || ROLES.CLIENT;
+      record = buildFreshAccountRecord({
+        name:
+          String(apiAccount?.name || '').trim() ||
+          formatReadableNameFromEmail(key),
+        email: apiAccount?.email || email.trim(),
+        phone: apiAccount?.phone || '',
+        password: '',
+        userType: role,
+      });
+      record.account = {
+        ...record.account,
+        ...apiAccount,
+        role,
+        userType: role,
+        readerCard: {
+          ...record.account.readerCard,
+          ...(apiAccount?.readerCard || {}),
+        },
+        preferences: {
+          ...record.account.preferences,
+          ...(apiAccount?.preferences || {}),
+        },
+      };
+      db[key] = record;
+    }
 
     const nowIso = getNowIsoTimestamp();
     const todayIso = getTodayIso();

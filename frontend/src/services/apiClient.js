@@ -216,7 +216,7 @@ function buildAccountFromAuth(auth, { phone = '', hubAdminType } = {}) {
       role === ROLES.HUB_ADMIN ? hubAdminType || HUB_TYPES.HOBBY : undefined,
     backendAccount: true,
     readerCard: {
-      memberId: '',
+      memberId: auth.userId ? String(auth.userId) : '',
       joinDate: '',
       status: 'Active',
       tier: role === ROLES.CLIENT ? '' : role,

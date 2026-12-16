@@ -307,7 +307,12 @@ export function AccountOverviewPage() {
       const response = await clientService.getOverview();
       setClientOverview(mapClientOverviewResponse(response));
     } catch (err) {
-      setClientOverviewError(err.message || 'Unable to load your Client overview.');
+      if (err.status === 404) {
+        // Backend user has no Client profile row yet; keep the local account data as fallback.
+        setClientOverview(null);
+      } else {
+        setClientOverviewError(err.message || 'Unable to load your Client overview.');
+      }
     } finally {
       setClientOverviewLoading(false);
     }
@@ -335,6 +340,10 @@ export function AccountOverviewPage() {
       accountStatus: clientOverview.status || user?.accountStatus,
       readerCard: {
         ...(user?.readerCard || {}),
+        memberId:
+          clientOverview.memberId ||
+          user?.readerCard?.memberId ||
+          (user?.id ? String(user.id) : ''),
         joinDate: clientOverview.registrationDate || user?.readerCard?.joinDate,
         status: clientOverview.status || user?.readerCard?.status,
       },
@@ -984,6 +993,11 @@ export function AccountSettingsPage() {
       setProfile(mappedProfile);
       return mappedProfile;
     } catch (err) {
+      if (err.status === 404) {
+        const fallbackProfile = mapClientProfileResponse({}, fallbackUser);
+        setProfile(fallbackProfile);
+        return fallbackProfile;
+      }
       setProfileError(err.message || 'Unable to load your Client profile.');
       return null;
     } finally {
