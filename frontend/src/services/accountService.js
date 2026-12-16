@@ -29,6 +29,10 @@ export function makeRentCompositeKey(clientEmail, listingId, startDate) {
 
 const ACCOUNTS_KEY = 'area_accounts_db_v1';
 const SESSION_KEY = 'area_auth_session_v1';
+const MOCK_READING_SPACE_ADMIN = {
+  email: 'reading.admin@area.test',
+  password: 'ReadSpace2026!',
+};
 export const SYSTEM_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.SYSTEM_ADMIN];
 export const LIBRARY_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.LIBRARY_ADMIN];
 export const HUB_ADMIN_EMAIL = ADMIN_ENV_EMAILS[ROLES.HUB_ADMIN];
@@ -484,6 +488,43 @@ function removeLegacySeedAccounts(db) {
   return mutated;
 }
 
+function seedMockReadingSpaceAdmin(db) {
+  if (import.meta.env?.DEV !== true) return false;
+
+  const key = MOCK_READING_SPACE_ADMIN.email;
+  let record = db[key];
+  if (!record) {
+    record = buildFreshAccountRecord({
+      name: 'Reading Space Demo Admin',
+      email: key,
+      password: '',
+      userType: ROLES.HUB_ADMIN,
+    });
+    const { salt, hash } = hashPassword(MOCK_READING_SPACE_ADMIN.password);
+    delete record.password;
+    record.passwordSalt = salt;
+    record.passwordHash = hash;
+    db[key] = record;
+  }
+  if (!record.account) return false;
+
+  let mutated = false;
+  const accountValues = {
+    role: ROLES.HUB_ADMIN,
+    userType: ROLES.HUB_ADMIN,
+    hubAdminType: HUB_TYPES.READING_SPACE,
+    assignedHubIds: ['hub-riverside'],
+    approvalStatus: 'Approved',
+  };
+  for (const [field, value] of Object.entries(accountValues)) {
+    if (JSON.stringify(record.account[field]) !== JSON.stringify(value)) {
+      record.account[field] = value;
+      mutated = true;
+    }
+  }
+  return mutated;
+}
+
 function migrateStoredAccountValues(db) {
   let mutated = false;
   for (const record of Object.values(db)) {
@@ -520,6 +561,9 @@ function loadDatabase() {
     const db = raw ? JSON.parse(raw) : {};
     let mutated = false;
     if (removeLegacySeedAccounts(db)) {
+      mutated = true;
+    }
+    if (seedMockReadingSpaceAdmin(db)) {
       mutated = true;
     }
     for (const record of Object.values(db)) {
@@ -641,29 +685,37 @@ export const accountService = {
 
   async signIn({ email, password }) {
     const key = email.trim().toLowerCase();
+    const useLocalDemo =
+      import.meta.env?.DEV === true && key === MOCK_READING_SPACE_ADMIN.email;
 
     // Prefer the real BookHub API when it is reachable. If the backend is down
     // or the account only exists in the local GUI mock database, fall through
     // to the existing localStorage flow below.
     let backendError = null;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-    try {
-      const backendAccount = await tryBackendLogin(email, password, {
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      saveSessionEmail(key);
-      return backendAccount;
-    } catch (err) {
-      backendError = err;
-    } finally {
-      clearTimeout(timeout);
+    if (!useLocalDemo) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      try {
+        const backendAccount = await tryBackendLogin(email, password, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        saveSessionEmail(key);
+        return backendAccount;
+      } catch (err) {
+        backendError = err;
+      } finally {
+        clearTimeout(timeout);
+      }
     }
 
     await delay(260);
     const db = loadDatabase();
     let record = db[key];
+
+    if (useLocalDemo && !record) {
+      throw new Error('The local Reading Space demo account could not be initialized.');
+    }
 
     if (backendError?.status && !record) {
       throw new Error(

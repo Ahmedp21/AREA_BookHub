@@ -50,7 +50,13 @@ function writeListingUiMetadata(listingId, payload) {
 
 function toDateString(value) {
   if (!value) return '';
-  if (typeof value === 'string') return value.slice(0, 10);
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text || text.toLowerCase() === 'undefined' || text.toLowerCase() === 'null') {
+      return '';
+    }
+    return text.slice(0, 10);
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   const year = date.getFullYear();
@@ -62,11 +68,107 @@ function toDateString(value) {
 function toTimeString(value) {
   if (!value) return '';
   const text = String(value);
+  if (text.toLowerCase() === 'undefined' || text.toLowerCase() === 'null') return '';
   const match = text.match(/^(\d{1,2}):(\d{2})/);
   if (match) return `${match[1].padStart(2, '0')}:${match[2]}`;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return text;
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function readBookingField(booking, ...names) {
+  const entries = Object.entries(booking || {});
+  for (const name of names) {
+    const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const entry = entries.find(
+      ([candidate, value]) =>
+        value !== undefined &&
+        value !== null &&
+        candidate.toLowerCase().replace(/[^a-z0-9]/g, '') === key
+    );
+    if (entry) return entry[1];
+  }
+  return undefined;
+}
+
+function normalizeBookingStatus(value) {
+  const status = String(value || '').trim().toLowerCase();
+  if (['cancelled', 'canceled'].includes(status)) return 'Cancelled';
+  if (status === 'pending') return 'Pending';
+  if (['confirmed', 'approved', 'active', 'booked', 'reserved', ''].includes(status)) {
+    return 'Confirmed';
+  }
+  if (['completed', 'complete'].includes(status)) return 'Completed';
+  return String(value);
+}
+
+function normalizeBookingRecord(booking, hubId, equipmentNameById = new Map()) {
+  const bookingId = readBookingField(
+    booking,
+    'bookingId',
+    'reservationId',
+    'id'
+  );
+  const status = readBookingField(
+    booking,
+    'status',
+    'bookingStatus',
+    'reservationStatus'
+  );
+  const equipmentItems = readBookingField(
+    booking,
+    'equipmentItems',
+    'bookedEquipments',
+    'equipmentBookings'
+  );
+
+  return {
+    ...booking,
+    bookingId: bookingId === undefined ? '' : String(bookingId),
+    listingId: String(readBookingField(booking, 'listingId') ?? ''),
+    hubId: String(readBookingField(booking, 'hubId') ?? hubId),
+    clientId: readBookingField(booking, 'clientId'),
+    clientName: String(
+      readBookingField(booking, 'clientName', 'customerName', 'readerName') || ''
+    ),
+    clientEmail: String(
+      readBookingField(booking, 'clientEmail', 'customerEmail', 'email') || ''
+    ),
+    roomName: String(readBookingField(booking, 'roomName', 'room') || ''),
+    date: toDateString(
+      readBookingField(booking, 'date', 'bookingDate', 'reservationDate')
+    ),
+    startTime: toTimeString(
+      readBookingField(booking, 'startTime', 'reservationStartTime')
+    ),
+    endTime: toTimeString(
+      readBookingField(booking, 'endTime', 'reservationEndTime')
+    ),
+    totalPrice:
+      Number(readBookingField(booking, 'totalPrice', 'price', 'amount')) || 0,
+    bookingType: String(
+      readBookingField(booking, 'bookingType', 'bookingSubtype') || 'Hobby_Booking'
+    ),
+    // HubReservationDTO currently omits status; listed reservations are active by default.
+    status: normalizeBookingStatus(status),
+    equipmentItems: Array.isArray(equipmentItems)
+      ? equipmentItems.map((item) => {
+          const equipmentId = String(
+            readBookingField(item, 'equipmentId', 'availableEquipmentId') ?? ''
+          );
+          return {
+            equipmentId,
+            name:
+              equipmentNameById.get(equipmentId) ||
+              readBookingField(item, 'name', 'equipmentName') ||
+              `Equipment #${equipmentId}`,
+            bookedQuantity:
+              Number(readBookingField(item, 'bookedQuantity', 'quantity')) || 0,
+            pricePerHour: Number(readBookingField(item, 'pricePerHour')) || 0,
+          };
+        })
+      : [],
+  };
 }
 
 function offsetDateString(startDate, days) {
@@ -225,33 +327,9 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
     };
   });
 
-  const bookings = (reservationsRaw || []).map((reservation) => ({
-    bookingId: String(reservation.bookingId),
-    listingId: String(reservation.listingId ?? ''),
-    hubId: hub.hubId,
-    clientId: reservation.clientId,
-    roomName: reservation.roomName || '',
-    clientName: reservation.clientName || '',
-    clientEmail: reservation.clientEmail || '',
-    date: toDateString(reservation.date),
-    startTime: toTimeString(reservation.startTime),
-    endTime: toTimeString(reservation.endTime),
-    totalPrice: Number(reservation.totalPrice) || 0,
-    bookingType: reservation.bookingType || 'Hobby_Booking',
-    // HubReservationDTO does not expose status yet; the Hub Admin cancel
-    // endpoint only allows confirmed reservations, so surface that state.
-    status: reservation.status || 'Confirmed',
-    equipmentItems: (reservation.bookedEquipments || []).map((item) => {
-      const equipmentKey = String(item.availableEquipmentId);
-      return {
-        equipmentId: equipmentKey,
-        name:
-          equipmentNameById.get(equipmentKey) || `Equipment #${equipmentKey}`,
-        bookedQuantity: Number(item.quantity) || 0,
-        pricePerHour: Number(item.pricePerHour) || 0,
-      };
-    }),
-  }));
+  const bookings = (reservationsRaw || []).map((reservation) =>
+    normalizeBookingRecord(reservation, hub.hubId, equipmentNameById)
+  );
 
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const trendByDate = new Map();
@@ -339,13 +417,69 @@ function offsetDate(days) {
   return d.toISOString().slice(0, 10);
 }
 
+function createReadingSpaceDemoBookings() {
+  return [
+    {
+      bookingId: 'BK-RS-101',
+      listingId: 'LB-401',
+      hubId: 'hub-riverside',
+      roomId: 'rm-4',
+      roomName: 'Mezzanine Quiet Bay',
+      clientName: 'Amina Hassan',
+      clientEmail: 'amina.hassan@example.test',
+      date: offsetDate(4),
+      startTime: '09:00',
+      endTime: '11:00',
+      totalPrice: 18,
+      bookingType: 'Reading_Space_Booking',
+      status: 'Confirmed',
+      equipmentItems: [],
+    },
+    {
+      bookingId: 'BK-RS-102',
+      listingId: 'LB-401',
+      hubId: 'hub-riverside',
+      roomId: 'rm-4',
+      roomName: 'Mezzanine Quiet Bay',
+      clientName: 'Daniel Mercer',
+      clientEmail: 'daniel.mercer@example.test',
+      date: offsetDate(6),
+      startTime: '12:00',
+      endTime: '14:00',
+      totalPrice: 18,
+      bookingType: 'Reading_Space_Booking',
+      status: 'Pending',
+      equipmentItems: [],
+    },
+    {
+      bookingId: 'BK-RS-103',
+      listingId: 'LB-401',
+      hubId: 'hub-riverside',
+      roomId: 'rm-4',
+      roomName: 'Mezzanine Quiet Bay',
+      clientName: 'Sofia Chen',
+      clientEmail: 'sofia.chen@example.test',
+      date: offsetDate(8),
+      startTime: '17:00',
+      endTime: '19:00',
+      totalPrice: 18,
+      bookingType: 'Reading_Space_Booking',
+      status: 'Confirmed',
+      equipmentItems: [],
+    },
+  ];
+}
+
 function createInitialHubDb() {
   const today = offsetDate(0);
   const tomorrow = offsetDate(1);
   const day2 = offsetDate(2);
   const day3 = offsetDate(3);
+  const demoReadingSpaceBookings =
+    import.meta.env?.DEV === true ? createReadingSpaceDemoBookings() : [];
 
   return {
+    mockReadingSpaceReservationsSeeded: import.meta.env?.DEV === true,
     hubs: {
       'hub-willow': {
         hubId: 'hub-willow',
@@ -539,6 +673,7 @@ function createInitialHubDb() {
           { equipmentId: 'EQ-05', name: 'Brass Reading Task Lamp', bookedQuantity: 1, pricePerHour: 1 },
         ],
       },
+      ...demoReadingSpaceBookings,
     ],
     notifications: [
       {
@@ -563,15 +698,49 @@ function createInitialHubDb() {
 
 function normalizeDbHubTypes(db) {
   let mutated = false;
-  for (const hub of Object.values(db.hubs || {})) {
+  if (!db.hubs || typeof db.hubs !== 'object') {
+    db.hubs = {};
+    mutated = true;
+  }
+
+  const readingSpaceHubDefaults = createInitialHubDb().hubs['hub-riverside'];
+  if (!db.hubs['hub-riverside']) {
+    db.hubs['hub-riverside'] = { ...readingSpaceHubDefaults };
+    mutated = true;
+  }
+
+  for (const [hubId, hub] of Object.entries(db.hubs)) {
     if (!hub) continue;
-    const hubType = normalizeHubType(hub.hubType);
+    const hubType =
+      hubId === 'hub-riverside'
+        ? HUB_TYPES.READING_SPACE
+        : normalizeHubType(hub.hubType);
     if (hub.hubType !== hubType) {
       hub.hubType = hubType;
       mutated = true;
     }
   }
   return mutated;
+}
+
+function seedMockReadingSpaceBookings(db) {
+  if (
+    import.meta.env?.DEV !== true ||
+    db.mockReadingSpaceReservationsSeeded === true
+  ) {
+    return false;
+  }
+
+  if (!Array.isArray(db.bookings)) db.bookings = [];
+  const hasReadingSpaceBookings = db.bookings.some(
+    (booking) =>
+      String(readBookingField(booking, 'hubId')) === 'hub-riverside'
+  );
+  if (!hasReadingSpaceBookings) {
+    db.bookings.push(...createReadingSpaceDemoBookings());
+  }
+  db.mockReadingSpaceReservationsSeeded = true;
+  return true;
 }
 
 function loadDb() {
@@ -583,7 +752,9 @@ function loadDb() {
       return seed;
     }
     const db = JSON.parse(raw);
-    if (normalizeDbHubTypes(db)) {
+    const changedHubTypes = normalizeDbHubTypes(db);
+    const seededMockBookings = seedMockReadingSpaceBookings(db);
+    if (changedHubTypes || seededMockBookings) {
       localStorage.setItem(HUB_STORAGE_KEY, JSON.stringify(db));
     }
     return db;
@@ -674,7 +845,9 @@ export const hubAdminService = {
         hubName: db.hubs[slot.hubId]?.hubName || '',
         hubType: db.hubs[slot.hubId]?.hubType || '',
       }));
-    const hubBookings = db.bookings.filter((b) => b.hubId === hub.hubId);
+    const hubBookings = db.bookings
+      .filter((booking) => String(readBookingField(booking, 'hubId')) === hub.hubId)
+      .map((booking) => normalizeBookingRecord(booking, hub.hubId));
     const isSeedHub = ['hub-willow', 'hub-riverside'].includes(hub.hubId);
     const hubNotifications = (db.notifications || []).filter(
       (n) => n.hubId === hub.hubId || (isSeedHub && !n.hubId)
@@ -1374,8 +1547,13 @@ export const hubAdminService = {
     }
     await delay(140);
     const db = loadDb();
-    const target = db.bookings.find((b) => b.bookingId === bookingId);
-    if (!target) throw new Error('Booking not found.');
+    const targetRecord = db.bookings.find(
+      (booking) =>
+        String(readBookingField(booking, 'bookingId', 'reservationId', 'id')) ===
+        String(bookingId)
+    );
+    if (!targetRecord) throw new Error('Booking not found.');
+    const target = normalizeBookingRecord(targetRecord, targetRecord.hubId);
 
     if (!['Confirmed', 'Pending'].includes(target.status)) {
       throw new Error('Only pending or confirmed reservations can be cancelled.');
@@ -1388,7 +1566,8 @@ export const hubAdminService = {
     }
 
     db.bookings = db.bookings.map((b) =>
-      b.bookingId === bookingId
+      String(readBookingField(b, 'bookingId', 'reservationId', 'id')) ===
+      String(bookingId)
         ? { ...b, status: 'Cancelled' }
         : b
     );
