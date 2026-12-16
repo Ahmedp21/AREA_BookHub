@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -60,6 +60,10 @@ function mapBookFormat(format) {
   return 'Physical';
 }
 
+function normalizeCategoryName(value) {
+  return String(value ?? '').trim().toLowerCase();
+}
+
 /**
  * 3-Step Sell / List Book Wizard mapped strictly to Book + Listed_Book under Provider(type='Client').
  */
@@ -72,11 +76,10 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
 
   const [step, setStep] = useState(0);
   const [catalogBooks, setCatalogBooks] = useState([]);
+  const [catalogCategories, setCatalogCategories] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
-  const [matchedBookLoading, setMatchedBookLoading] = useState(false);
   const [matchedBookError, setMatchedBookError] = useState('');
-  const matchedBookRequest = useRef(0);
   const editBookHydrationStarted = useRef(false);
   const userChangedBookMatch = useRef(false);
   const [formData, setFormData] = useState(() => {
@@ -106,13 +109,48 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     () => !isEditing && !hasPrefill && Boolean(user?.email && sellService.loadDraft(user.email))
   );
 
+  const databaseCategories = useMemo(() => {
+    const categories = catalogCategories.length
+      ? catalogCategories
+      : catalogBooks.flatMap((book) => book.categories || []);
+    return [...new Set(categories)].sort((a, b) => a.localeCompare(b));
+  }, [catalogBooks, catalogCategories]);
+  const catalogCategoryOptions = useMemo(
+    () =>
+      databaseCategories.length
+        ? databaseCategories.map((categoryName) => ({
+            categoryId: categoryName,
+            categoryName,
+          }))
+        : [...SELL_BOOK_CATEGORIES],
+    [databaseCategories]
+  );
+  const categoryOptions = useMemo(() => {
+    const options = [...catalogCategoryOptions];
+    if (
+      formData.categoryName &&
+      !options.some(
+        (category) =>
+          normalizeCategoryName(category.categoryName) ===
+          normalizeCategoryName(formData.categoryName)
+      )
+    ) {
+      options.unshift({
+        categoryId: formData.categoryName,
+        categoryName: formData.categoryName,
+      });
+    }
+    return options;
+  }, [catalogCategoryOptions, formData.categoryName]);
+
   useEffect(() => {
     let active = true;
     sellBookService
-      .getPublicBooks()
-      .then((books) => {
+      .getCatalog()
+      .then((catalog) => {
         if (active) {
-          setCatalogBooks(books);
+          setCatalogBooks(catalog.books);
+          setCatalogCategories(catalog.categories);
           setCatalogLoading(false);
         }
       })
@@ -125,7 +163,6 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
 
     return () => {
       active = false;
-      matchedBookRequest.current += 1;
     };
   }, []);
 
@@ -142,70 +179,35 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     editBookHydrationStarted.current = true;
     if (catalogError) return;
 
-    const normalize = (value) => String(value || '').trim().toLowerCase();
     const listingBook = catalogBooks.find(
       (book) =>
-        normalize(book.title) === normalize(existingListing.title) &&
-        normalize(book.author) === normalize(existingListing.author)
+        normalizeCategoryName(book.title) === normalizeCategoryName(existingListing.title) &&
+        normalizeCategoryName(book.author) === normalizeCategoryName(existingListing.author)
     );
     if (!listingBook) {
       setMatchedBookError("Could not find this listing's book in the catalog.");
       return;
     }
 
-    const requestId = ++matchedBookRequest.current;
+    const suggestedCategory = listingBook.categories?.[0];
+    const matchingCategory = catalogCategoryOptions.find(
+      (category) =>
+        normalizeCategoryName(category.categoryName) ===
+        normalizeCategoryName(suggestedCategory)
+    );
     setFormData((previous) => ({
       ...previous,
       bookId: listingBook.id,
+      categoryName: previous.categoryName || matchingCategory?.categoryName || '',
     }));
-    setMatchedBookLoading(true);
-    sellBookService
-      .getPublicBookById(listingBook.id)
-      .then((book) => {
-        if (requestId !== matchedBookRequest.current || userChangedBookMatch.current) return;
-        setFormData((previous) => ({
-          ...previous,
-          bookId: previous.bookId || listingBook.id,
-          categoryName: previous.categoryName || book.categories[0] || '',
-          url: previous.url || book.url,
-        }));
-      })
-      .catch((error) => {
-        if (requestId !== matchedBookRequest.current || userChangedBookMatch.current) return;
-        setMatchedBookError(
-          error?.status
-            ? `Could not load listing book details (HTTP ${error.status}).`
-            : error?.message || 'Could not load listing book details.'
-        );
-      })
-      .finally(() => {
-        if (requestId === matchedBookRequest.current) {
-          setMatchedBookLoading(false);
-        }
-      });
   }, [
     catalogBooks,
+    catalogCategoryOptions,
     catalogError,
     catalogLoading,
     existingListing,
     isEditing,
   ]);
-
-  const databaseCategories = Array.from(
-    new Set(catalogBooks.flatMap((book) => (book.category ? [book.category] : [])))
-  ).sort((a, b) => a.localeCompare(b));
-  const categoryOptions = databaseCategories.length
-    ? databaseCategories.map((categoryName) => ({ categoryId: categoryName, categoryName }))
-    : [...SELL_BOOK_CATEGORIES];
-  if (
-    formData.categoryName &&
-    !categoryOptions.some((category) => category.categoryName === formData.categoryName)
-  ) {
-    categoryOptions.unshift({
-      categoryId: formData.categoryName,
-      categoryName: formData.categoryName,
-    });
-  }
 
   useEffect(() => {
     if (isEditing || submittedListing || !user?.email) return undefined;
@@ -224,45 +226,33 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     });
   };
 
-  const handleBookMatchChange = async (event) => {
+  const handleBookMatchChange = (event) => {
     userChangedBookMatch.current = true;
     const selectedBook = catalogBooks.find((book) => book.id === event.target.value);
-    const requestId = ++matchedBookRequest.current;
     setMatchedBookError('');
 
     if (!selectedBook) {
-      setMatchedBookLoading(false);
-      updateFields(createInitialBookDetails());
+      updateFields({
+        bookId: '',
+        title: '',
+        author: '',
+        categoryName: categoryOptions[0]?.categoryName || '',
+      });
       return;
     }
 
-    setMatchedBookLoading(true);
-    try {
-      const book = await sellBookService.getPublicBookById(selectedBook.id);
-      if (requestId !== matchedBookRequest.current) return;
-
-      const patch = {
-        bookId: book.bookId,
-        title: book.title,
-        author: book.author,
-        digitalOrPhysical: mapBookFormat(book.digitalOrPhysical),
-        description: book.description,
-        url: book.url,
-      };
-      if (book.categories[0]) patch.categoryName = book.categories[0];
-      updateFields(patch);
-    } catch (error) {
-      if (requestId !== matchedBookRequest.current) return;
-      setMatchedBookError(
-        error?.status
-          ? `Could not load book details (HTTP ${error.status}).`
-          : error?.message || 'Could not load book details.'
-      );
-    } finally {
-      if (requestId === matchedBookRequest.current) {
-        setMatchedBookLoading(false);
-      }
-    }
+    const suggestedCategory = selectedBook.categories?.[0];
+    const matchingCategory = catalogCategoryOptions.find(
+      (category) =>
+        normalizeCategoryName(category.categoryName) ===
+        normalizeCategoryName(suggestedCategory)
+    );
+    updateFields({
+      bookId: selectedBook.id,
+      title: selectedBook.title,
+      author: selectedBook.author,
+      categoryName: matchingCategory?.categoryName || '',
+    });
   };
 
   const validateStep = (targetStep) => {
@@ -451,11 +441,6 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
               {catalogError && (
                 <span className={styles.errorText} role="alert">
                   {catalogError} Manual entry is available.
-                </span>
-              )}
-              {matchedBookLoading && (
-                <span className={styles.errorText} role="status">
-                  Loading selected book details...
                 </span>
               )}
               {matchedBookError && (

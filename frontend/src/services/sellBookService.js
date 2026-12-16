@@ -40,7 +40,7 @@ async function clientRequest(path, options) {
 
 export const sellBookService = {
   async getCatalog() {
-    const response = await clientRequest('/api/SellBook');
+    const response = await clientRequest('/api/sell-book/list');
     return adaptSellBookCatalog(response);
   },
 
@@ -58,7 +58,7 @@ export const sellBookService = {
 
   async publish(formData) {
     const request = toSellBookRequest(formData);
-    const response = await clientRequest('/api/SellBook/published', {
+    const response = await clientRequest('/api/sell-book/published', {
       method: 'POST',
       body: request,
     });

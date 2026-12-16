@@ -110,20 +110,29 @@ export default function BooksPage() {
 
   const filteredBooks = useMemo(() => {
     return catalogBooks.filter((book) => {
-      const sources = getSourcesForBook(book.bookId, { sortBy: 'price' });
+      if (!book || typeof book !== 'object') return false;
+      const title = String(book.title ?? book.bookName ?? '').trim();
+      const author = String(book.author ?? book.authorName ?? '').trim();
+      const categories = Array.isArray(book.categories) ? book.categories : [];
+      const categoryName = String(
+        book.categoryName ?? book.category ?? categories[0] ?? ''
+      ).trim();
+      if (!title) return false;
+
+      const sources = getSourcesForBook(book.bookId ?? book.id, { sortBy: 'price' });
       const hasRent = sources.some((s) => s.rentCapability);
 
       if (mode === 'read' && book.digitalOrPhysical === 'Physical') return false;
       if (mode === 'buy' && sources.length === 0) return false;
       if (mode === 'borrow' && !hasRent) return false;
 
-      if (category !== 'All' && book.categoryName !== category) return false;
+      if (category !== 'All' && categoryName !== category) return false;
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         return (
-          book.title.toLowerCase().includes(q) ||
-          book.author.toLowerCase().includes(q) ||
-          book.categoryName.toLowerCase().includes(q)
+          title.toLowerCase().includes(q) ||
+          author.toLowerCase().includes(q) ||
+          categoryName.toLowerCase().includes(q)
         );
       }
       return true;
