@@ -8,10 +8,13 @@ import {
 } from '../data/hobbyData.js';
 import { formatDateShort } from '../utils/clock.js';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation.js';
-import { venueRegistry } from './venueRegistry.js';
+import { apiRequest, getApiToken } from './apiClient.js';
+import { parseOpeningHoursRange, venueRegistry } from './venueRegistry.js';
 
 const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
 const HUB_ADMIN_DB_KEY = 'area_hub_admin_db_v1';
+
+let apiCatalog = null;
 
 function readHubAdminDbSafe() {
   try {
@@ -84,156 +87,925 @@ function hoursOverlap(startA, durA, startB, durB) {
   return startA < startB + durB && startB < startA + durA;
 }
 
+function readField(source, name) {
+  if (!source || typeof source !== 'object') return undefined;
+  const key = Object.keys(source).find(
+    (candidate) => candidate.toLowerCase() === name.toLowerCase()
+  );
+  return key ? source[key] : undefined;
+}
+
+function normalized(value) {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+function slugify(value) {
+  return normalized(value)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'category';
+}
+
+function toFiniteNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function toPositiveInt(value) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+function parseTimeHourValue(value) {
+  const match = String(value || '').match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return hour + minute / 60;
+}
+
+const DAY_INDEX = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+
+function parseClosedWeekdays(openingHours, fallback = []) {
+  const text = String(openingHours || '').trim();
+  if (!text) return fallback;
+  if (/^daily\b/i.test(text)) return [];
+  const match = text.match(
+    /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s*[-–]\s*(Sun|Mon|Tue|Wed|Thu|Fri|Sat)/i
+  );
+  if (!match) return fallback;
+  const start = DAY_INDEX[match[1].slice(0, 3).toLowerCase()];
+  const end = DAY_INDEX[match[2].slice(0, 3).toLowerCase()];
+  if (start === undefined || end === undefined) return fallback;
+  const closed = [];
+  for (let day = 0; day < 7; day += 1) {
+    const isOpen =
+      start <= end
+        ? day >= start && day <= end
+        : day >= start || day <= end;
+    if (!isOpen) closed.push(day);
+  }
+  return closed;
+}
+
+function categoryIconForName(name) {
+  const value = normalized(name);
+  if (value.includes('paint') || value.includes('art')) return 'Palette';
+  if (value.includes('photo')) return 'Palette';
+  if (value.includes('music')) return 'Sparkles';
+  if (
+    value.includes('pottery') ||
+    value.includes('clay') ||
+    value.includes('ceramic')
+  ) {
+    return 'Sparkles';
+  }
+  if (
+    value.includes('knit') ||
+    value.includes('textile') ||
+    value.includes('handcraft') ||
+    value.includes('craft') ||
+    value.includes('sew')
+  ) {
+    return 'Scissors';
+  }
+  if (
+    value.includes('writ') ||
+    value.includes('callig') ||
+    value.includes('read') ||
+    value.includes('book')
+  ) {
+    return 'PenTool';
+  }
+  if (
+    value.includes('game') ||
+    value.includes('chess') ||
+    value.includes('puzzle')
+  ) {
+    return 'Puzzle';
+  }
+  return 'Sparkles';
+}
+
+function buildApiCategories(rawCategories, rawHubs) {
+  const names = [];
+  const pushName = (value) => {
+    const name = String(value ?? '').trim();
+    if (name && !names.some((existing) => normalized(existing) === normalized(name))) {
+      names.push(name);
+    }
+  };
+
+  if (Array.isArray(rawCategories)) {
+    rawCategories.forEach((item) => {
+      const name =
+        typeof item === 'string'
+          ? item
+          : readField(item, 'categoryName') ?? readField(item, 'name');
+      pushName(name);
+    });
+  }
+
+  if (Array.isArray(rawHubs)) {
+    rawHubs.forEach((hub) => {
+      const hubCategories = readField(hub, 'hobbyCategories');
+      if (Array.isArray(hubCategories)) hubCategories.forEach(pushName);
+    });
+  }
+
+  return names.map((name) => {
+    const local = HOBBY_CATEGORIES.find(
+      (category) => normalized(category.name) === normalized(name)
+    );
+    return {
+      categoryId: local?.categoryId || `api-cat-${slugify(name)}`,
+      name,
+      description:
+        local?.description ||
+        `Explore ${name} classes, tools, and studio sessions at AREA Hobby Hubs.`,
+      icon: local?.icon || categoryIconForName(name),
+      attachedHubIds: local?.attachedHubIds || [],
+    };
+  });
+}
+
+function mapApiHubs(rawHubs, categories, localHubs) {
+  const categoryIdByName = new Map(
+    categories.map((category) => [normalized(category.name), category.categoryId])
+  );
+
+  return rawHubs.map((rawHub) => {
+    const apiHubId = toPositiveInt(readField(rawHub, 'hubId'));
+    if (!apiHubId) {
+      throw new Error('The Hobby Hub endpoint returned a hub without a valid ID.');
+    }
+    const hubName =
+      String(readField(rawHub, 'hubName') || '').trim() ||
+      `Hobby Hub #${apiHubId}`;
+    const rawLocations = readField(rawHub, 'locations');
+    const locations = Array.isArray(rawLocations)
+      ? rawLocations.map((location) => String(location || '').trim()).filter(Boolean)
+      : [];
+    const localHub = localHubs.find(
+      (hub) => normalized(hub.hubName) === normalized(hubName)
+    );
+    const openingHours =
+      String(readField(rawHub, 'openingHours') || '').trim() ||
+      localHub?.openingHours ||
+      '';
+    const { startHour, endHour } = parseOpeningHoursRange(openingHours);
+    const rawCategoryNames = readField(rawHub, 'hobbyCategories');
+    const hobbyCategoryIds = (Array.isArray(rawCategoryNames) ? rawCategoryNames : [])
+      .map((name) => categoryIdByName.get(normalized(name)))
+      .filter(Boolean);
+    const availableRoomsCount = toFiniteNumber(
+      readField(rawHub, 'availableRoomsCount'),
+      0
+    );
+    const availableEquipmentCount = toFiniteNumber(
+      readField(rawHub, 'availableEquipmentCount'),
+      0
+    );
+
+    return {
+      apiHubId,
+      hubId: String(apiHubId),
+      hubName,
+      phone: String(readField(rawHub, 'phone') || localHub?.phone || ''),
+      openingHours,
+      location: locations.join(', ') || localHub?.location || '',
+      locations: locations.length
+        ? locations
+        : localHub?.locations || [localHub?.location].filter(Boolean),
+      hubType: localHub?.hubType || 'Hobby Hub',
+      summary:
+        localHub?.summary ||
+        `Creative studio space with ${availableRoomsCount} available room(s) and ${availableEquipmentCount} equipment kit(s).`,
+      startHour,
+      endHour,
+      closedWeekdays: parseClosedWeekdays(
+        openingHours,
+        localHub?.closedWeekdays || []
+      ),
+      hobbyCategoryIds,
+      availableRoomsCount,
+      availableEquipmentCount,
+    };
+  });
+}
+
+function mapApiRooms(rawRooms, hub, localSnapshot) {
+  if (!Array.isArray(rawRooms)) {
+    throw new Error('The Hobby Hub rooms endpoint returned an invalid response.');
+  }
+
+  const localRoomNameById = new Map(
+    localSnapshot.rooms.map((room) => [room.roomId, room.name])
+  );
+  const findLocalListing = (roomName) => {
+    const byHubAndName = localSnapshot.listedBookings.find(
+      (listing) =>
+        normalized(localRoomNameById.get(listing.roomId)) === normalized(roomName) &&
+        normalized(listing.hubName) === normalized(hub.hubName)
+    );
+    return (
+      byHubAndName ||
+      localSnapshot.listedBookings.find(
+        (listing) =>
+          normalized(localRoomNameById.get(listing.roomId)) === normalized(roomName)
+      ) ||
+      null
+    );
+  };
+
+  const rooms = [];
+  const listings = [];
+
+  rawRooms.forEach((rawRoom) => {
+    const listingId = toPositiveInt(readField(rawRoom, 'listingId'));
+    if (!listingId) {
+      throw new Error(
+        'The Hobby Hub rooms endpoint returned a room without a valid listing ID.'
+      );
+    }
+    const roomName =
+      String(readField(rawRoom, 'roomName') || '').trim() ||
+      `Studio Room #${listingId}`;
+    const capacity = toFiniteNumber(readField(rawRoom, 'capacity'), 0);
+    const pricePerHour = toFiniteNumber(readField(rawRoom, 'pricePerHour'), 0);
+    const availablePlaces = toFiniteNumber(
+      readField(rawRoom, 'availablePlaces'),
+      0
+    );
+    const localListing = findLocalListing(roomName);
+    const roomId = String(listingId);
+
+    rooms.push({
+      roomId,
+      listingId: roomId,
+      hubId: hub.hubId,
+      name: roomName,
+      capacity,
+      pricePerHour,
+      availablePlaces,
+      hubName: hub.hubName,
+    });
+
+    listings.push({
+      listingId: roomId,
+      hubId: hub.hubId,
+      roomId,
+      type: localListing?.type || 'Studio Room',
+      availablePlaces,
+      pricePerHour,
+      description:
+        localListing?.description ||
+        `Bookable studio room (${roomName}) at ${hub.hubName}.`,
+      hobbyCategoryIds: localListing?.hobbyCategoryIds?.length
+        ? localListing.hobbyCategoryIds
+        : hub.hobbyCategoryIds,
+      roomName,
+      roomCapacity: capacity,
+      hubName: hub.hubName,
+      hubLocation: hub.location,
+      hubPhone: hub.phone,
+      openingHours: hub.openingHours,
+    });
+  });
+
+  return { rooms, listings };
+}
+
+function getLocalHubs() {
+  return venueRegistry.mergeHubs(HOBBY_HUBS);
+}
+
+function getLocalRooms(hubs = getLocalHubs()) {
+  const adminDb = readHubAdminDbSafe();
+  const map = new Map(HOBBY_ROOMS.map((room) => [room.roomId, room]));
+  const activeHubIds = new Set(hubs.map((hub) => hub.hubId));
+  (adminDb?.rooms || []).forEach((room) => {
+    if (activeHubIds.has(room.hubId)) {
+      map.set(room.roomId, { ...(map.get(room.roomId) || {}), ...room });
+    }
+  });
+  return Array.from(map.values());
+}
+
+function getLocalListedBookings(hubs = getLocalHubs(), rooms = getLocalRooms(hubs)) {
+  const adminDb = readHubAdminDbSafe();
+  const map = new Map(
+    HOBBY_LISTED_BOOKINGS.map((listing) => [listing.listingId, listing])
+  );
+  const activeHubIds = new Set(hubs.map((hub) => hub.hubId));
+  (adminDb?.listedBookings || []).forEach((listing) => {
+    if (activeHubIds.has(listing.hubId) && listing.status !== 'Closed') {
+      const previous = map.get(listing.listingId) || {};
+      map.set(listing.listingId, {
+        ...previous,
+        ...listing,
+        pricePerHour: Number(
+          listing.pricePerHour ?? listing.price ?? previous.pricePerHour ?? 14
+        ),
+        description:
+          listing.description ||
+          previous.description ||
+          `Bookable studio session (${listing.type || 'Studio Bench'}).`,
+        hobbyCategoryIds:
+          listing.hobbyCategoryIds ||
+          previous.hobbyCategoryIds ||
+          ['hc-watercolor', 'hc-writing'],
+      });
+    }
+  });
+
+  return Array.from(map.values()).map((listing) => {
+    const hub = hubs.find((item) => item.hubId === listing.hubId);
+    const room = rooms.find((item) => item.roomId === listing.roomId);
+    return {
+      ...listing,
+      hubName: hub?.hubName || '',
+      hubLocation: hub?.location || '',
+      hubPhone: hub?.phone || '',
+      openingHours: hub?.openingHours || '',
+      roomName: room?.name || '',
+      roomCapacity: room?.capacity ?? listing.availablePlaces,
+    };
+  });
+}
+
+function getLocalEquipmentForHub(hubId) {
+  const adminDb = readHubAdminDbSafe();
+  const map = new Map(
+    AVAILABLE_EQUIPMENT.filter((equipment) => equipment.hubId === hubId).map(
+      (equipment) => [equipment.availableEquipmentId, equipment]
+    )
+  );
+  (adminDb?.availableEquipment || []).forEach((equipment) => {
+    if (equipment.hubId === hubId) {
+      map.set(equipment.availableEquipmentId, {
+        ...(map.get(equipment.availableEquipmentId) || {}),
+        ...equipment,
+      });
+    }
+  });
+  return Array.from(map.values());
+}
+
+function buildLocalCatalog() {
+  const hubs = getLocalHubs();
+  const rooms = getLocalRooms(hubs);
+  const listedBookings = getLocalListedBookings(hubs, rooms);
+  return {
+    categories: HOBBY_CATEGORIES,
+    hubs,
+    rooms,
+    listedBookings,
+  };
+}
+
+function getActiveCatalog() {
+  return apiCatalog || buildLocalCatalog();
+}
+
+async function computeLocalAvailabilitySnapshot({
+  listingId,
+  date: dateStr,
+  startHour = 10,
+  durationHours = 2,
+}) {
+  await delay(80);
+  const db = readDb();
+
+  const listing = hobbyService
+    .getListedBookings()
+    .find((item) => String(item.listingId) === String(listingId));
+  if (!listing) {
+    throw new Error('Listed booking not found.');
+  }
+
+  const allBookings = getAllActiveBookingsRaw(db);
+  const conflictingForListing = allBookings.filter(
+    (booking) =>
+      String(booking.listingId) === String(listingId) &&
+      booking.date === dateStr &&
+      hoursOverlap(booking.startHour, booking.durationHours, startHour, durationHours)
+  );
+
+  // Hobby rooms are reserved as a whole, so any overlapping reservation
+  // makes the entire target time window unavailable.
+  const remainingPlaces =
+    conflictingForListing.length > 0 ? 0 : listing.availablePlaces;
+
+  // Compute per-hour reserved hours across the hub's operating hours
+  const hub = hobbyService
+    .getHubs()
+    .find((item) => String(item.hubId) === String(listing.hubId));
+  const fullHours = [];
+  if (hub) {
+    for (let hour = hub.startHour; hour < hub.endHour; hour += 1) {
+      const hasBooking = allBookings.some(
+        (booking) =>
+          String(booking.listingId) === String(listingId) &&
+          booking.date === dateStr &&
+          hour >= booking.startHour &&
+          hour < booking.startHour + booking.durationHours
+      );
+      if (hasBooking) {
+        fullHours.push(hour);
+      }
+    }
+  }
+
+  const hubEquipment = hobbyService.getEquipmentForHub(listing.hubId).map((equipment) => {
+    const usedQty = allBookings
+      .filter(
+        (booking) =>
+          String(booking.hubId) === String(listing.hubId) &&
+          booking.date === dateStr &&
+          hoursOverlap(
+            booking.startHour,
+            booking.durationHours,
+            startHour,
+            durationHours
+          )
+      )
+      .reduce((sum, booking) => {
+        const match = (booking.equipmentBookings || []).find(
+          (item) =>
+            String(item.availableEquipmentId) ===
+            String(equipment.availableEquipmentId)
+        );
+        return sum + Number(match?.bookedQuantity || 0);
+      }, 0);
+    return {
+      ...equipment,
+      remainingQuantity: Math.max(0, equipment.quantity - usedQty),
+    };
+  });
+
+  return {
+    listingId,
+    availablePlacesTotal: listing.availablePlaces,
+    remainingPlaces,
+    fullHours,
+    equipment: hubEquipment,
+  };
+}
+
+async function fetchApiAvailabilitySnapshot({
+  listingId,
+  date: dateStr,
+  startHour = 10,
+  durationHours = 2,
+}) {
+  const id = toPositiveInt(listingId);
+  if (!id) {
+    throw new Error('The selected room listing does not have a valid backend ID.');
+  }
+  const response = await apiRequest('/api/HobbyHub/rooms/available-slots', {
+    method: 'POST',
+    auth: false,
+    body: {
+      listingId: id,
+      date: String(dateStr || '').slice(0, 10),
+    },
+  });
+
+  if (!response || typeof response !== 'object' || Array.isArray(response)) {
+    throw new Error('The availability endpoint returned an invalid response.');
+  }
+  const rawSlots = readField(response, 'slots');
+  if (!Array.isArray(rawSlots)) {
+    throw new Error('The availability endpoint returned an invalid slots list.');
+  }
+
+  const listing = hobbyService
+    .getListedBookings()
+    .find((item) => String(item.listingId) === String(listingId));
+  const totalPlaces = toFiniteNumber(
+    listing?.roomCapacity ?? listing?.availablePlaces,
+    toFiniteNumber(listing?.availablePlaces, 0)
+  );
+
+  const fullHourSet = new Set();
+  const slots = [];
+  rawSlots.forEach((rawSlot) => {
+    const start = parseTimeHourValue(readField(rawSlot, 'startTime'));
+    if (start === null) return;
+    const parsedEnd = parseTimeHourValue(readField(rawSlot, 'endTime'));
+    const end = parsedEnd !== null && parsedEnd > start ? parsedEnd : start + 1;
+    const availablePlaces = Math.max(
+      0,
+      toFiniteNumber(readField(rawSlot, 'availablePlaces'), 0)
+    );
+    slots.push({ start, end, availablePlaces });
+    // A hobby room is reserved as a whole: any existing reservation for the
+    // slot (or zero remaining capacity) hashes the slot out.
+    const reserved =
+      availablePlaces <= 0 ||
+      (totalPlaces > 0 && availablePlaces < totalPlaces);
+    if (reserved) {
+      for (let hour = Math.floor(start); hour < Math.ceil(end); hour += 1) {
+        fullHourSet.add(hour);
+      }
+    }
+  });
+
+  const requestedStart = Number(startHour);
+  const requestedDuration = Math.max(1, Number(durationHours) || 1);
+  const requestedEnd = requestedStart + requestedDuration;
+  const overlappingSlots = slots.filter(
+    (slot) => slot.start < requestedEnd && slot.end > requestedStart
+  );
+  const remainingPlaces =
+    overlappingSlots.length > 0
+      ? Math.min(...overlappingSlots.map((slot) => slot.availablePlaces))
+      : 0;
+
+  return {
+    listingId: String(listingId),
+    availablePlacesTotal: totalPlaces,
+    remainingPlaces,
+    fullHours: Array.from(fullHourSet).sort((a, b) => a - b),
+    equipment: [],
+    isClosed: slots.length === 0,
+  };
+}
+
+async function createLocalHobbyBooking(
+  email,
+  {
+    listingId,
+    date: dateStr,
+    startHour,
+    durationHours,
+    bookedPlaces = 1,
+    equipmentSelections = [],
+  }
+) {
+  await delay(180);
+  if (!email) throw new Error('Sign in required to create a Hobby Booking.');
+
+  const listing = hobbyService
+    .getListedBookings()
+    .find((item) => String(item.listingId) === String(listingId));
+  if (!listing) throw new Error('Selected booking listing does not exist.');
+  const hub = hobbyService
+    .getHubs()
+    .find((item) => String(item.hubId) === String(listing.hubId));
+  const room = hobbyService
+    .getRooms()
+    .find((item) => String(item.roomId) === String(listing.roomId));
+
+  const db = readDb();
+  const allBookings = getAllActiveBookingsRaw(db);
+
+  const overlapBookings = allBookings.filter(
+    (booking) =>
+      booking.date === dateStr &&
+      hoursOverlap(booking.startHour, booking.durationHours, startHour, durationHours)
+  );
+
+  const roomCapacity = Math.max(
+    1,
+    Number(room?.capacity ?? listing.roomCapacity ?? listing.availablePlaces ?? bookedPlaces) || 1
+  );
+  const hasRoomConflict = overlapBookings.some(
+    (booking) => String(booking.listingId) === String(listingId)
+  );
+  if (hasRoomConflict) {
+    throw new Error(
+      'This room is already reserved for the selected time. Please choose another slot.'
+    );
+  }
+
+  const validatedEquip = [];
+  for (const selection of equipmentSelections) {
+    const qty = Number(selection.bookedQuantity || 0);
+    if (qty <= 0) continue;
+    const availableEquipment = hobbyService
+      .getEquipmentForHub(listing.hubId)
+      .find(
+        (equipment) =>
+          String(equipment.availableEquipmentId) ===
+          String(selection.availableEquipmentId)
+      );
+    if (!availableEquipment) {
+      throw new Error('Invalid equipment item selected for this Hub.');
+    }
+
+    const usedEquipQty = overlapBookings
+      .filter((booking) => String(booking.hubId) === String(listing.hubId))
+      .reduce((sum, booking) => {
+        const item = (booking.equipmentBookings || []).find(
+          (entry) =>
+            String(entry.availableEquipmentId) ===
+            String(availableEquipment.availableEquipmentId)
+        );
+        return sum + Number(item?.bookedQuantity || 0);
+      }, 0);
+
+    const remainingEq = Math.max(0, availableEquipment.quantity - usedEquipQty);
+    if (qty > remainingEq) {
+      throw new Error(
+        `Only ${remainingEq} unit(s) of "${availableEquipment.name}" left for that slot.`
+      );
+    }
+
+    validatedEquip.push({
+      availableEquipmentId: availableEquipment.availableEquipmentId,
+      equipmentId: availableEquipment.equipmentId,
+      name: availableEquipment.name,
+      bookedQuantity: qty,
+      pricePerHour: availableEquipment.pricePerHour,
+    });
+  }
+
+  const roomPrice = Number(room?.pricePerHour ?? listing.pricePerHour ?? 14);
+  const equipHourly = validatedEquip.reduce(
+    (sum, item) => sum + item.pricePerHour * item.bookedQuantity,
+    0
+  );
+  const totalPrice = Number(
+    ((roomPrice + equipHourly) * durationHours).toFixed(2)
+  );
+
+  const record = {
+    bookingId: `HB-${Math.floor(1000 + Math.random() * 9000)}`,
+    bookingSubtype: 'Hobby_Booking',
+    status: 'Confirmed',
+    clientEmail: email.toLowerCase(),
+    listingId: listing.listingId,
+    listingType: listing.type,
+    hubId: hub?.hubId || listing.hubId,
+    hubName: hub?.hubName || listing.hubName || '',
+    hubLocation: hub?.location || listing.hubLocation || '',
+    roomId: room?.roomId || listing.roomId,
+    roomName: room?.name || listing.roomName || '',
+    date: dateStr,
+    dateLabel: formatDateShort(dateStr),
+    startTime: `${pad2(startHour)}:00`,
+    endTime: `${pad2(startHour + durationHours)}:00`,
+    startHour,
+    durationHours,
+    bookedPlaces: roomCapacity,
+    roomCapacity,
+    roomPricePerHour: roomPrice,
+    totalPrice,
+    equipmentBookings: validatedEquip,
+  };
+
+  const userList = ensureClientBookings(db, email);
+  db.byEmail[email.toLowerCase()] = [record, ...userList];
+  writeDb(db);
+  return record;
+}
+
+async function createApiHobbyBooking(
+  email,
+  {
+    listingId,
+    date: dateStr,
+    startHour,
+    durationHours,
+    bookedPlaces = 1,
+    equipmentSelections = [],
+  },
+  { listing, hub, room }
+) {
+  const apiListingId = toPositiveInt(listingId);
+  const apiHubId = toPositiveInt(hub?.apiHubId ?? hub?.hubId ?? listing?.hubId);
+  if (!apiListingId || !apiHubId) {
+    throw new Error('The selected room listing does not have valid backend identifiers.');
+  }
+
+  const normalizedStartHour = Number(startHour);
+  const normalizedDuration = Math.max(1, Number(durationHours) || 1);
+  // Reserving a Hobby Room reserves the whole room, so occupancy is recorded
+  // against the full room capacity.
+  const roomCapacity = Math.max(
+    1,
+    Number(
+      room?.capacity ??
+        listing?.roomCapacity ??
+        listing?.availablePlaces ??
+        bookedPlaces
+    ) || 1
+  );
+  const normalizedPlaces = roomCapacity;
+  const bookingDate = String(dateStr || '').slice(0, 10);
+
+  const equipmentBookings = [];
+  const equipments = [];
+  for (const selection of equipmentSelections) {
+    const quantity = Number(selection.bookedQuantity || 0);
+    if (quantity <= 0) continue;
+    const availableEquipmentId = toPositiveInt(selection.availableEquipmentId);
+    if (!availableEquipmentId) {
+      throw new Error('Selected equipment does not have a valid backend ID.');
+    }
+    const catalogItem = hobbyService
+      .getEquipmentForHub(listing.hubId)
+      .find(
+        (item) =>
+          String(item.availableEquipmentId) === String(availableEquipmentId)
+      );
+    const pricePerHour = toFiniteNumber(
+      selection.pricePerHour ?? catalogItem?.pricePerHour,
+      0
+    );
+    equipments.push({
+      availableEquipmentId,
+      quantity,
+      pricePerHour,
+    });
+    equipmentBookings.push({
+      availableEquipmentId: String(availableEquipmentId),
+      equipmentId: selection.equipmentId ?? catalogItem?.equipmentId ?? '',
+      name:
+        selection.name ||
+        catalogItem?.name ||
+        `Equipment #${availableEquipmentId}`,
+      bookedQuantity: quantity,
+      pricePerHour,
+    });
+  }
+
+  let response;
+  try {
+    response = await apiRequest('/api/HobbyHub/rooms/reserve', {
+      method: 'POST',
+      auth: true,
+      body: {
+        hubId: apiHubId,
+        listingId: apiListingId,
+        date: bookingDate,
+        startTime: `${pad2(normalizedStartHour)}:00:00`,
+        endTime: `${pad2(normalizedStartHour + normalizedDuration)}:00:00`,
+        bookedPlaces: normalizedPlaces,
+        equipments,
+      },
+    });
+  } catch (error) {
+    if (error?.status === 403) {
+      const clientError = new Error(
+        'A Client account is required to reserve a Hobby Room.'
+      );
+      clientError.status = error.status;
+      clientError.payload = error.payload;
+      throw clientError;
+    }
+    throw error;
+  }
+
+  const rawBookingId = readField(response, 'bookingId');
+  if (rawBookingId === undefined || rawBookingId === null || rawBookingId === '') {
+    throw new Error('The reservation endpoint did not return a booking ID.');
+  }
+
+  const roomPrice = Number(room?.pricePerHour ?? listing.pricePerHour ?? 0);
+  const equipHourly = equipments.reduce(
+    (sum, item) => sum + item.pricePerHour * item.quantity,
+    0
+  );
+  const totalPrice = Number(
+    ((roomPrice + equipHourly) * normalizedDuration).toFixed(2)
+  );
+
+  return {
+    bookingId: String(rawBookingId),
+    bookingSubtype: 'Hobby_Booking',
+    status: 'Confirmed',
+    clientEmail: email.toLowerCase(),
+    listingId: listing.listingId,
+    listingType: listing.type,
+    hubId: hub.hubId,
+    hubName: hub.hubName || listing.hubName || '',
+    hubLocation: hub.location || listing.hubLocation || '',
+    roomId: room?.roomId || listing.roomId,
+    roomName: room?.name || listing.roomName || '',
+    date: bookingDate,
+    dateLabel: formatDateShort(bookingDate),
+    startTime: `${pad2(normalizedStartHour)}:00`,
+    endTime: `${pad2(normalizedStartHour + normalizedDuration)}:00`,
+    startHour: normalizedStartHour,
+    durationHours: normalizedDuration,
+    bookedPlaces: normalizedPlaces,
+    roomCapacity,
+    roomPricePerHour: roomPrice,
+    totalPrice,
+    equipmentBookings,
+  };
+}
+
 export const hobbyService = {
   getCategories() {
-    return HOBBY_CATEGORIES;
+    return getActiveCatalog().categories;
   },
 
   getHubs() {
-    return venueRegistry.mergeHubs(HOBBY_HUBS);
+    return getActiveCatalog().hubs;
   },
 
   getRooms() {
-    const adminDb = readHubAdminDbSafe();
-    const map = new Map(HOBBY_ROOMS.map((r) => [r.roomId, r]));
-    const activeHubIds = new Set(this.getHubs().map((h) => h.hubId));
-    (adminDb?.rooms || []).forEach((r) => {
-      if (activeHubIds.has(r.hubId)) {
-        map.set(r.roomId, { ...(map.get(r.roomId) || {}), ...r });
-      }
-    });
-    return Array.from(map.values());
+    return getActiveCatalog().rooms;
   },
 
   getListedBookings() {
-    const hubs = this.getHubs();
-    const rooms = this.getRooms();
-    const adminDb = readHubAdminDbSafe();
-    const map = new Map(HOBBY_LISTED_BOOKINGS.map((lb) => [lb.listingId, lb]));
-    const activeHubIds = new Set(hubs.map((h) => h.hubId));
-    (adminDb?.listedBookings || []).forEach((lb) => {
-      if (activeHubIds.has(lb.hubId) && lb.status !== 'Closed') {
-        const prev = map.get(lb.listingId) || {};
-        map.set(lb.listingId, {
-          ...prev,
-          ...lb,
-          pricePerHour: Number(lb.pricePerHour ?? lb.price ?? prev.pricePerHour ?? 14),
-          description:
-            lb.description ||
-            prev.description ||
-            `Bookable studio session (${lb.type || 'Studio Bench'}).`,
-          hobbyCategoryIds: lb.hobbyCategoryIds || prev.hobbyCategoryIds || ['hc-watercolor', 'hc-writing'],
-        });
-      }
-    });
+    return getActiveCatalog().listedBookings;
+  },
 
-    return Array.from(map.values()).map((lb) => {
-      const hub = hubs.find((h) => h.hubId === lb.hubId);
-      const room = rooms.find((r) => r.roomId === lb.roomId);
-      return {
-        ...lb,
-        hubName: hub?.hubName || '',
-        hubLocation: hub?.location || '',
-        hubPhone: hub?.phone || '',
-        openingHours: hub?.openingHours || '',
-        roomName: room?.name || '',
-        roomCapacity: room?.capacity ?? lb.availablePlaces,
+  getCatalogSnapshot() {
+    const catalog = getActiveCatalog();
+    return {
+      categories: catalog.categories,
+      hubs: catalog.hubs,
+      rooms: catalog.rooms,
+      listedBookings: catalog.listedBookings,
+    };
+  },
+
+  /**
+   * Loads the client Hobby Hub catalog from the backend. Falls back to the
+   * local/mock catalog only when the backend is unreachable; HTTP errors surface.
+   */
+  async loadCatalog() {
+    try {
+      const page = await apiRequest('/api/HobbyHub', { auth: false });
+      if (
+        !page ||
+        typeof page !== 'object' ||
+        Array.isArray(page) ||
+        !Array.isArray(readField(page, 'hubs'))
+      ) {
+        throw new Error('The Hobby Hub endpoint returned an invalid response.');
+      }
+
+      const rawHubs = readField(page, 'hubs');
+      const categories = buildApiCategories(readField(page, 'categories'), rawHubs);
+      const localSnapshot = buildLocalCatalog();
+      const hubs = mapApiHubs(rawHubs, categories, localSnapshot.hubs);
+
+      const roomResponses = await Promise.all(
+        hubs.map(async (hub) => {
+          const response = await apiRequest(
+            `/api/HobbyHub/${encodeURIComponent(hub.apiHubId)}/rooms`,
+            { auth: false }
+          );
+          return { hub, response };
+        })
+      );
+
+      const rooms = [];
+      const listedBookings = [];
+      roomResponses.forEach(({ hub, response }) => {
+        const mapped = mapApiRooms(response, hub, localSnapshot);
+        rooms.push(...mapped.rooms);
+        listedBookings.push(...mapped.listings);
+      });
+
+      apiCatalog = {
+        categories,
+        hubs,
+        rooms,
+        listedBookings,
+        statistics: readField(page, 'statistics') || null,
       };
-    });
+      return apiCatalog;
+    } catch (error) {
+      if (error?.isNetworkError) {
+        apiCatalog = null;
+        return buildLocalCatalog();
+      }
+      throw error;
+    }
   },
 
   getEquipmentForHub(hubId) {
-    const adminDb = readHubAdminDbSafe();
-    const map = new Map(
-      AVAILABLE_EQUIPMENT.filter((eq) => eq.hubId === hubId).map((eq) => [
-        eq.availableEquipmentId,
-        eq,
-      ])
-    );
-    (adminDb?.availableEquipment || []).forEach((eq) => {
-      if (eq.hubId === hubId) {
-        map.set(eq.availableEquipmentId, { ...(map.get(eq.availableEquipmentId) || {}), ...eq });
-      }
-    });
-    return Array.from(map.values());
+    if (apiCatalog) return [];
+    return getLocalEquipmentForHub(hubId);
   },
 
   /**
    * Computes remaining places for a Listed_Booking on `dateStr` & time window,
    * plus remaining quantity for each Available_Equipment in that Hub.
    */
-  async getAvailabilitySnapshot({ listingId, date: dateStr, startHour = 10, durationHours = 2 }) {
-    await delay(80);
-    const db = readDb();
-
-    const listing = this.getListedBookings().find((lb) => lb.listingId === listingId);
-    if (!listing) {
-      throw new Error('Listed booking not found.');
-    }
-
-    const allBookings = getAllActiveBookingsRaw(db);
-    const conflictingForListing = allBookings.filter(
-      (b) =>
-        b.listingId === listingId &&
-        b.date === dateStr &&
-        hoursOverlap(b.startHour, b.durationHours, startHour, durationHours)
+  async getAvailabilitySnapshot(options) {
+    const { listingId } = options;
+    const activeListing = getActiveCatalog().listedBookings.find(
+      (listing) => String(listing.listingId) === String(listingId)
     );
 
-    const bookedPlaces = conflictingForListing.reduce(
-      (sum, b) => sum + Number(b.bookedPlaces || 1),
-      0
-    );
-    const remainingPlaces = Math.max(0, listing.availablePlaces - bookedPlaces);
-
-    // Compute per-hour occupied places across the hub's operating hours
-    const hub = this.getHubs().find((h) => h.hubId === listing.hubId);
-    const fullHours = [];
-    if (hub) {
-      for (let h = hub.startHour; h < hub.endHour; h += 1) {
-        const hourPlaces = allBookings
-          .filter(
-            (b) =>
-              b.listingId === listingId &&
-              b.date === dateStr &&
-              h >= b.startHour &&
-              h < b.startHour + b.durationHours
-          )
-          .reduce((sum, b) => sum + Number(b.bookedPlaces || 1), 0);
-        if (hourPlaces >= listing.availablePlaces) {
-          fullHours.push(h);
-        }
+    if (apiCatalog && activeListing) {
+      try {
+        return await fetchApiAvailabilitySnapshot(options);
+      } catch (error) {
+        if (!error?.isNetworkError) throw error;
       }
     }
 
-    const hubEquipment = this.getEquipmentForHub(listing.hubId).map(
-      (eq) => {
-        const usedQty = allBookings
-          .filter(
-            (b) =>
-              b.hubId === listing.hubId &&
-              b.date === dateStr &&
-              hoursOverlap(b.startHour, b.durationHours, startHour, durationHours)
-          )
-          .reduce((sum, b) => {
-            const match = (b.equipmentBookings || []).find(
-              (eb) => eb.availableEquipmentId === eq.availableEquipmentId
-            );
-            return sum + Number(match?.bookedQuantity || 0);
-          }, 0);
-        return {
-          ...eq,
-          remainingQuantity: Math.max(0, eq.quantity - usedQty),
-        };
-      }
-    );
-
-    return {
-      listingId,
-      availablePlacesTotal: listing.availablePlaces,
-      remainingPlaces: remainingPlaces,
-      fullHours,
-      equipment: hubEquipment,
-    };
+    return computeLocalAvailabilitySnapshot(options);
   },
 
   async getUserHobbyBookings(email) {
@@ -247,111 +1019,35 @@ export const hobbyService = {
    * Creates an ERD Hobby_Booking deducting Available_Places and Available_Equipment
    * across overlapping slots.
    */
-  async createHobbyBooking(
-    email,
-    {
-      listingId,
-      date: dateStr,
-      startHour,
-      durationHours,
-      bookedPlaces = 1,
-      equipmentSelections = [],
-    }
-  ) {
-    await delay(180);
-    if (!email) throw new Error('Sign in required to create a Hobby Booking.');
-
-    const listing = this.getListedBookings().find((lb) => lb.listingId === listingId);
-    if (!listing) throw new Error('Selected booking listing does not exist.');
-    const hub = this.getHubs().find((h) => h.hubId === listing.hubId);
-    const room = this.getRooms().find((r) => r.roomId === listing.roomId);
-
-    const db = readDb();
-    const allBookings = getAllActiveBookingsRaw(db);
-
-    const overlapBookings = allBookings.filter(
-      (b) =>
-        b.date === dateStr &&
-        hoursOverlap(b.startHour, b.durationHours, startHour, durationHours)
+  async createHobbyBooking(email, payload) {
+    const { listingId } = payload;
+    const listing = this.getListedBookings().find(
+      (item) => String(item.listingId) === String(listingId)
     );
+    const hub = listing
+      ? this.getHubs().find(
+          (item) => String(item.hubId) === String(listing.hubId)
+        )
+      : null;
+    const room = listing
+      ? this.getRooms().find(
+          (item) => String(item.roomId) === String(listing.roomId)
+        )
+      : null;
 
-    const usedPlaces = overlapBookings
-      .filter((b) => b.listingId === listingId)
-      .reduce((sum, b) => sum + Number(b.bookedPlaces || 1), 0);
-    const remainingPlaces = Math.max(0, listing.availablePlaces - usedPlaces);
-
-    if (bookedPlaces > remainingPlaces) {
-      throw new Error(
-        `Only ${remainingPlaces} place(s) remaining for ${listing.type} in this time window.`
-      );
-    }
-
-    const validatedEquip = [];
-    for (const sel of equipmentSelections) {
-      const qty = Number(sel.bookedQuantity || 0);
-      if (qty <= 0) continue;
-      const ae = this.getEquipmentForHub(listing.hubId).find(
-        (e) => e.availableEquipmentId === sel.availableEquipmentId
-      );
-      if (!ae) throw new Error('Invalid equipment item selected for this Hub.');
-
-      const usedEquipQty = overlapBookings
-        .filter((b) => b.hubId === listing.hubId)
-        .reduce((sum, b) => {
-          const item = (b.equipmentBookings || []).find(
-            (eb) => eb.availableEquipmentId === ae.availableEquipmentId
-          );
-          return sum + Number(item?.bookedQuantity || 0);
-        }, 0);
-
-      const remainingEq = Math.max(0, ae.quantity - usedEquipQty);
-      if (qty > remainingEq) {
-        throw new Error(`Only ${remainingEq} unit(s) of "${ae.name}" left for that slot.`);
+    if (apiCatalog && listing && getApiToken()) {
+      try {
+        return await createApiHobbyBooking(email, payload, {
+          listing,
+          hub,
+          room,
+        });
+      } catch (error) {
+        if (!error?.isNetworkError) throw error;
       }
-
-      validatedEquip.push({
-        availableEquipmentId: ae.availableEquipmentId,
-        equipmentId: ae.equipmentId,
-        name: ae.name,
-        bookedQuantity: qty,
-        pricePerHour: ae.pricePerHour,
-      });
     }
 
-    const roomPrice = Number(room?.pricePerHour ?? listing.pricePerHour ?? 14);
-    const equipHourly = validatedEquip.reduce(
-      (sum, item) => sum + item.pricePerHour * item.bookedQuantity,
-      0
-    );
-    const totalPrice = Number(((roomPrice + equipHourly) * durationHours).toFixed(2));
-
-    const record = {
-      bookingId: `HB-${Math.floor(1000 + Math.random() * 9000)}`,
-      bookingSubtype: 'Hobby_Booking',
-      clientEmail: email.toLowerCase(),
-      listingId: listing.listingId,
-      listingType: listing.type,
-      hubId: hub?.hubId || listing.hubId,
-      hubName: hub?.hubName || '',
-      hubLocation: hub?.location || '',
-      roomId: room?.roomId || listing.roomId,
-      roomName: room?.name || '',
-      date: dateStr,
-      dateLabel: formatDateShort(dateStr),
-      startTime: `${pad2(startHour)}:00`,
-      endTime: `${pad2(startHour + durationHours)}:00`,
-      startHour,
-      durationHours,
-      bookedPlaces,
-      roomPricePerHour: roomPrice,
-      totalPrice,
-      equipmentBookings: validatedEquip,
-    };
-
-    const userList = ensureClientBookings(db, email);
-    db.byEmail[email.toLowerCase()] = [record, ...userList];
-    writeDb(db);
-    return record;
+    return createLocalHobbyBooking(email, payload);
   },
 
   /**
@@ -373,7 +1069,7 @@ export const hobbyService = {
       if (cancellationMessage) throw new Error(cancellationMessage);
     }
 
-    const nextList = list.filter((b) => b.bookingId !== bookingId);
+    const nextList = list.filter((item) => item.bookingId !== bookingId);
     db.byEmail[key] = nextList;
     writeDb(db);
     return nextList;

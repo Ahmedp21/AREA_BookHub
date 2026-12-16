@@ -51,7 +51,7 @@ export default function AvailabilityGrid({
             }`}
           >
             <span>{formatHour(hour)}</span>
-            {isBooked && <span className={styles.slotTag}>Booked</span>}
+            {isBooked && <span className={styles.slotTag}>Reserved</span>}
           </button>
         );
       })}

@@ -9,6 +9,7 @@ import {
   MapPin,
   Minus,
   Plus,
+  RotateCcw,
   ShoppingBag,
   Sparkles,
   Users,
@@ -19,7 +20,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { formatHour } from '../../data/catalog';
-import { HOBBY_CATEGORIES } from '../../data/hobbyData';
 import {
   downloadCalendarEvent,
   formatHourRange,
@@ -48,7 +48,7 @@ export default function TableBookingForm({
 }) {
   const { user, isAuthenticated } = useAuth();
   const { addToCart, notify } = useArea();
-  const { hubs, rooms, listedBookings, createHobbyBooking } = useHobby();
+  const { categories, hubs, rooms, listedBookings, createHobbyBooking } = useHobby();
   const { pathname, search, searchParams, navigate } = useRouter();
 
   const initialCat = searchParams.get('category') || 'All';
@@ -123,12 +123,19 @@ export default function TableBookingForm({
   });
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
-  const bookedPlaces = 1;
+  const roomCapacity = Math.max(
+    1,
+    Number(
+      room?.capacity ?? listing?.roomCapacity ?? listing?.availablePlaces ?? 1
+    ) || 1
+  );
+  const bookedPlaces = roomCapacity;
   const [equipmentQtyMap, setEquipmentQtyMap] = useState({});
   const [snapshot, setSnapshot] = useState({
     remainingPlaces: listing?.availablePlaces || 0,
     fullHours: [],
     equipment: [],
+    isClosed: false,
   });
   const [availLoading, setAvailLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -137,7 +144,9 @@ export default function TableBookingForm({
 
   const dateStr = toDateStr(selectedDate);
   const todayStr = getTodayIso();
-  const isClosedDay = (hub?.closedWeekdays || []).includes(selectedDate.getDay());
+  const isClosedDay =
+    Boolean(snapshot.isClosed) ||
+    (hub?.closedWeekdays || []).includes(selectedDate.getDay());
 
   const upcomingDays = useMemo(() => {
     const today = getNowDate();
@@ -166,6 +175,19 @@ export default function TableBookingForm({
       .then((res) => {
         if (active) {
           setSnapshot(res);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setSnapshot({
+            listingId: listing.listingId,
+            availablePlacesTotal: listing.availablePlaces || 0,
+            remainingPlaces: 0,
+            fullHours: [],
+            equipment: [],
+            isClosed: false,
+          });
+          setError(err?.message || 'Unable to load room availability.');
         }
       })
       .finally(() => {
@@ -216,6 +238,16 @@ export default function TableBookingForm({
     }
   };
 
+  const handleStartFreshReservation = () => {
+    const today = getNowDate();
+    today.setHours(0, 0, 0, 0);
+    setSelectedDate(today);
+    setStartHour(null);
+    setDuration(2);
+    setEquipmentQtyMap({});
+    setError('');
+  };
+
   const setEquipmentQty = (availEqId, delta, maxQty) => {
     setEquipmentQtyMap((prev) => {
       const next = Math.max(0, Math.min(maxQty, (prev[availEqId] || 0) + delta));
@@ -231,6 +263,10 @@ export default function TableBookingForm({
       }))
       .filter((eq) => eq.bookedQuantity > 0);
   }, [snapshot.equipment, equipmentQtyMap]);
+  const hasReservationSelection =
+    dateStr !== todayStr ||
+    startHour !== null ||
+    selectedEquipmentItems.length > 0;
 
   const roomHourlyPrice = Number(room?.pricePerHour ?? listing?.pricePerHour ?? 14);
   const roomSubtotal = roomHourlyPrice * duration;
@@ -265,7 +301,7 @@ export default function TableBookingForm({
       return false;
     }
     if (snapshot.remainingPlaces < 1) {
-      setError('No Available_Places remaining for that slot.');
+      setError('This room is already reserved for the selected time. Please pick another slot.');
       return false;
     }
     setError('');
@@ -369,8 +405,13 @@ export default function TableBookingForm({
             </strong>
           </div>
           <div className={styles.summaryRow}>
-            <span>Booked Places</span>
-            <strong>{confirmedRecord.bookedPlaces} place(s)</strong>
+            <span>Room Reservation</span>
+            <strong>
+              Entire room
+              {confirmedRecord.roomCapacity
+                ? ` (${confirmedRecord.roomCapacity} places)`
+                : ''}
+            </strong>
           </div>
           {confirmedRecord.equipmentBookings?.length > 0 && (
             <div className={styles.summaryRow}>
@@ -461,7 +502,7 @@ export default function TableBookingForm({
             >
               All Categories
             </button>
-            {HOBBY_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat.categoryId}
                 type="button"
@@ -568,7 +609,7 @@ export default function TableBookingForm({
                     <p className={styles.typeDesc}>{lb.description}</p>
                     <div className={styles.typePills}>
                       <span className={styles.typePill}>
-                        Available Places: {lb.availablePlaces}
+                        Capacity: {lb.roomCapacity ?? lb.availablePlaces} · whole room
                       </span>
                       <span className={styles.typePill}>ID: {lb.listingId}</span>
                     </div>
@@ -700,6 +741,19 @@ export default function TableBookingForm({
               </div>
             </div>
           </div>
+          {hasReservationSelection && (
+            <div className={styles.freshReservationActions}>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleStartFreshReservation}
+                className={styles.secondaryBtn}
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+                <span>Start Fresh Reservation</span>
+              </button>
+            </div>
+          )}
         </section>
 
             {/* Step 4: Available_Equipment with Booked_Quantity */}

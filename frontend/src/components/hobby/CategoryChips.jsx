@@ -22,6 +22,7 @@ const ICON_MAP = {
  * Clickable ERD Hobby_Category filter chip bar.
  */
 export default function CategoryChips({
+  categories = HOBBY_CATEGORIES,
   selectedCategory = 'All',
   onSelect,
   includeAll = false,
@@ -41,7 +42,7 @@ export default function CategoryChips({
         </button>
       )}
 
-      {HOBBY_CATEGORIES.map((cat) => {
+      {categories.map((cat) => {
         const Icon = ICON_MAP[cat.icon] || Sparkles;
         const active = selectedCategory === cat.categoryId;
         return (
