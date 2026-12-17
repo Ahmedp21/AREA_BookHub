@@ -37,6 +37,7 @@ export default function AdminHeader({
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const rightRef = useRef(null);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -72,48 +73,60 @@ export default function AdminHeader({
 
   return (
     <header className={styles.header}>
-      <div className={styles.headerLeft}>
-        <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          aria-label="Open admin navigation"
-          className={styles.hamburgerBtn}
-        >
-          <Menu size={18} />
-        </button>
+      <div className={styles.headerRow}>
+        <div className={styles.headerLeft}>
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Open admin navigation"
+            className={styles.hamburgerBtn}
+          >
+            <Menu size={18} />
+          </button>
 
-        <div className={styles.headerIdentity}>
-          <img
-            src={areaLogo}
-            alt="AREA logo"
-            className={styles.headerLogo}
-          />
-          <div className={styles.headerTitleStack}>
-            <div className={styles.headerBrandRow}>
-              <span className={styles.headerWordmark}>AREA</span>
-              <span className={styles.roleBadge}>{roleBadge}</span>
+          <div className={styles.headerIdentity}>
+            <img
+              src={areaLogo}
+              alt="AREA logo"
+              className={styles.headerLogo}
+            />
+            <div className={styles.headerTitleStack}>
+              <div className={styles.headerBrandRow}>
+                <span className={styles.headerWordmark}>AREA</span>
+                <span className={styles.roleBadge}>{roleBadge}</span>
+              </div>
+              <span className={styles.breadcrumb} title={breadcrumb || pageTitle}>
+                {breadcrumb || pageTitle}
+              </span>
             </div>
-            <span className={styles.breadcrumb} title={breadcrumb || pageTitle}>
-              {breadcrumb || pageTitle}
-            </span>
           </div>
         </div>
-      </div>
 
-      <div className={styles.headerRight} ref={rightRef}>
-        {typeof onSearchChange === 'function' && (
-          <div className={styles.headerSearchWrap}>
-            <Search size={15} className={styles.headerSearchIcon} aria-hidden="true" />
-            <input
-              type="search"
-              value={searchValue || ''}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={searchPlaceholder}
-              aria-label={searchPlaceholder}
-              className={styles.headerSearchInput}
-            />
-          </div>
-        )}
+        <div className={styles.headerRight} ref={rightRef}>
+          {typeof onSearchChange === 'function' && (
+            <>
+              <div className={styles.headerSearchWrap}>
+                <Search size={15} className={styles.headerSearchIcon} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={searchValue || ''}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className={styles.headerSearchInput}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((o) => !o)}
+                aria-label="Toggle search"
+                aria-expanded={mobileSearchOpen}
+                className={`${styles.iconBtn} ${styles.headerMobileSearchBtn}`}
+              >
+                <Search size={17} />
+              </button>
+            </>
+          )}
 
         <button
           type="button"
@@ -262,7 +275,24 @@ export default function AdminHeader({
             </div>
           )}
         </div>
+        </div>
       </div>
+
+      {typeof onSearchChange === 'function' && mobileSearchOpen && (
+        <div className={styles.headerMobileSearchRow}>
+          <div style={{ position: 'relative' }}>
+            <Search size={15} className={styles.headerSearchIcon} aria-hidden="true" />
+            <input
+              type="search"
+              value={searchValue || ''}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className={styles.headerSearchInput}
+            />
+          </div>
+        </div>
+      )}
     </header>
   );
 }

@@ -80,23 +80,8 @@ export default function AdminLayout({
           onSelectProfile={onSelectProfile}
           onSelectSettings={onSelectSettings}
         />
-        {isReadOnlyOversight && (
-          <div
-            role="status"
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              padding: '0.65rem 1.5rem',
-              backgroundColor: 'var(--amber-soft, #f6e7cb)',
-              color: 'var(--amber-soft-foreground, #6f420a)',
-              borderBottom: '1px solid var(--border)',
-              fontSize: '0.82rem',
-              fontWeight: 500,
-            }}
-          >
+        {(isReadOnlyOversight || oversightSubject) && (
+          <div role="status" className={styles.oversightBanner}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
               <Eye size={15} />
               <span>
@@ -118,19 +103,7 @@ export default function AdminLayout({
                         : '/admin';
                 navigate(backOversightPath);
               }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.35rem 0.85rem',
-                borderRadius: '9999px',
-                border: '1px solid currentColor',
-                background: 'transparent',
-                color: 'inherit',
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className={styles.oversightBackBtn}
             >
               <ArrowLeft size={13} />
               <span>Back to Oversight</span>

@@ -55,23 +55,25 @@ namespace BookHub.Core.Services
 
             if (isAdmin)
             {
+                var hasValidLocation = dto.Locations != null &&
+                                       dto.Locations.Any(l => !string.IsNullOrWhiteSpace(l));
+
                 if (string.IsNullOrWhiteSpace(dto.Phone) ||
                     string.IsNullOrWhiteSpace(dto.VenueName) ||
-                    string.IsNullOrWhiteSpace(dto.Address) ||
+                    !hasValidLocation ||
                     string.IsNullOrWhiteSpace(dto.OpeningHours) ||
                     string.IsNullOrWhiteSpace(dto.VerificationNotes))
                 {
-                    throw new InvalidOperationException("Phone, venue name, address, opening hours, and verification notes are required for administrators.");
+                    throw new InvalidOperationException("Phone, venue name, at least one location, opening hours, and verification notes are required for administrators.");
                 }
 
-                if (normalizedRole != "Client" && string.IsNullOrWhiteSpace(dto.VenueType))
-                    throw new InvalidOperationException("Venue type is required for space administrators.");
+                if (normalizedRole == "HubAdmin" && string.IsNullOrWhiteSpace(dto.VenueType))
+                    throw new InvalidOperationException("Venue type is required for hub administrators.");
             }
 
             var existingUser = await _userManager.FindByEmailAsync(dto.Email);
             if (existingUser != null)
                 throw new InvalidOperationException("An account with this email already exists.");
-
 
             var nameParts = dto.FullName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             var fname = nameParts[0];
@@ -98,10 +100,11 @@ namespace BookHub.Core.Services
 
             try
             {
-                await _authRepository.AddUserRoleProfileAsync(user.Id, normalizedRole , dto);
+                await _authRepository.AddUserRoleProfileAsync(user.Id, normalizedRole, dto);
             }
             catch
             {
+                _authRepository.ClearTracker(); 
                 await _userManager.DeleteAsync(user);
                 throw;
             }

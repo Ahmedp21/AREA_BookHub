@@ -7,7 +7,7 @@
 .topGrid {
   display: grid;
   gap: 20px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 820px) {
@@ -23,7 +23,9 @@
 }
 
 .sectionCard {
-  padding: 24px;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(16px, 3.5vw, 24px);
   border-radius: var(--area-radius-card);
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -59,6 +61,7 @@
 
 .sectionActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -81,13 +84,21 @@
   justify-content: center;
   gap: 6px;
   min-height: 40px;
-  padding: 0 18px;
+  padding: 0 14px;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   transition: transform 0.16s ease, filter 0.16s ease, background-color 0.16s ease;
+}
+
+@media (min-width: 480px) {
+  .primaryCta,
+  .secondaryCta {
+    padding: 0 18px;
+    font-size: 0.85rem;
+  }
 }
 
 .primaryCta {
@@ -113,30 +124,50 @@
 }
 
 .tabBar {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: 16px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-soft);
-  width: fit-content;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (min-width: 640px) {
+  .tabBar {
+    display: inline-flex;
+    width: fit-content;
+    border-radius: 999px;
+  }
 }
 
 .tabBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
   gap: 6px;
   min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
+  padding: 0 12px;
+  border-radius: 12px;
   border: none;
   background: transparent;
   color: var(--area-text-secondary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+@media (min-width: 640px) {
+  .tabBtn {
+    flex: 0 0 auto;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+  }
 }
 
 .tabBtn:hover {
@@ -167,10 +198,12 @@
 .hobbySummaryGrid {
   display: grid;
   gap: 12px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .hobbyStatCard {
+  min-width: 0;
+  max-width: 100%;
   padding: 16px;
   border-radius: 18px;
   border: 1px solid var(--area-border);

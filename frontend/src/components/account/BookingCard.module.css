@@ -1,5 +1,7 @@
 .card {
-  padding: 18px;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(14px, 3vw, 18px);
   border-radius: var(--area-radius-inner);
   border: 1px solid var(--area-border);
   background: var(--area-bg-soft);
@@ -94,6 +96,7 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -164,7 +167,9 @@
 .modal {
   width: 100%;
   max-width: 420px;
-  padding: 24px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: clamp(18px, 4vw, 24px);
   border-radius: var(--area-radius-card);
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -230,6 +235,7 @@
 .modalActions {
   margin-top: 6px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }

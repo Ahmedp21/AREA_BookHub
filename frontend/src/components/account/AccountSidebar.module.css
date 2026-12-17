@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 960px) {
@@ -89,23 +91,22 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
   color: var(--area-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-}
-
-.nav::-webkit-scrollbar {
-  display: none;
+  max-width: 100%;
 }
 
 @media (min-width: 960px) {
   .nav {
     flex-direction: column;
+    flex-wrap: nowrap;
     overflow-x: visible;
     padding-bottom: 0;
     gap: 4px;
@@ -115,17 +116,25 @@
 .navItem {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 14px;
+  gap: 7px;
+  padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
   color: var(--area-text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+@media (min-width: 640px) {
+  .navItem {
+    gap: 9px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+  }
 }
 
 @media (min-width: 960px) {

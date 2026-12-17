@@ -38,11 +38,18 @@
   max-width: var(--container-max, 1200px);
   margin: 0 auto;
   height: 72px;
-  padding-inline: var(--container-px, clamp(16px, 4vw, 40px));
+  padding-inline: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+}
+
+@media (min-width: 480px) {
+  .inner {
+    padding-inline: var(--container-px, clamp(16px, 4vw, 40px));
+    gap: 12px;
+  }
 }
 
 .brand {
@@ -56,13 +63,20 @@
 }
 
 .logoImg {
-  height: 56px;
+  height: 36px;
   width: auto;
-  max-width: 152px;
+  max-width: 92px;
   object-fit: contain;
   display: block;
   flex-shrink: 0;
   transition: filter 0.24s ease;
+}
+
+@media (min-width: 480px) {
+  .logoImg {
+    height: 52px;
+    max-width: 144px;
+  }
 }
 
 .logoImgLight {
@@ -148,7 +162,14 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .actions {
+    gap: 6px;
+  }
 }
 
 .iconBtn {
@@ -156,8 +177,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -166,6 +187,13 @@
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+@media (min-width: 480px) {
+  .iconBtn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .iconBtn:hover,
@@ -317,14 +345,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
   color: var(--area-text-primary);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .menuToggle {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @media (min-width: 900px) {
@@ -413,9 +448,9 @@
 .userTrigger {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 12px 0 6px;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 7px 0 4px;
   border-radius: 999px;
   border: 1px solid var(--area-border-dark);
   background: var(--area-bg-white);
@@ -424,6 +459,14 @@
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+@media (min-width: 480px) {
+  .userTrigger {
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px 0 6px;
+  }
 }
 
 .userTrigger:hover {
@@ -443,10 +486,18 @@
 
 .userInitials,
 .userAvatarImg {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .userInitials,
+  .userAvatarImg {
+    width: 30px;
+    height: 30px;
+  }
 }
 
 .userAvatarImg {
@@ -506,6 +557,7 @@
   right: 0;
   top: calc(100% + 8px);
   width: 230px;
+  max-width: calc(100vw - 24px);
   padding: 8px;
   border-radius: 18px;
   border: 1px solid var(--area-border);
@@ -517,6 +569,17 @@
   flex-direction: column;
   gap: 2px;
   animation: formReveal 0.15s ease-out;
+}
+
+@media (max-width: 479px) {
+  .bellDropdown {
+    position: fixed;
+    top: 68px;
+    left: 12px;
+    right: 12px;
+    width: auto !important;
+    max-width: none;
+  }
 }
 
 .dropdownHeader {

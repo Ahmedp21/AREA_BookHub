@@ -77,6 +77,21 @@ export const clientService = {
     return adaptClientBookingsResponse(response);
   },
 
+  cancelHobbyBooking(bookingId) {
+    const id = encodeURIComponent(bookingId);
+    return clientRequest(`/api/ClientAccount/hobby-room-bookings/${id}/cancel`, {
+      method: 'PATCH',
+    });
+  },
+
+  updateHobbyBooking(bookingId, payload) {
+    const id = encodeURIComponent(bookingId);
+    return clientRequest(`/api/ClientAccount/hobby-room-bookings/${id}`, {
+      method: 'PUT',
+      body: payload,
+    });
+  },
+
   updateMyListingStatus(listingId, status) {
     const backendStatus = toClientListingStatus(status);
     const id = encodeURIComponent(listingId);

@@ -152,6 +152,8 @@ namespace BookHub.API
             builder.Services.AddScoped<IClientOverviewService, ClientOverviewService>();
             builder.Services.AddScoped<ILibraryOverviewRepository, LibraryOverviewRepository>();
             builder.Services.AddScoped<ILibraryOverviewService, LibraryOverviewService>();
+            builder.Services.AddScoped<IReadingSpaceAdminRepository, ReadingSpaceAdminRepository>();
+            builder.Services.AddScoped<IReadingSpaceAdminService, ReadingSpaceAdminService>();
 
             builder.Services.AddScoped<IHobbyHubService, HobbyHubService>();
             builder.Services.AddScoped<ISellBookService, SellBookService>();
@@ -165,7 +167,10 @@ namespace BookHub.API
                 app.UseSwaggerUI();
             }
 
-            app.UseHttpsRedirection();
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseHttpsRedirection();
+            }
 
             app.UseAuthentication();
 

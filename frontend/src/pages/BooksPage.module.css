@@ -76,29 +76,51 @@
 }
 
 .modeTabs {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
+  width: 100%;
   gap: 4px;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: 16px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
+}
+
+@media (min-width: 640px) {
+  .modeTabs {
+    display: inline-flex;
+    width: auto;
+    border-radius: 999px;
+  }
 }
 
 .modeTab {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: 38px;
+  padding: 6px 12px;
   border: none;
-  border-radius: 999px;
+  border-radius: 12px;
   background: transparent;
   color: var(--area-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+@media (min-width: 640px) {
+  .modeTab {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font-size: 0.875rem;
+  }
 }
 
 .modeTab:hover {
@@ -374,6 +396,7 @@
   padding-top: 14px;
   border-top: 1px solid var(--area-border-soft);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -426,6 +449,7 @@
 
 .footerActions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -511,10 +535,17 @@
   border-radius: 24px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
-  padding: 24px;
+  padding: 18px;
   box-shadow: 0 24px 60px rgba(20, 12, 7, 0.3);
   max-height: 90dvh;
   overflow-y: auto;
+}
+
+@media (min-width: 520px) {
+  .readerModal,
+  .borrowModal {
+    padding: 24px;
+  }
 }
 
 .readerModal {
@@ -652,8 +683,14 @@
 
 .weeksGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+@media (min-width: 420px) {
+  .weeksGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .optionBtn {
@@ -907,7 +944,7 @@
   flex-direction: column;
   gap: 4px;
   flex: 1;
-  min-width: 220px;
+  min-width: min(100%, 200px);
 }
 
 .sourceTitleLine {

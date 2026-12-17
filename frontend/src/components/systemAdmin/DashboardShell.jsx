@@ -230,6 +230,7 @@ export default function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -347,39 +348,52 @@ export default function DashboardShell({
 
       <div className={styles.mainCol}>
         <header className={styles.topbar}>
-          <div className={styles.topbarLeft}>
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation menu"
-              className={styles.mobileMenuBtn}
-            >
-              <Menu size={16} />
-            </button>
+          <div className={styles.topbarRow}>
+            <div className={styles.topbarLeft}>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open navigation menu"
+                className={styles.mobileMenuBtn}
+              >
+                <Menu size={16} />
+              </button>
 
-            <div className={styles.searchWrap}>
-              <Search size={16} className={styles.searchIcon} />
-              <input
-                type="search"
-                value={searchValue}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                className={styles.searchInput}
-              />
+              <div className={styles.searchWrap}>
+                <Search size={16} className={styles.searchIcon} />
+                <input
+                  type="search"
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  className={styles.searchInput}
+                />
+              </div>
+
+              <StatusBadge label={contextBadge} tone="sage" />
             </div>
 
-            <StatusBadge label={contextBadge} tone="sage" />
-          </div>
+            <div className={styles.topbarRight}>
+              {typeof onSearchChange === 'function' && (
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen((o) => !o)}
+                  aria-label="Toggle search"
+                  aria-expanded={mobileSearchOpen}
+                  className={`${styles.iconSquareBtn} ${styles.mobileSearchToggle}`}
+                >
+                  <Search size={16} />
+                </button>
+              )}
 
-          <div className={styles.topbarRight}>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle color theme"
-              className={styles.iconSquareBtn}
-            >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle color theme"
+                className={styles.iconSquareBtn}
+              >
+                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
 
             <div style={{ position: 'relative' }}>
               <button
@@ -455,7 +469,7 @@ export default function DashboardShell({
                 className={styles.profileBtn}
               >
                 <CircleUserRound size={20} style={{ color: 'var(--adm-primary)' }} />
-                <div style={{ lineHeight: 1.15 }}>
+                <div className={styles.profileMeta}>
                   <span
                     style={{
                       display: 'block',
@@ -539,7 +553,23 @@ export default function DashboardShell({
                 </div>
               )}
             </div>
+            </div>
           </div>
+
+          {typeof onSearchChange === 'function' && mobileSearchOpen && (
+            <div className={styles.mobileSearchRow}>
+              <div style={{ position: 'relative' }}>
+                <Search size={16} className={styles.searchIcon} />
+                <input
+                  type="search"
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  className={styles.searchInput}
+                />
+              </div>
+            </div>
+          )}
         </header>
 
         <main className={styles.mainInner}>{children}</main>

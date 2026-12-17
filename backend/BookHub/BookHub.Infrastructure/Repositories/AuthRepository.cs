@@ -19,8 +19,19 @@ namespace BookHub.Infrastructure.Repositories
         {
             _context = context;
         }
+
+        public void ClearTracker()
+        {
+            _context.ChangeTracker.Clear();
+        }
+
         async Task IAuthRepository.AddUserRoleProfileAsync(Guid userId, string normalizedRole, RegisterRequestDto dto)
         {
+            var cleanedLocations = dto.Locations?
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .Select(l => l.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? new List<string>();
 
             if (normalizedRole == "Client")
             {
@@ -35,37 +46,47 @@ namespace BookHub.Infrastructure.Repositories
             }
             else if (normalizedRole == "HubAdmin")
             {
+                var hubAdmin = new HubAdministrator
+                {
+                    HubAdminId = userId
+                };
+                _context.HubAdministrators.Add(hubAdmin);
+                await _context.SaveChangesAsync();
+
                 var hub = new Hub
                 {
                     HubName = dto.VenueName!.Trim(),
                     Phone = dto.Phone?.Trim(),
                     OpeningHours = dto.OpeningHours!.Trim(),
                     HubAdminId = userId,
-                    HubAdmin = new HubAdministrator
+                    HubLocations = cleanedLocations.Select(loc => new HubLocation
                     {
-                        HubAdminId = userId
-                    },
-                    HubLocations = new List<HubLocation>
-                    {
-                        new HubLocation
-                        {
-                            Location = dto.Address!.Trim()
-                        }
-                    }
+                        Location = loc
+                    }).ToList()
                 };
 
-                if (!string.IsNullOrWhiteSpace(dto.VenueType) &&
-                    dto.VenueType.Trim().ToLower() == "reading space")
+                var venueType = dto.VenueType?.Trim().ToLower() ?? string.Empty;
+
+                if (venueType is "reading_space")
                 {
-                    hub.ReadingSpaceHub = new ReadingSpaceHub();
+                    hub.ReadingSpaceHub = new ReadingSpaceHub
+                    {
+                        PricePerHour = 1,
+                        Capacity = 1
+                    };
+                }
+                else if (venueType is "hobby_hub")
+                {
+                    hub.HobbyHub = new HobbyHub();
                 }
                 else
                 {
-                    hub.HobbyHub = new HobbyHub();
+                    throw new InvalidOperationException("Invalid venue type. Allowed values: 'reading_space' or 'hobby_hub'.");
                 }
 
                 _context.Hubs.Add(hub);
             }
+
             else if (normalizedRole == "LibraryAdmin")
             {
                 _context.Libraries.Add(new Library
@@ -82,13 +103,10 @@ namespace BookHub.Infrastructure.Repositories
                     {
                         LibraryAdminId = userId
                     },
-                    LibraryLocations = new List<LibraryLocation>
+                    LibraryLocations = cleanedLocations.Select(loc => new LibraryLocation
                     {
-                        new LibraryLocation
-                        {
-                            LibraryLocation1 = dto.Address!.Trim()
-                        }
-                    }
+                        LibraryLocation1 = loc
+                    }).ToList()
                 });
             }
 

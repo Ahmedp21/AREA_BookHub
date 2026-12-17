@@ -17,6 +17,7 @@ import {
   StatusBadge,
 } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import { useArea } from '../../context/AreaContext';
 import { canCancelBooking } from '../../utils/reservationCancellation.js';
 
 function downloadCsv(filename, headers, rows) {
@@ -642,9 +643,20 @@ export function HubReservationsSection({
   const [timeFilter, setTimeFilter] = useState('');
   const [selected, setSelected] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(null);
+  const { scheduleUndoableAction, isPendingRemoval } = useArea();
 
-  const handleCancel = async (booking) => {
-    return onCancelBooking(booking.bookingId);
+  const cancelKey = (bookingId) => `hub-reservation:${bookingId}`;
+
+  const handleCancel = (booking) => {
+    if (!booking) return;
+    setConfirmCancel(null);
+    scheduleUndoableAction({
+      key: cancelKey(booking.bookingId),
+      label: `Reservation ${booking.bookingId} cancelled`,
+      commit: async () => {
+        await onCancelBooking(booking.bookingId);
+      },
+    });
   };
 
   const handleSelectBooking = async (booking) => {
@@ -838,7 +850,9 @@ export function HubReservationsSection({
               : []),
             { key: 'totalPrice', header: 'Total_Price', render: (b) => `$${b.totalPrice}` },
           ]}
-          renderActions={(b) => (
+          renderActions={(b) => {
+            const cancelling = isPendingRemoval(cancelKey(b.bookingId));
+            return (
             <>
               <button
                 type="button"
@@ -852,19 +866,22 @@ export function HubReservationsSection({
                 <button
                   type="button"
                   onClick={() => setConfirmCancel(b)}
-                  disabled={!canCancelBooking(b)}
+                  disabled={!canCancelBooking(b) || cancelling}
                   title={
-                    canCancelBooking(b)
-                      ? 'Cancel this reservation and queue a client notice.'
-                      : 'Reservations can only be cancelled at least 72 hours before they start.'
+                    cancelling
+                      ? 'Cancellation is pending. Use Undo in the notification to keep it.'
+                      : canCancelBooking(b)
+                        ? 'Cancel this reservation and queue a client notice.'
+                        : 'Reservations can only be cancelled at least 72 hours before they start.'
                   }
                   className={`${styles.btnDanger} ${styles.btnSm}`}
                 >
-                  Cancel
+                  {cancelling ? 'Cancelling…' : 'Cancel'}
                 </button>
               )}
             </>
-          )}
+            );
+          }}
         />
       )}
 
@@ -878,20 +895,27 @@ export function HubReservationsSection({
             <div>
               <button
                 type="button"
-                disabled={!canCancelBooking(selected)}
+                disabled={
+                  !canCancelBooking(selected) ||
+                  isPendingRemoval(cancelKey(selected?.bookingId))
+                }
                 onClick={() => {
                   const target = selected;
                   setSelected(null);
                   setConfirmCancel(target);
                 }}
                 title={
-                  canCancelBooking(selected)
-                    ? 'Cancel this reservation and queue a client notice.'
-                    : 'Reservations can only be cancelled at least 72 hours before they start.'
+                  isPendingRemoval(cancelKey(selected?.bookingId))
+                    ? 'Cancellation is pending. Use Undo in the notification to keep it.'
+                    : canCancelBooking(selected)
+                      ? 'Cancel this reservation and queue a client notice.'
+                      : 'Reservations can only be cancelled at least 72 hours before they start.'
                 }
                 className={styles.btnDanger}
               >
-                Cancel Reservation
+                {isPendingRemoval(cancelKey(selected?.bookingId))
+                  ? 'Cancelling…'
+                  : 'Cancel Reservation'}
               </button>
               {!canCancelBooking(selected) && (
                 <p className={styles.pageSub} role="status" style={{ marginTop: '0.5rem' }}>
@@ -909,7 +933,10 @@ export function HubReservationsSection({
                 <strong>{selected.roomName}</strong>
                 <StatusBadge label={selected.status} />
               </div>
-              <p style={{ fontSize: '0.85rem' }}><strong>Client:</strong> {selected.clientName} ({selected.clientEmail})</p>
+              <p style={{ fontSize: '0.85rem' }}>
+                <strong>Client:</strong> {selected.clientName}
+                {selected.clientEmail ? ` (${selected.clientEmail})` : ''}
+              </p>
               <p style={{ fontSize: '0.85rem' }}><strong>Date:</strong> {selected.date}</p>
               <p style={{ fontSize: '0.85rem' }}><strong>Start_Time:</strong> {selected.startTime} · <strong>End_Time:</strong> {selected.endTime}</p>
               <p style={{ fontSize: '0.85rem' }}><strong>Total_Price:</strong> ${selected.totalPrice}</p>
@@ -952,14 +979,11 @@ export function HubReservationsSection({
       <ConfirmDialog
         open={Boolean(confirmCancel)}
         title="Cancel Reservation?"
-        message={`Cancel ${confirmCancel?.bookingId} for ${confirmCancel?.clientName} on ${confirmCancel?.date} at ${confirmCancel?.startTime}? A cancellation notice will be queued for the client.`}
+        message={`Cancel ${confirmCancel?.bookingId} for ${confirmCancel?.clientName} on ${confirmCancel?.date} at ${confirmCancel?.startTime}? A cancellation notice will be queued for the client. You will get a short undo window before it is final.`}
         confirmLabel="Cancel Reservation"
         cancelLabel="Keep Reservation"
         onCancel={() => setConfirmCancel(null)}
-        onConfirm={async () => {
-          await handleCancel(confirmCancel);
-          setConfirmCancel(null);
-        }}
+        onConfirm={() => handleCancel(confirmCancel)}
       />
     </div>
   );

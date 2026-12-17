@@ -19,10 +19,16 @@
   animation: popIn 0.18s ease-out;
 }
 
+@media (max-width: 1023px) {
+  .wrapper {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 639px) {
   .wrapper {
     top: auto;
-    bottom: 68px;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
     left: 0;
     right: 0;
     width: 100%;

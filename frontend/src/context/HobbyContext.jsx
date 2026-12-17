@@ -80,6 +80,20 @@ export function HobbyProvider({ children }) {
     [user?.email]
   );
 
+  const rescheduleTableBooking = useCallback(
+    async (bookingId, updates) => {
+      if (!user?.email) return [];
+      const next = await hobbyService.rescheduleHobbyBooking(
+        user.email,
+        bookingId,
+        updates
+      );
+      setTableBookings(next);
+      return next;
+    },
+    [user?.email]
+  );
+
   const value = useMemo(
     () => ({
       categories: catalog.categories,
@@ -92,6 +106,7 @@ export function HobbyProvider({ children }) {
       refreshHobbyHub,
       createHobbyBooking,
       cancelTableBooking,
+      rescheduleTableBooking,
     }),
     [
       catalog,
@@ -101,6 +116,7 @@ export function HobbyProvider({ children }) {
       refreshHobbyHub,
       createHobbyBooking,
       cancelTableBooking,
+      rescheduleTableBooking,
     ]
   );
 

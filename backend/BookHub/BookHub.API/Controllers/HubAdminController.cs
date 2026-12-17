@@ -28,19 +28,29 @@ namespace BookHub.API.Controllers
             return Guid.Parse(userId);
         }
 
+        private Guid ResolveTargetAdminId(Guid? requestedAdminId)
+        {
+            var currentUserId = GetUserId();
+
+            if (User.IsInRole("SystemAdmin") && requestedAdminId.HasValue)
+                return requestedAdminId.Value;
+
+            return currentUserId;
+        }
+
         // =========================
         // 1. Hub Profile
         // =========================
 
         [HttpGet("attached-hubs")]
-        [ProducesResponseType(typeof(List<AttachedHubDTO>) , StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<AttachedHubDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> GetAttachedHubs()
+        public async Task<IActionResult> GetAttachedHubs([FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 var result = await _hubAdminService.GetAttachedHubsAsync(userId);
 
@@ -56,16 +66,15 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpGet("{hubId}/profile")]
         [ProducesResponseType(typeof(HubProfileDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> GetHubProfile(int hubId)
+        public async Task<IActionResult> GetHubProfile(int hubId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 var result = await _hubAdminService.GetHubProfileAsync(hubId, userId);
 
@@ -81,21 +90,20 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPut("{hubId}/profile")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> UpdateHubProfile(
             int hubId,
-            [FromBody] UpdateHubProfileDTO request)
+            [FromBody] UpdateHubProfileDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.UpdateHubProfileAsync(
-                    hubId, userId, request);
+                await _hubAdminService.UpdateHubProfileAsync(hubId, userId, request);
 
                 return Ok(new { message = "Hub profile updated successfully." });
             }
@@ -117,11 +125,11 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(typeof(List<HubRoomDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> GetHubRooms(int hubId)
+        public async Task<IActionResult> GetHubRooms(int hubId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 var result = await _hubAdminService.GetHubRoomsAsync(hubId, userId);
 
@@ -137,18 +145,18 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPost("{hubId}/rooms")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> AddRoom(
             int hubId,
-            [FromBody] AddRoomDTO request)
+            [FromBody] AddRoomDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 await _hubAdminService.AddRoomAsync(hubId, userId, request);
 
@@ -164,7 +172,6 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPut("{hubId}/rooms/{roomName}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -172,14 +179,14 @@ namespace BookHub.API.Controllers
         public async Task<IActionResult> UpdateRoom(
             int hubId,
             string roomName,
-            [FromBody] UpdateRoomDTO request)
+            [FromBody] UpdateRoomDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.UpdateRoomAsync(
-                    hubId, userId, roomName, request);
+                await _hubAdminService.UpdateRoomAsync(hubId, userId, roomName, request);
 
                 return Ok(new { message = "Room updated successfully." });
             }
@@ -193,16 +200,18 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpDelete("{hubId}/rooms/{roomName}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> DeleteRoom(int hubId, string roomName)
+        public async Task<IActionResult> DeleteRoom(
+            int hubId,
+            string roomName,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 await _hubAdminService.DeleteRoomAsync(hubId, userId, roomName);
 
@@ -239,19 +248,17 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpGet("{hubId}/categories")]
         [ProducesResponseType(typeof(List<HobbyCategoryDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetHubCategories(int hubId)
+        public async Task<IActionResult> GetHubCategories(int hubId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var result = await _hubAdminService.GetHubCategoriesAsync(
-                    hubId, userId);
+                var result = await _hubAdminService.GetHubCategoriesAsync(hubId, userId);
 
                 return Ok(result);
             }
@@ -265,21 +272,20 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPost("{hubId}/categories/{categoryId}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> AttachCategory(
             int hubId,
-            int categoryId)
+            int categoryId,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.AttachCategoryAsync(
-                    hubId, userId, categoryId);
+                await _hubAdminService.AttachCategoryAsync(hubId, userId, categoryId);
 
                 return Ok(new { message = "Category attached successfully." });
             }
@@ -293,22 +299,20 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpDelete("{hubId}/categories/{categoryId}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-
         public async Task<IActionResult> DetachCategory(
             int hubId,
-            int categoryId)
+            int categoryId,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.DetachCategoryAsync(
-                    hubId, userId, categoryId);
+                await _hubAdminService.DetachCategoryAsync(hubId, userId, categoryId);
 
                 return Ok(new { message = "Category detached successfully." });
             }
@@ -322,13 +326,11 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPost("categories")]
         [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> CreateCategory(
-            [FromBody] CreateCategoryDTO request)
+        public async Task<IActionResult> CreateCategory([FromBody] CreateCategoryDTO request)
         {
             try
             {
@@ -368,14 +370,13 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(typeof(List<AvailableEquipmentDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetAvailableEquipments(int hubId)
+        public async Task<IActionResult> GetAvailableEquipments(int hubId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var result = await _hubAdminService.GetAvailableEquipmentsAsync(
-                    hubId, userId);
+                var result = await _hubAdminService.GetAvailableEquipmentsAsync(hubId, userId);
 
                 return Ok(result);
             }
@@ -389,21 +390,20 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPost("{hubId}/equipments")]
         [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> AddEquipment(
             int hubId,
-            [FromBody] AddEquipmentDTO request)
+            [FromBody] AddEquipmentDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var availableEquipmentId = await _hubAdminService.AddEquipmentAsync(
-                    hubId, userId, request);
+                var availableEquipmentId = await _hubAdminService.AddEquipmentAsync(hubId, userId, request);
 
                 return Ok(new
                 {
@@ -421,21 +421,20 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPut("equipments/{availableEquipmentId}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateEquipment(
             int availableEquipmentId,
-            [FromBody] UpdateEquipmentDTO request)
+            [FromBody] UpdateEquipmentDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.UpdateEquipmentAsync(
-                    availableEquipmentId, userId, request);
+                await _hubAdminService.UpdateEquipmentAsync(availableEquipmentId, userId, request);
 
                 return Ok(new { message = "Equipment updated successfully." });
             }
@@ -449,19 +448,19 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpDelete("equipments/{availableEquipmentId}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> DeleteEquipment(int availableEquipmentId)
+        public async Task<IActionResult> DeleteEquipment(
+            int availableEquipmentId,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.DeleteEquipmentAsync(
-                    availableEquipmentId, userId);
+                await _hubAdminService.DeleteEquipmentAsync(availableEquipmentId, userId);
 
                 return Ok(new { message = "Equipment deleted successfully." });
             }
@@ -483,14 +482,13 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(typeof(List<HubListingDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetHubListings(int hubId)
+        public async Task<IActionResult> GetHubListings(int hubId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var result = await _hubAdminService.GetHubListingsAsync(
-                    hubId, userId);
+                var result = await _hubAdminService.GetHubListingsAsync(hubId, userId);
 
                 return Ok(result);
             }
@@ -504,21 +502,20 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPut("listings/{listingId}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateListing(
             int listingId,
-            [FromBody] UpdateListingDTO request)
+            [FromBody] UpdateListingDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                await _hubAdminService.UpdateListingAsync(
-                    listingId, userId, request);
+                await _hubAdminService.UpdateListingAsync(listingId, userId, request);
 
                 return Ok(new { message = "Listing updated successfully." });
             }
@@ -532,16 +529,15 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPatch("listings/{listingId}/close")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> CloseListing(int listingId)
+        public async Task<IActionResult> CloseListing(int listingId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 await _hubAdminService.CloseListingAsync(listingId, userId);
 
@@ -557,16 +553,15 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPatch("listings/{listingId}/open")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> OpenListing(int listingId)
+        public async Task<IActionResult> OpenListing(int listingId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 await _hubAdminService.OpenListingAsync(listingId, userId);
 
@@ -582,19 +577,18 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPost("{hubId}/slots")]
         [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
         public async Task<IActionResult> AddSlot(
             int hubId,
-            [FromBody] AddSlotDTO request)
+            [FromBody] AddSlotDTO request,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var listingId = await _hubAdminService.AddSlotAsync(
-                    hubId, userId, request);
+                var listingId = await _hubAdminService.AddSlotAsync(hubId, userId, request);
 
                 return Ok(new
                 {
@@ -622,14 +616,14 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetHubReservations(
             int hubId,
-            [FromQuery] ReservationFilterDTO filter)
+            [FromQuery] ReservationFilterDTO filter,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var result = await _hubAdminService.GetHubReservationsAsync(
-                    hubId, userId, filter);
+                var result = await _hubAdminService.GetHubReservationsAsync(hubId, userId, filter);
 
                 return Ok(result);
             }
@@ -642,20 +636,20 @@ namespace BookHub.API.Controllers
                 return BadRequest(new { message = ex.Message });
             }
         }
-
 
         [HttpGet("reservations/{bookingId}")]
         [ProducesResponseType(typeof(HubReservationDetailsDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetReservationDetails(int bookingId)
+        public async Task<IActionResult> GetReservationDetails(
+            int bookingId,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var result = await _hubAdminService.GetReservationDetailsAsync(
-                    bookingId, userId);
+                var result = await _hubAdminService.GetReservationDetailsAsync(bookingId, userId);
 
                 return Ok(result);
             }
@@ -669,16 +663,17 @@ namespace BookHub.API.Controllers
             }
         }
 
-
         [HttpPatch("reservations/{bookingId}/cancel")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> CancelReservation(int bookingId)
+        public async Task<IActionResult> CancelReservation(
+            int bookingId,
+            [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
                 await _hubAdminService.CancelReservationAsync(bookingId, userId);
 
@@ -709,8 +704,7 @@ namespace BookHub.API.Controllers
             {
                 var userId = GetUserId();
 
-                await _hubAdminService.UpdateAdministratorDetailsAsync(
-                    userId, request);
+                await _hubAdminService.UpdateAdministratorDetailsAsync(userId, request);
 
                 return Ok(new
                 {
@@ -732,14 +726,13 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> ChangePassword(
-    [FromBody] ChangePasswordDTO request)
+            [FromBody] ChangePasswordDTO request)
         {
             try
             {
                 var userId = GetUserId();
 
-                await _hubAdminService.ChangePasswordAsync(
-                    userId, request);
+                await _hubAdminService.ChangePasswordAsync(userId, request);
 
                 return Ok(new
                 {
@@ -760,15 +753,13 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(typeof(HobbyHubOverviewDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        public async Task<IActionResult> GetHobbyHubOverview(int hubId)
+        public async Task<IActionResult> GetHobbyHubOverview(int hubId, [FromQuery] Guid? adminId = null)
         {
             try
             {
-                var userId = GetUserId();
+                var userId = ResolveTargetAdminId(adminId);
 
-                var result = await _hubAdminService.GetHobbyHubOverviewAsync(
-                    hubId,
-                    userId);
+                var result = await _hubAdminService.GetHobbyHubOverviewAsync(hubId, userId);
 
                 return Ok(result);
             }
