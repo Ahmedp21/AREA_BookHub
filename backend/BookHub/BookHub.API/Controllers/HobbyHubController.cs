@@ -96,33 +96,71 @@ namespace BookHub.API.Controllers
 
         [HttpGet]
         [ProducesResponseType(typeof(HobbyHubPageDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [AllowAnonymous]
         public async Task<IActionResult> GetHobbyHubs()
         {
-            var result = await _HobbyHubService.GetHobbyHubPageAsync();
+            try
+            {
+                var result = await _HobbyHubService.GetHobbyHubPageAsync();
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         [HttpGet("{hubId}/rooms")]
         [ProducesResponseType(typeof(List<HobbyRoomDTO>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [AllowAnonymous]
         public async Task<IActionResult> GetHubRooms(int hubId)
         {
-            var result = await _HobbyHubService.GetHubAvailableRoomsAsync(hubId);
+            try
+            {
+                var result = await _HobbyHubService.GetHubAvailableRoomsAsync(hubId);
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         [HttpPost("rooms/available-slots")]
         [ProducesResponseType(typeof(AvailableRoomSlotsResponseDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [AllowAnonymous]
         public async Task<IActionResult> GetAvailableRoomSlots(
-        AvailableRoomSlotsRequestDTO request)
+    AvailableRoomSlotsRequestDTO request)
         {
-            var result = await _HobbyHubService.GetAvailableRoomSlotsAsync(request);
+            try
+            {
+                var result = await _HobbyHubService.GetAvailableRoomSlotsAsync(request);
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = ex.Message });
+            }
         }
 
         [HttpPost("rooms/reserve")]
