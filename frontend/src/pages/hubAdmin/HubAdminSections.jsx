@@ -667,6 +667,13 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
     capacity: hub.capacity ?? 24,
   });
 
+  useEffect(() => {
+    setRsForm({
+      pricePerHour: hub.pricePerHour ?? 9,
+      capacity: hub.capacity ?? 24,
+    });
+  }, [hub.pricePerHour, hub.capacity]);
+
   if (hub.hubType === 'Reading Space') {
     return (
       <div className={styles.pageStack}>

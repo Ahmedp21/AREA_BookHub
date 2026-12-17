@@ -193,8 +193,8 @@ export async function apiRequest(
     }
     const statusMessage = {
       401: 'Your BookHub API session is invalid or expired. Sign in again.',
-      403: 'This account is not authorized to access this Library Admin feature.',
-      404: 'The requested Library Admin record was not found.',
+      403: 'This account is not authorized to access this feature.',
+      404: 'The requested record was not found.',
       500: 'The BookHub server encountered an error. Please try again later.',
     }[response.status];
     const error = new Error(

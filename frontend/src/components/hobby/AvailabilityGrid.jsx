@@ -11,6 +11,7 @@ export default function AvailabilityGrid({
   startHour,
   duration,
   isClosedDay,
+  closedMessage = 'This studio is closed on the selected weekday. Please choose another date.',
   loading,
   onSelectHour,
 }) {
@@ -27,7 +28,7 @@ export default function AvailabilityGrid({
   if (isClosedDay) {
     return (
       <div className={styles.closedBox} role="status">
-        This studio is closed on the selected weekday. Please choose another date.
+        {closedMessage}
       </div>
     );
   }

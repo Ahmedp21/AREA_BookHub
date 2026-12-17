@@ -2,6 +2,7 @@ import { venueRegistry } from './venueRegistry';
 import { HUB_TYPES, normalizeHubType, normalizeRole, ROLES } from '../config/roles';
 import { sendBookingCancellationNotice } from './bookCatalogService';
 import { canCancelBooking } from '../utils/reservationCancellation.js';
+import { getPlacesFreeValidationError } from '../utils/slotValidation.js';
 import {
   apiRequest,
   getStoredApiAccount,
@@ -18,6 +19,13 @@ function isHubAdminApiMode() {
   return (
     isApiSessionActive() &&
     normalizeRole(getStoredApiAccount()) === ROLES.HUB_ADMIN
+  );
+}
+
+function isReadingSpaceApiMode() {
+  return (
+    isHubAdminApiMode() &&
+    normalizeHubType(getStoredApiAccount()?.hubAdminType) === HUB_TYPES.READING_SPACE
   );
 }
 
@@ -216,8 +224,8 @@ function mapAdminUser(adminDetails, fallback) {
   const details = adminDetails || {};
   const email = details.email || fallback?.email || '';
   return {
-    name: details.name || fallback?.name || '',
-    phone: details.phone || fallback?.phone || '',
+    name: details.name || details.adminName || fallback?.name || '',
+    phone: details.phone || details.adminPhone || fallback?.phone || '',
     address: details.address || fallback?.address || '',
     city: details.city || fallback?.city || '',
     email,
@@ -252,9 +260,158 @@ function mapApiEquipmentCatalog(items) {
   });
 }
 
+async function loadReadingSpaceApiDashboard() {
+  updateStoredApiAccount({ hubAdminType: HUB_TYPES.READING_SPACE });
+  const [profile, settings, overviewRaw, reservationsRaw] = await Promise.all([
+    apiRequest('/api/ReadingSpaceAdmin/profile'),
+    apiRequest('/api/ReadingSpaceAdmin/reading-space-settings').catch(() => null),
+    apiRequest('/api/ReadingSpaceAdmin/overview').catch(() => null),
+    apiRequest('/api/ReadingSpaceAdmin/reservations').catch(() => []),
+  ]);
+
+  const hubId = String(profile?.hubId ?? '');
+  const encodedHubId = encodeURIComponent(hubId);
+  const listingsRaw = hubId
+    ? await apiRequest(`/api/HubAdmin/${encodedHubId}/listings`).catch(() => [])
+    : [];
+
+  const adminUser = mapAdminUser(profile, getStoredApiAccount());
+  const locations = Array.isArray(profile?.locations)
+    ? profile.locations.map((entry) => String(entry || '').trim()).filter(Boolean)
+    : [];
+  const pricePerHour = Number(settings?.pricePerHour) || 0;
+  const capacity = Number(settings?.capacity) || 0;
+  const hub = {
+    hubId,
+    hubName: profile?.hubName || 'Reading Space',
+    phone: profile?.hubPhone || '',
+    openingHours: profile?.openingHours || '',
+    location: locations[0] || '',
+    locations,
+    hubType: HUB_TYPES.READING_SPACE,
+    pricePerHour,
+    capacity,
+    administratorDetails: profile || null,
+  };
+  const assignedHubs = [hub];
+
+  const listingUiOverlay = readListingUiOverlay();
+  const listedBookings = (Array.isArray(listingsRaw) ? listingsRaw : []).map((listing) => {
+    const listingId = String(listing.listingId);
+    const uiMeta = listingUiOverlay[listingId] || {};
+    const isClosed = Boolean(listing.isClosed);
+    return {
+      listingId,
+      hubId: String(listing.hubId ?? hub.hubId),
+      roomId: listing.roomName || '',
+      type: uiMeta.type || 'Quiet Desk',
+      date: toDateString(listing.date),
+      startTime: uiMeta.startTime || '10:00',
+      endTime: uiMeta.endTime || '12:00',
+      availablePlaces: Number(listing.availablePlaces) || 0,
+      capacity: capacity || Number(listing.availablePlaces) || 0,
+      price: Number(listing.price) || pricePerHour || 0,
+      status: isClosed ? 'Closed' : 'Open',
+      isClosed,
+    };
+  });
+
+  const cancelledBookingIds = readCancelledBookingIds();
+  const bookings = (Array.isArray(reservationsRaw) ? reservationsRaw : []).map((reservation) => {
+    const bookingId = String(reservation?.bookingId ?? '');
+    const resolvedStatus = cancelledBookingIds.has(bookingId)
+      ? 'Cancelled'
+      : reservation?.status;
+    return {
+      ...normalizeBookingRecord(reservation, hub.hubId, new Map(), resolvedStatus),
+      roomName: reservation?.spaceName || hub.hubName,
+      bookedPlaces: Number(reservation?.bookedPlaces) || 0,
+      bookingType: 'Reading_Space_Booking',
+      canCancel: Boolean(reservation?.canCancel),
+    };
+  });
+
+  const trendByDay = new Map();
+  for (const item of overviewRaw?.weeklyHubBookings || []) {
+    const name = String(item?.day || '').trim();
+    if (!name) continue;
+    trendByDay.set(name, {
+      name,
+      bookings: Number(item?.bookingsCount) || 0,
+      revenue: trendByDay.get(name)?.revenue || 0,
+    });
+  }
+  for (const item of overviewRaw?.weeklyHubRevenue || []) {
+    const name = String(item?.day || '').trim();
+    if (!name) continue;
+    const entry = trendByDay.get(name) || { name, bookings: 0, revenue: 0 };
+    entry.revenue = Number(item?.revenue) || 0;
+    trendByDay.set(name, entry);
+  }
+  const occupancyTrend = [...trendByDay.values()];
+
+  const overview = overviewRaw
+    ? {
+        todaysBookings: Number(overviewRaw.todaysBookings) || 0,
+        upcomingBookings: Number(overviewRaw.upcomingBookings) || 0,
+        todaysRevenue: Number(overviewRaw.revenue) || 0,
+        equipmentInUse: 0,
+        lowEquipments: [],
+        upcomingCalendarBookings: bookings
+          .filter((b) => b.status === 'Confirmed')
+          .slice(0, 10)
+          .map((b) => ({
+            bookingId: b.bookingId,
+            roomName: b.roomName || hub.hubName,
+            clientName: b.clientName,
+            date: b.date,
+            startTime: b.startTime,
+            endTime: b.endTime,
+          })),
+      }
+    : null;
+
+  const scheduleSlots = listedBookings.map((slot) => ({
+    ...slot,
+    hubName: hub.hubName,
+    hubType: HUB_TYPES.READING_SPACE,
+  }));
+
+  return {
+    hub,
+    adminUser,
+    assignedHubs,
+    rooms: [],
+    scheduleRooms: [],
+    availableEquipment: [],
+    hobbyCategories: [],
+    listedBookings,
+    scheduleSlots,
+    bookings,
+    notifications: [],
+    occupancyTrend,
+    overview,
+  };
+}
+
 async function loadApiDashboard(activeHubId, requiredHubType) {
   const hubType = requiredHubType ? normalizeHubType(requiredHubType) : HUB_TYPES.HOBBY;
-  const attached = await apiRequest('/api/HubAdmin/attached-hubs');
+  const isReadingSpace = hubType === HUB_TYPES.READING_SPACE;
+  if (isReadingSpace) {
+    try {
+      return await loadReadingSpaceApiDashboard();
+    } catch (err) {
+      // Untouched backend issues "HubAdmin" JWT roles while ReadingSpaceAdminController
+      // requires "ReadingSpaceAdmin"; fall back to HubAdmin + public reading-spaces API on 403.
+      if (err?.status !== 403) throw err;
+    }
+  }
+  const [attached, readingSpacesRaw] = await Promise.all([
+    apiRequest('/api/HubAdmin/attached-hubs'),
+    isReadingSpace
+      ? apiRequest('/api/reading-spaces', { auth: false }).catch(() => null)
+      : Promise.resolve(null),
+  ]);
   if (!Array.isArray(attached) || attached.length === 0) {
     throw new Error('No hubs are attached to this administrator account.');
   }
@@ -264,8 +421,16 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
     hubName: item.hubName || `Hub #${item.hubId}`,
     hubType,
   }));
+  const readingSpaceIds = new Set(
+    (Array.isArray(readingSpacesRaw) ? readingSpacesRaw : []).map((space) =>
+      String(space?.hubId ?? '')
+    )
+  );
   const hubMeta =
     assignedHubs.find((item) => item.hubId === String(activeHubId)) ||
+    (isReadingSpace
+      ? assignedHubs.find((item) => readingSpaceIds.has(item.hubId))
+      : null) ||
     assignedHubs[0];
   const hubId = hubMeta.hubId;
   const encodedHubId = encodeURIComponent(hubId);
@@ -274,13 +439,26 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
     await Promise.all([
       apiRequest(`/api/HubAdmin/${encodedHubId}/profile`),
       apiRequest(`/api/HubAdmin/${encodedHubId}/overview`).catch(() => null),
-      apiRequest(`/api/HubAdmin/${encodedHubId}/rooms`),
-      apiRequest('/api/HubAdmin/categories'),
-      apiRequest(`/api/HubAdmin/${encodedHubId}/categories`),
-      apiRequest(`/api/HubAdmin/${encodedHubId}/equipments`),
+      isReadingSpace
+        ? Promise.resolve([])
+        : apiRequest(`/api/HubAdmin/${encodedHubId}/rooms`),
+      isReadingSpace
+        ? Promise.resolve([])
+        : apiRequest('/api/HubAdmin/categories'),
+      isReadingSpace
+        ? Promise.resolve([])
+        : apiRequest(`/api/HubAdmin/${encodedHubId}/categories`),
+      isReadingSpace
+        ? Promise.resolve([])
+        : apiRequest(`/api/HubAdmin/${encodedHubId}/equipments`),
       apiRequest(`/api/HubAdmin/${encodedHubId}/listings`),
       apiRequest(`/api/HubAdmin/${encodedHubId}/reservations`),
     ]);
+
+  const readingSpaceMeta =
+    isReadingSpace && Array.isArray(readingSpacesRaw)
+      ? readingSpacesRaw.find((space) => String(space?.hubId) === String(hubId))
+      : null;
 
   const adminUser = mapAdminUser(
     profile?.administratorDetails,
@@ -297,6 +475,12 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
     location: locations[0] || '',
     locations,
     hubType,
+    ...(readingSpaceMeta
+      ? {
+          pricePerHour: Number(readingSpaceMeta.pricePerHour) || 0,
+          capacity: Number(readingSpaceMeta.capacity) || 0,
+        }
+      : {}),
     administratorDetails: profile?.administratorDetails || null,
   };
 
@@ -349,13 +533,16 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
       listingId,
       hubId: String(listing.hubId ?? hub.hubId),
       roomId: roomName,
-      type: uiMeta.type || 'Room',
+      type: uiMeta.type || (isReadingSpace ? 'Quiet Desk' : 'Room'),
       date: toDateString(listing.date),
       startTime: uiMeta.startTime || '10:00',
       endTime: uiMeta.endTime || '12:00',
       availablePlaces: Number(listing.availablePlaces) || 0,
-      capacity: room?.capacity ?? (Number(listing.availablePlaces) || 0),
-      price: Number(listing.price) || 0,
+      capacity:
+        room?.capacity ??
+        (isReadingSpace ? hub.capacity : undefined) ??
+        (Number(listing.availablePlaces) || 0),
+      price: Number(listing.price) || (isReadingSpace ? hub.pricePerHour || 0 : 0),
       status: isClosed ? 'Closed' : 'Open',
       isClosed,
     };
@@ -477,7 +664,9 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
   return {
     hub,
     adminUser,
-    assignedHubs,
+    assignedHubs: assignedHubs.map((item) =>
+      item.hubId === hub.hubId ? { ...item, ...hub } : item
+    ),
     rooms,
     scheduleRooms: rooms,
     availableEquipment,
@@ -1058,6 +1247,22 @@ export const hubAdminService = {
       const locations = Array.from(
         new Set([primary, ...submitted].map((entry) => String(entry || '').trim()).filter(Boolean))
       );
+      if (isReadingSpaceApiMode()) {
+        try {
+          await apiRequest('/api/ReadingSpaceAdmin/hub-profile', {
+            method: 'PUT',
+            body: {
+              hubName: String(updates.hubName || '').trim(),
+              phone: String(updates.phone || '').trim(),
+              openingHours: String(updates.openingHours || '').trim() || null,
+              locations,
+            },
+          });
+          return { ...updates, hubId, location: locations[0] || '', locations };
+        } catch (err) {
+          if (err?.status !== 403) throw err;
+        }
+      }
       await apiRequest(`/api/HubAdmin/${encodeURIComponent(hubId)}/profile`, {
         method: 'PUT',
         body: {
@@ -1109,6 +1314,18 @@ export const hubAdminService = {
     saveDb(db);
     venueRegistry.upsertApprovedHub(updatedHub);
     return updatedHub;
+  },
+
+  async updateReadingSpaceSettings(hubId, updates) {
+    if (isHubAdminApiMode()) {
+      const pricePerHour = Number(updates.pricePerHour);
+      const capacity = Number(updates.capacity);
+      return apiRequest('/api/ReadingSpaceAdmin/reading-space-settings/update', {
+        method: 'PUT',
+        body: { pricePerHour, capacity },
+      });
+    }
+    return this.updateHubProfile(hubId, updates);
   },
 
   async saveRoom(hubId, payload, existingRoomId = null) {
@@ -1370,14 +1587,17 @@ export const hubAdminService = {
 
   async saveListedBooking(hubId, payload, existingId = null) {
     if (isHubAdminApiMode()) {
+      const isReadingSpace = isReadingSpaceApiMode();
       const roomName = String(payload.roomName || payload.roomId || '').trim();
-      if (!roomName) {
+      if (!isReadingSpace && !roomName) {
         throw new Error('Select a room or space that belongs to the selected hub.');
       }
       const availablePlaces = Number(payload.availablePlaces ?? payload.capacity);
+      const maxCapacity = Number(payload.capacity);
       const price = Number(payload.price);
-      if (!Number.isFinite(availablePlaces) || availablePlaces <= 0) {
-        throw new Error('Available places must be greater than zero.');
+      const placesError = getPlacesFreeValidationError(availablePlaces, maxCapacity);
+      if (placesError) {
+        throw new Error(placesError);
       }
       if (existingId) {
         await apiRequest(
@@ -1467,17 +1687,20 @@ export const hubAdminService = {
     return db.listedBookings;
   },
 
-  async bulkCreateRecurringSlots(hubId, { roomId, type, startDate, daysCount, startTime, endTime, availablePlaces, capacity, price }) {
+  async bulkCreateRecurringSlots(hubId, { roomId, roomName: explicitRoomName, type, startDate, daysCount, startTime, endTime, availablePlaces, capacity, price }) {
     if (isHubAdminApiMode()) {
-      const roomName = String(roomId || '').trim();
-      if (!roomName) {
+      const isReadingSpace = isReadingSpaceApiMode();
+      const roomName = String(explicitRoomName || roomId || '').trim();
+      if (!isReadingSpace && !roomName) {
         throw new Error('Select a room or space that belongs to the selected hub.');
       }
       const count = Math.max(1, Math.min(14, Number(daysCount) || 1));
       const places = Number(availablePlaces ?? capacity);
+      const maxCapacity = Number(capacity);
       const numericPrice = Number(price);
-      if (!Number.isFinite(places) || places <= 0) {
-        throw new Error('Available places must be greater than zero.');
+      const placesError = getPlacesFreeValidationError(places, maxCapacity);
+      if (placesError) {
+        throw new Error(placesError);
       }
       const created = [];
       for (let index = 0; index < count; index += 1) {
@@ -1500,7 +1723,11 @@ export const hubAdminService = {
               ? response
               : response?.listingId ?? response?.id;
           if (listingId !== undefined && listingId !== null) {
-            writeListingUiMetadata(listingId, { type, startTime, endTime });
+            writeListingUiMetadata(listingId, {
+              type,
+              startTime,
+              endTime,
+            });
           }
           created.push({
             listingId: String(listingId ?? ''),
@@ -1620,10 +1847,10 @@ export const hubAdminService = {
 
   async cancelBooking(bookingId) {
     if (isHubAdminApiMode()) {
-      await apiRequest(
-        `/api/HubAdmin/reservations/${encodeURIComponent(bookingId)}/cancel`,
-        { method: 'PATCH' }
-      );
+      const path = isReadingSpaceApiMode()
+        ? `/api/ReadingSpaceAdmin/reservations/${encodeURIComponent(bookingId)}/cancel`
+        : `/api/HubAdmin/reservations/${encodeURIComponent(bookingId)}/cancel`;
+      await apiRequest(path, { method: 'PATCH' });
       rememberCancelledBooking(bookingId);
       return true;
     }
@@ -1669,6 +1896,34 @@ export const hubAdminService = {
       throw new Error('Administrator profile updates require a backend Hub Admin session.');
     }
     const name = String(payload.name || '').trim();
+    const phone = String(payload.phone || '').trim();
+    const street = String(payload.address || '').trim();
+    const city = String(payload.city || '').trim();
+
+    if (isReadingSpaceApiMode()) {
+      try {
+        const body = {
+          fullName: name,
+          phone,
+          address: street,
+          city,
+        };
+        await apiRequest('/api/ReadingSpaceAdmin/administrator-details', {
+          method: 'PUT',
+          body,
+        });
+        updateStoredApiAccount({
+          name,
+          phone,
+          address: street,
+          city,
+        });
+        return body;
+      } catch (err) {
+        if (err?.status !== 403) throw err;
+      }
+    }
+
     const parts = name.split(/\s+/).filter(Boolean);
     const fname = parts[0] || name;
     const lname = parts.slice(1).join(' ');
@@ -1679,9 +1934,9 @@ export const hubAdminService = {
     const body = {
       fname,
       lname,
-      phoneNumber: String(payload.phone || '').trim(),
-      street: String(payload.address || '').trim(),
-      city: String(payload.city || '').trim(),
+      phoneNumber: phone,
+      street,
+      city,
       email,
       userName,
     };
@@ -1703,13 +1958,25 @@ export const hubAdminService = {
       throw new Error('Password changes require a backend Hub Admin session.');
     }
     const newPassword = payload.newPassword;
+    const body = {
+      currentPassword: payload.currentPassword,
+      newPassword,
+      confirmNewPassword: payload.confirmPassword || newPassword,
+    };
+    if (isReadingSpaceApiMode()) {
+      try {
+        await apiRequest('/api/ReadingSpaceAdmin/change-password', {
+          method: 'PUT',
+          body,
+        });
+        return true;
+      } catch (err) {
+        if (err?.status !== 403) throw err;
+      }
+    }
     await apiRequest('/api/HubAdmin/change-password', {
       method: 'PUT',
-      body: {
-        currentPassword: payload.currentPassword,
-        newPassword,
-        confirmNewPassword: payload.confirmPassword || newPassword,
-      },
+      body,
     });
     return true;
   },

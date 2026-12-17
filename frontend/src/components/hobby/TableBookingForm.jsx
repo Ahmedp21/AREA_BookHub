@@ -150,14 +150,32 @@ export default function TableBookingForm({
     () => availableDays.map((d) => toDateStr(d)),
     [availableDays]
   );
+  const displayDays = useMemo(() => {
+    const base = getNowDate();
+    base.setHours(0, 0, 0, 0);
+    const byIso = new Map();
+    for (let offset = 0; offset < 14; offset += 1) {
+      const day = new Date(base);
+      day.setDate(base.getDate() + offset);
+      byIso.set(toDateStr(day), day);
+    }
+    availableDays.forEach((day) => {
+      const iso = toDateStr(day);
+      if (!byIso.has(iso)) {
+        byIso.set(iso, day);
+      }
+    });
+    return Array.from(byIso.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, day]) => day);
+  }, [availableDays]);
   const firstAvailableDateStr = availableDateStrings[0] || todayStr;
   const lastAvailableDateStr =
     availableDateStrings[availableDateStrings.length - 1] || todayStr;
+  const isExplicitListedDate = availableDateStrings.includes(dateStr);
   const isClosedDay =
     !datesLoading &&
-    (Boolean(snapshot.isClosed) ||
-      (hub?.closedWeekdays || []).includes(selectedDate.getDay()) ||
-      !availableDateStrings.includes(dateStr));
+    (Boolean(snapshot.isClosed) || !isExplicitListedDate);
 
   useEffect(() => {
     if (!listing || !hub) {
@@ -431,10 +449,10 @@ export default function TableBookingForm({
       return;
     }
     addToCart({
-      id: `hb-cart-${listing.listingId}-${dateStr}-${startHour}-${Date.now()}`,
+      id: `hb-cart-${listing.listingIdByDate?.[dateStr] || listing.listingId}-${dateStr}-${startHour}-${Date.now()}`,
       kind: 'hobby-table',
       title: `${listing.type} · ${hub.hubName}`,
-      listingId: listing.listingId,
+      listingId: listing.listingIdByDate?.[dateStr] || listing.listingId,
       hubId: hub.hubId,
       hubName: hub.hubName,
       roomId: room.roomId,
@@ -740,39 +758,58 @@ export default function TableBookingForm({
 
           {datesLoading ? (
             <p className={styles.dateHint}>Loading available dates…</p>
-          ) : availableDays.length === 0 ? (
-            <p className={styles.dateHint}>
-              No scheduled dates are available for this room right now.
-            </p>
           ) : (
-            <div className={styles.dateStrip}>
-              {availableDays.map((d) => {
-                const ds = toDateStr(d);
-                const selected = ds === dateStr;
-                return (
-                  <button
-                    key={ds}
-                    type="button"
-                    onClick={() => {
-                      setSelectedDate(d);
-                      setStartHour(null);
-                      setError('');
-                    }}
-                    className={`${styles.dateChip} ${
-                      selected ? styles.dateChipSelected : ''
-                    }`}
-                  >
-                    <span className={styles.chipDay}>
-                      {d.toLocaleDateString('en-US', { weekday: 'short' })}
-                    </span>
-                    <span className={styles.chipNum}>{d.getDate()}</span>
-                    <span className={styles.chipMonth}>
-                      {d.toLocaleDateString('en-US', { month: 'short' })}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              {availableDays.length === 0 && (
+                <p className={styles.dateHint}>
+                  No dates are listed by {hub.hubName} for this room right now. Unlisted dates are closed.
+                </p>
+              )}
+              <div className={styles.dateStrip}>
+                {displayDays.map((d) => {
+                  const ds = toDateStr(d);
+                  const isOpenListed = availableDateStrings.includes(ds);
+                  const selected = isOpenListed && ds === dateStr;
+                  return (
+                    <button
+                      key={ds}
+                      type="button"
+                      disabled={!isOpenListed}
+                      title={
+                        isOpenListed
+                          ? undefined
+                          : 'Closed — date not listed by this Hobby Hub'
+                      }
+                      aria-label={
+                        isOpenListed
+                          ? ds
+                          : `${ds} — Closed, not listed by ${hub.hubName}`
+                      }
+                      onClick={() => {
+                        if (!isOpenListed) return;
+                        setSelectedDate(d);
+                        setStartHour(null);
+                        setError('');
+                      }}
+                      className={`${styles.dateChip} ${
+                        selected ? styles.dateChipSelected : ''
+                      } ${!isOpenListed ? styles.dateChipClosed : ''}`}
+                    >
+                      <span className={styles.chipDay}>
+                        {d.toLocaleDateString('en-US', { weekday: 'short' })}
+                      </span>
+                      <span className={styles.chipNum}>{d.getDate()}</span>
+                      <span className={styles.chipMonth}>
+                        {d.toLocaleDateString('en-US', { month: 'short' })}
+                      </span>
+                      {!isOpenListed && (
+                        <span className={styles.chipClosedTag}>Closed</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
 
           <AvailabilityGrid
@@ -781,6 +818,11 @@ export default function TableBookingForm({
             startHour={startHour}
             duration={duration}
             isClosedDay={isClosedDay}
+            closedMessage={
+              availableDateStrings.length === 0
+                ? 'This room has no dates listed by the Hobby Hub right now.'
+                : 'This date is closed because it is not listed by this Hobby Hub. Please choose an open listed date.'
+            }
             loading={datesLoading || availLoading}
             onSelectHour={handleSelectHour}
           />

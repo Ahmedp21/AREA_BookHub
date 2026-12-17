@@ -24,9 +24,19 @@ function toDateStr(date) {
   return `${y}-${m}-${d}`;
 }
 
-function findFirstOpenDate(closedWeekdays) {
+function findFirstOpenDate(location) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const todayIso = toDateStr(today);
+  if (location?.hasAvailableDatesSchedule) {
+    const firstUpcoming = (location.availableDates || []).find((iso) => iso >= todayIso);
+    if (firstUpcoming) {
+      const parsed = new Date(`${firstUpcoming}T00:00:00`);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    return today;
+  }
+  const closedWeekdays = location?.closedWeekdays || [];
   for (let i = 0; i < 14; i += 1) {
     const candidate = new Date(today);
     candidate.setDate(today.getDate() + i);
@@ -43,7 +53,7 @@ export default function BookingModal({ location, onClose }) {
   const { navigate } = useRouter();
 
   const [selectedDate, setSelectedDate] = useState(() =>
-    location ? findFirstOpenDate(location.closedWeekdays || []) : new Date()
+    location ? findFirstOpenDate(location) : new Date()
   );
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
@@ -60,7 +70,7 @@ export default function BookingModal({ location, onClose }) {
 
   useEffect(() => {
     if (!location) return;
-    setSelectedDate(findFirstOpenDate(location.closedWeekdays || []));
+    setSelectedDate(findFirstOpenDate(location));
     setStartHour(null);
     setDuration(2);
     setSpotId(location.spots?.[0]?.id ?? '');
@@ -120,21 +130,42 @@ export default function BookingModal({ location, onClose }) {
     };
   }, [location, onClose]);
 
+  const todayStr = toDateStr(new Date());
+  const hasExplicitSchedule = Boolean(location?.hasAvailableDatesSchedule);
+  const scheduledDateStrings = useMemo(() => {
+    if (!hasExplicitSchedule) return [];
+    return (location?.availableDates || []).filter((iso) => iso >= todayStr);
+  }, [hasExplicitSchedule, location?.availableDates, todayStr]);
+
   const upcomingDays = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    return Array.from({ length: 14 }, (_, idx) => {
+    const byIso = new Map();
+    for (let idx = 0; idx < 14; idx += 1) {
       const d = new Date(today);
       d.setDate(today.getDate() + idx);
-      return d;
+      byIso.set(toDateStr(d), d);
+    }
+    scheduledDateStrings.forEach((iso) => {
+      if (!byIso.has(iso)) {
+        const parsed = new Date(`${iso}T00:00:00`);
+        if (!Number.isNaN(parsed.getTime())) byIso.set(iso, parsed);
+      }
     });
-  }, []);
+    return Array.from(byIso.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, d]) => d);
+  }, [scheduledDateStrings]);
 
   if (!location) return null;
   if (!location.spots?.length) return null;
 
-  const todayStr = toDateStr(new Date());
-  const isClosedDay = (location.closedWeekdays || []).includes(selectedDate.getDay());
+  const isDateClosed = (d, ds = toDateStr(d)) =>
+    hasExplicitSchedule
+      ? !scheduledDateStrings.includes(ds)
+      : (location.closedWeekdays || []).includes(d.getDay());
+
+  const isClosedDay = isDateClosed(selectedDate, dateStr);
   const allHours = Array.from(
     { length: location.endHour - location.startHour },
     (_, i) => location.startHour + i
@@ -199,8 +230,12 @@ export default function BookingModal({ location, onClose }) {
     if (!val) return;
     const parsed = new Date(`${val}T00:00:00`);
     if (Number.isNaN(parsed.getTime())) return;
-    if ((location.closedWeekdays || []).includes(parsed.getDay())) {
-      setError(`${location.name} is closed on that day of the week.`);
+    if (isDateClosed(parsed, val)) {
+      setError(
+        hasExplicitSchedule
+          ? `${location.name} is closed on ${val}. Please choose one of its scheduled dates.`
+          : `${location.name} is closed on that day of the week.`
+      );
       return;
     }
     setError('');
@@ -401,8 +436,8 @@ export default function BookingModal({ location, onClose }) {
                 <div className={styles.dateStrip}>
                   {upcomingDays.map((d) => {
                     const ds = toDateStr(d);
-                    const closed = (location.closedWeekdays || []).includes(d.getDay());
-                    const selected = ds === dateStr;
+                    const closed = isDateClosed(d, ds);
+                    const selected = !closed && ds === dateStr;
                     return (
                       <button
                         key={ds}
@@ -444,7 +479,9 @@ export default function BookingModal({ location, onClose }) {
                     ? 'Loading booked slots…'
                     : availabilityError
                       ? 'Availability is unavailable. Select the date or seating type to retry.'
-                      : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
+                      : isClosedDay
+                        ? 'This reading space is closed on the selected date. Please pick an open date.'
+                        : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
                 </p>
 
                 <div className={styles.slotsGrid}>
