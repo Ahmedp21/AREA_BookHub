@@ -19,6 +19,7 @@ import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { accountService } from '../../services/accountService';
 import { systemAdminService } from '../../services/systemAdminService';
 import { systemAdminDirectoryService } from '../../services/systemAdminDirectoryService.js';
+import { systemAdminDashboardService } from '../../services/systemAdminDashboardService.js';
 import { systemAdminProfileService } from '../../services/systemAdminProfileService.js';
 import {
   DashboardOverviewSection,
@@ -81,6 +82,10 @@ export default function SystemAdminPortal() {
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [directoryError, setDirectoryError] = useState('');
   const directoryRequestId = useRef(0);
+  const [dashboardData, setDashboardData] = useState(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
+  const dashboardRequestId = useRef(0);
 
   useEffect(() => {
     if (
@@ -178,11 +183,42 @@ export default function SystemAdminPortal() {
     }
   }, []);
 
+  const loadDashboard = useCallback(async () => {
+    const requestId = ++dashboardRequestId.current;
+    setDashboardLoading(true);
+    setDashboardError('');
+    try {
+      const loadedDashboard = await systemAdminDashboardService.getDashboard();
+      if (requestId === dashboardRequestId.current) {
+        setDashboardData(loadedDashboard);
+      }
+      return loadedDashboard;
+    } catch (error) {
+      if (requestId === dashboardRequestId.current) {
+        setDashboardData(null);
+        setDashboardError(
+          error?.message || 'Could not load the System Admin dashboard.'
+        );
+      }
+      return null;
+    } finally {
+      if (requestId === dashboardRequestId.current) {
+        setDashboardLoading(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (DIRECTORY_SECTION_IDS.has(activeSection)) {
       loadDirectory(activeSection).catch(() => {});
     }
   }, [activeSection, loadDirectory]);
+
+  useEffect(() => {
+    if (activeSection === 'dashboard') {
+      loadDashboard();
+    }
+  }, [activeSection, loadDashboard]);
 
   useEffect(() => {
     if (activeSection === 'profile') {
@@ -407,7 +443,19 @@ export default function SystemAdminPortal() {
       onSelectProfile={() => handleSelectSection('profile')}
     >
       {activeSection === 'dashboard' && (
-        <DashboardOverviewSection data={data} onNavigate={handleSelectSection} />
+        dashboardLoading ? (
+          <div style={{ padding: '2rem', maxWidth: '80rem', margin: '0 auto' }}>
+            <Skeleton count={4} />
+          </div>
+        ) : (
+          <DashboardOverviewSection
+            data={data}
+            dashboardData={dashboardData}
+            dashboardError={dashboardError}
+            onRetry={loadDashboard}
+            onNavigate={handleSelectSection}
+          />
+        )
       )}
       {(activeSection === 'library-admins' ||
         activeSection === 'hobby-admins' ||

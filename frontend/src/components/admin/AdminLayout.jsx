@@ -80,7 +80,7 @@ export default function AdminLayout({
           onSelectProfile={onSelectProfile}
           onSelectSettings={onSelectSettings}
         />
-        {isReadOnlyOversight && (
+        {(isReadOnlyOversight || oversightSubject) && (
           <div
             role="status"
             style={{

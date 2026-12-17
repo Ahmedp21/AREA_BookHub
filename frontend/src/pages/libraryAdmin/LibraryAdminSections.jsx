@@ -24,6 +24,10 @@ import {
   StatusBadge,
 } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import {
+  LISTING_STATUSES,
+  normalizeListingStatus,
+} from '../../utils/listingStatuses';
 
 /* 1. Overview */
 export function LibraryOverviewSection({ data, onNavigate }) {
@@ -712,12 +716,7 @@ export function BookCatalogSection({
     const status =
       listings.find((listing) => String(listing.bookId) === String(book.bookId))?.status ||
       'Not listed';
-    const normalized = String(status).trim().toLowerCase();
-    if (normalized === 'active' || normalized === 'available') return 'Available';
-    if (normalized === 'out of stock' || normalized === 'outofstock') {
-      return 'Out of Stock';
-    }
-    return status;
+    return normalizeListingStatus(status);
   };
 
   const getCategoryNames = (ids = [], names = []) =>
@@ -930,8 +929,10 @@ export function BookCatalogSection({
             onChange: setStatusFilter,
             options: [
               { value: 'All', label: 'All Statuses' },
-              { value: 'Available', label: 'Available' },
-              { value: 'Out of Stock', label: 'Out of Stock' },
+              ...LISTING_STATUSES.map((status) => ({
+                value: status,
+                label: status,
+              })),
             ],
           },
           {
@@ -1169,8 +1170,11 @@ export function BookCatalogSection({
                 }
                 className={styles.fieldControl}
               >
-                <option value="Active">Available</option>
-                <option value="Out of Stock">Out of stock</option>
+                {LISTING_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -1302,7 +1306,7 @@ export function ListingsSection({
     setForm({
       price: row.price,
       quantity: row.quantity,
-      status: row.status,
+      status: normalizeListingStatus(row.status),
       rentCapability: Boolean(row.rentCapability),
       rentPricePerWeek: row.rentPricePerWeek,
     });
@@ -1435,7 +1439,7 @@ export function ListingsSection({
             header: 'Status',
             render: (r) => (
               <StatusBadge
-                label={Number(r.quantity) > 0 ? 'Available' : 'Out of Stock'}
+                label={normalizeListingStatus(r.status)}
               />
             ),
           },
@@ -1527,8 +1531,11 @@ export function ListingsSection({
             onChange={(e) => setForm({ ...form, status: e.target.value })}
             className={styles.fieldControl}
           >
-            <option value="Active">Available</option>
-            <option value="Out of Stock">Out of stock</option>
+            {LISTING_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
           </select>
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '44px' }}>

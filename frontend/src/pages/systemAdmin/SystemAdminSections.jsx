@@ -60,24 +60,29 @@ export function AreaGrowthChartCard({
   const safeId = rawId.replace(/:/g, '');
   const gradientId = `areaChartGrad-${safeId}`;
   const clipId = `areaChartClip-${safeId}`;
-  const maxVal = Math.max(1, ...data.map((d) => Number(d[dataKey] || 0)));
+  const safeData = Array.isArray(data) ? data : [];
+  const numericValues = safeData.map((item) => {
+    const value = Number(item?.[dataKey]);
+    return Number.isFinite(value) ? value : 0;
+  });
+  const maxVal = Math.max(1, ...numericValues);
 
   const svgW = 600;
   const svgH = 160;
   const padY = 10;
   const usableH = svgH - padY;
 
-  const points = data.map((item, idx) => {
-    const val = Number(item[dataKey] || 0);
+  const points = safeData.map((item, idx) => {
+    const val = numericValues[idx];
     const x =
-      data.length === 1
+      safeData.length === 1
         ? svgW / 2
-        : ((idx + 0.5) / data.length) * svgW;
+        : ((idx + 0.5) / safeData.length) * svgW;
     const y = padY + (1 - Math.min(1, Math.max(0, val / maxVal))) * usableH;
     return {
       x,
       y,
-      xPct: ((idx + 0.5) / Math.max(1, data.length)) * 100,
+      xPct: ((idx + 0.5) / Math.max(1, safeData.length)) * 100,
       yPct: (y / svgH) * 100,
       name: item.name,
       val,
@@ -248,7 +253,7 @@ export function AreaGrowthChartCard({
               position: 'absolute',
               inset: 0,
               display: 'grid',
-              gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`,
+              gridTemplateColumns: `repeat(${safeData.length}, minmax(0, 1fr))`,
             }}
           >
             {points.map((pt, idx) => (
@@ -270,12 +275,12 @@ export function AreaGrowthChartCard({
             bottom: 0,
             height: '1.5rem',
             display: 'grid',
-            gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${safeData.length}, minmax(0, 1fr))`,
             alignItems: 'end',
             justifyItems: 'center',
           }}
         >
-          {data.map((item) => (
+          {safeData.map((item) => (
             <span key={item.name} style={{ fontSize: '11px', color: 'var(--adm-muted-fg)' }}>
               {item.name}
             </span>
@@ -416,14 +421,14 @@ export function BarChartCard({ title, data, dataKey, color, animateBars = false 
   );
 }
 
-export function DashboardOverviewSection({ data, onNavigate }) {
-  const { users, orders, oversight, userGrowth, salesRevenue } = data;
-  const activeClients = users.filter(
-    (u) => normalizeRole(u) === ROLES.CLIENT && u.readerCard?.status !== 'Suspended'
-  ).length;
-  const librariesCount = oversight.orgs.filter((o) => o.kind === 'Library').length;
-  const hubsCount = oversight.orgs.filter((o) => o.kind === 'Hobby Hub').length;
-  const totalRevenue = orders.reduce((s, o) => s + Number(o.total || 0), 0);
+export function DashboardOverviewSection({
+  data,
+  dashboardData,
+  dashboardError,
+  onRetry,
+  onNavigate,
+}) {
+  const { oversight } = data;
   const openComplaints = oversight.complaints.filter(
     (c) => c.status === 'Open' || c.status === 'In review'
   ).length;
@@ -439,24 +444,38 @@ export function DashboardOverviewSection({ data, onNavigate }) {
       />
 
       <div className={styles.grid4}>
-        <StatCard
-          label="Total Users"
-          value={users.length}
-          sublabel={`${activeClients} active clients`}
-          icon={<Users size={16} />}
-        />
-        <StatCard
-          label="Verified Venues"
-          value={librariesCount + hubsCount}
-          sublabel={`${librariesCount} libraries · ${hubsCount} hubs`}
-          icon={<Building2 size={16} />}
-        />
-        <StatCard
-          label="Platform Revenue"
-          value={`$${totalRevenue.toFixed(0)}`}
-          sublabel={`${orders.length} total orders`}
-          icon={<DollarSign size={16} />}
-        />
+        {dashboardError ? (
+          <div className={styles.card} role="alert">
+            <p className={styles.sectionSub}>{dashboardError}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className={styles.outlineBtn}
+            >
+              Retry
+            </button>
+          </div>
+        ) : dashboardData ? (
+          <>
+            <StatCard
+              label="Total Users"
+              value={dashboardData.totalUsers}
+              icon={<Users size={16} />}
+            />
+            <StatCard
+              label="Verified Venues"
+              value={dashboardData.verifiedVenues}
+              sublabel={`${dashboardData.totalLibraries} libraries · ${dashboardData.totalHobbyHubs} hubs`}
+              icon={<Building2 size={16} />}
+            />
+            <StatCard
+              label="Platform Revenue"
+              value={`$${dashboardData.platformRevenue.toFixed(0)}`}
+              sublabel={`${dashboardData.totalOrders} total orders`}
+              icon={<DollarSign size={16} />}
+            />
+          </>
+        ) : null}
         <StatCard
           label="Open Complaints"
           value={openComplaints}
@@ -465,22 +484,24 @@ export function DashboardOverviewSection({ data, onNavigate }) {
         />
       </div>
 
-      <div className={styles.grid2}>
-        <AreaGrowthChartCard
-          title="User Growth (6 Months)"
-          data={userGrowth}
-          dataKey="users"
-          color="var(--adm-sage-fg)"
-        />
-        <AreaGrowthChartCard
-          title="Sales Revenue ($)"
-          data={salesRevenue}
-          dataKey="revenue"
-          color="var(--adm-amber)"
-          valueLabel="Revenue"
-          valuePrefix="$"
-        />
-      </div>
+      {dashboardData && (
+        <div className={styles.grid2}>
+          <AreaGrowthChartCard
+            title="User Growth (6 Months)"
+            data={dashboardData.userGrowth}
+            dataKey="users"
+            color="var(--adm-sage-fg)"
+          />
+          <AreaGrowthChartCard
+            title="Sales Revenue ($)"
+            data={dashboardData.salesRevenue}
+            dataKey="revenue"
+            color="var(--adm-amber)"
+            valueLabel="Revenue"
+            valuePrefix="$"
+          />
+        </div>
+      )}
 
       <div className={styles.grid3}>
         <div className={styles.card}>
@@ -630,12 +651,17 @@ export function DirectorySection({
             : '/hobby-hub-admin';
       const adminId = String(adminUser?.id || '').trim();
       if (!adminId) return;
-      const params = new URLSearchParams({
-        oversight: 'readonly',
-      });
-      params.set('adminId', adminId);
+      const params = new URLSearchParams({ viewAs: adminId });
       navigate(`${baseRoute}?${params.toString()}`, {
-        state: { viewAsAdmin: { ...adminUser, id: adminId } },
+        state: {
+          viewAsAdmin: {
+            id: adminId,
+            name: adminUser.name,
+            email: adminUser.email,
+            role: normalizeRole(adminUser),
+            status: adminUser.readerCard?.status || '—',
+          },
+        },
       });
     };
 
