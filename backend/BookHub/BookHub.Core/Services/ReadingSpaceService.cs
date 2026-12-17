@@ -164,6 +164,12 @@ namespace BookHub.Core.Services
                                 Type = bl.Type,
                                 AvailablePlaces = bl.AvailablePlaces
                             })
+                            .ToList(),
+                AvailableDates = space.Hub.BookingListeds
+                            //.Where(bl => bl.IsClosed == true)
+                            .Select(bl => bl.Date)
+                            .Distinct()
+                            .OrderBy(d => d)
                             .ToList()
             };
         }

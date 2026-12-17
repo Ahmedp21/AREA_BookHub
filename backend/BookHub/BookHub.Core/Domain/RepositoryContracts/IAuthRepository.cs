@@ -13,6 +13,5 @@ namespace BookHub.Core.Domain.RepositoryContracts
         Task<String> GetUserRoleAsync(Guid userId);
 
         void ClearTracker();
-
     }
 }

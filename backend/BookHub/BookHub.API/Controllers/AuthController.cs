@@ -4,10 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
-    [AllowAnonymous]
     [Route("api/[controller]")]
     [ApiController]
     public class AuthController : ControllerBase
@@ -24,6 +24,7 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(typeof(AuthResponseDto) , StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [AllowAnonymous]
         public async Task<IActionResult> Register([FromBody] RegisterRequestDto dto)
         {
             try
@@ -45,6 +46,7 @@ namespace BookHub.API.Controllers
         [HttpPost("login")]
         [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto dto)
         {
             try
@@ -57,5 +59,32 @@ namespace BookHub.API.Controllers
                 return Unauthorized(new { message = ex.Message }); // 401 : if the email or the password is wrong
             }
         }
+
+        [Authorize(Roles = "SystemAdmin")]
+        [HttpPost("view-as-admin/{targetAdminId:guid}")]
+        [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> ImpersonateAdmin([FromRoute] Guid targetAdminId)
+        {
+            try
+            {
+                var systemAdminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (string.IsNullOrEmpty(systemAdminId))
+                    return Unauthorized(new { message = "Invalid system admin token." });
+
+                var result = await _authService.ImpersonateAsync(targetAdminId, systemAdminId);
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
     }
 }
