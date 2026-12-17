@@ -9,12 +9,13 @@ import {
 } from 'lucide-react';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
-import { Link } from '../../context/RouterContext';
+import { Link, useRouter } from '../../context/RouterContext';
 import {
   LISTED_BOOK_STATUSES,
   SELL_BOOK_CATEGORIES,
   sellService,
 } from '../../services/sellService';
+import { normalizeListingStatus } from '../../utils/listingStatuses';
 import { sellBookService } from '../../services/sellBookService.js';
 import WizardStepper from './WizardStepper';
 import styles from './SellWizard.module.css';
@@ -22,7 +23,7 @@ import styles from './SellWizard.module.css';
 const WIZARD_STEPS = [
   { id: 'book', label: 'Book Details' },
   { id: 'terms', label: 'Listing Terms' },
-  { id: 'review', label: 'Review & Publish' },
+  { id: 'review', label: 'Review' },
 ];
 
 function createInitialBookDetails() {
@@ -46,7 +47,7 @@ function createInitialForm(prefill = {}) {
     url: '',
     price: '15',
     quantity: 1,
-    status: 'Available',
+    status: 'Active',
     rentCapability: false,
     rentPricePerWeek: '4',
     acceptedTerms: false,
@@ -67,12 +68,29 @@ function normalizeCategoryName(value) {
 /**
  * 3-Step Sell / List Book Wizard mapped strictly to Book + Listed_Book under Provider(type='Client').
  */
-export default function SellWizard({ prefill = {}, existingListing = null }) {
+export default function SellWizard({
+  prefill = {},
+  existingListing = null,
+  editListingId = null,
+  onSaved,
+  onDone,
+  onCancel,
+}) {
   const { user } = useAuth();
   const { notify } = useArea();
+  const { navigate } = useRouter();
 
-  const isEditing = Boolean(existingListing);
+  const editingListingId = existingListing?.listingId || editListingId || '';
+  const isEditing = Boolean(editingListingId);
   const hasPrefill = Boolean(prefill.title || prefill.author || prefill.bookId);
+  const wizardSteps = WIZARD_STEPS.map((item) =>
+    item.id === 'review'
+      ? {
+          ...item,
+          label: isEditing ? 'Review & Edit' : 'Review & Publish',
+        }
+      : item
+  );
 
   const [step, setStep] = useState(0);
   const [catalogBooks, setCatalogBooks] = useState([]);
@@ -82,15 +100,29 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
   const [matchedBookError, setMatchedBookError] = useState('');
   const editBookHydrationStarted = useRef(false);
   const userChangedBookMatch = useRef(false);
+  const initialEditFormat = existingListing
+    ? mapBookFormat(existingListing.digitalOrPhysical)
+    : null;
+  const hasExistingCategory = Boolean(
+    existingListing?.categoryName || existingListing?.category
+  );
   const [formData, setFormData] = useState(() => {
     if (existingListing) {
       return {
         ...createInitialForm(),
         ...existingListing,
-        digitalOrPhysical: mapBookFormat(existingListing.digitalOrPhysical),
+        categoryName:
+          existingListing.categoryName ||
+          existingListing.category ||
+          SELL_BOOK_CATEGORIES[0].categoryName,
+        digitalOrPhysical: initialEditFormat,
+        status: (() => {
+          const normalized = normalizeListingStatus(existingListing.status);
+          return LISTED_BOOK_STATUSES.includes(normalized) ? normalized : 'Active';
+        })(),
         price: String(existingListing.price ?? '15'),
         rentPricePerWeek: String(existingListing.rentPricePerWeek ?? '4'),
-        acceptedTerms: true,
+        acceptedTerms: false,
       };
     }
     const base = createInitialForm(prefill);
@@ -198,14 +230,21 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     setFormData((previous) => ({
       ...previous,
       bookId: listingBook.id,
-      categoryName: previous.categoryName || matchingCategory?.categoryName || '',
+      categoryName: hasExistingCategory
+        ? previous.categoryName
+        : matchingCategory?.categoryName ||
+          previous.categoryName ||
+          categoryOptions[0]?.categoryName ||
+          '',
     }));
   }, [
     catalogBooks,
     catalogCategoryOptions,
     catalogError,
     catalogLoading,
+    categoryOptions,
     existingListing,
+    hasExistingCategory,
     isEditing,
   ]);
 
@@ -251,25 +290,38 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
       bookId: selectedBook.id,
       title: selectedBook.title,
       author: selectedBook.author,
-      categoryName: matchingCategory?.categoryName || '',
+      categoryName:
+        matchingCategory?.categoryName || categoryOptions[0]?.categoryName || '',
     });
   };
 
   const validateStep = (targetStep) => {
     const errs = {};
     if (targetStep === 0) {
-      if (!formData.title.trim()) errs.title = 'Enter the book title.';
-      if (!formData.author.trim()) errs.author = 'Enter the author name.';
-      if (!formData.description.trim()) {
-        errs.description = 'Enter a short description (and any copy condition notes).';
-      }
-      if (formData.digitalOrPhysical !== 'Physical' && !formData.url.trim()) {
-        errs.url = 'Provide the digital reader URL for soft-copy books.';
+      if (!isEditing) {
+        if (!formData.title.trim()) errs.title = 'Enter the book title.';
+        if (!formData.author.trim()) errs.author = 'Enter the author name.';
+        if (!formData.description.trim()) {
+          errs.description = 'Enter a short description (and any copy condition notes).';
+        }
+        if (
+          formData.digitalOrPhysical !== 'Physical' &&
+          !formData.url.trim()
+        ) {
+          errs.url = 'Provide the digital reader URL for soft-copy books.';
+        }
       }
     } else if (targetStep === 1) {
       const price = Number(formData.price);
       if (!price || price < 1) errs.price = 'Enter a valid Price ($1 or more).';
-      if (Number(formData.quantity) < 0) errs.quantity = 'Quantity cannot be negative.';
+      if (isEditing) {
+        const quantity = Number(formData.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          errs.quantity = 'Quantity must be at least 1 when editing a listing.';
+        }
+      } else if (Number(formData.quantity) < 0) {
+        errs.quantity = 'Quantity cannot be negative.';
+      }
       if (formData.rentCapability && Number(formData.rentPricePerWeek) < 1) {
         errs.rentPricePerWeek = 'Enter a weekly rental price ($1 or more).';
       }
@@ -284,7 +336,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
 
   const handleNext = () => {
     if (!validateStep(step)) return;
-    setStep((s) => Math.min(WIZARD_STEPS.length - 1, s + 1));
+    setStep((s) => Math.min(wizardSteps.length - 1, s + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -292,9 +344,27 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
     setStep((s) => Math.max(0, s - 1));
   };
 
+  const lastStep = wizardSteps.length - 1;
+
+  const handleCancel = () => {
+    if (onCancel) {
+      onCancel();
+      return;
+    }
+    navigate(isEditing ? '/account/sales' : '/sell');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isEditing) return;
+    if (step !== lastStep) return;
+    if (!validateStep(0)) {
+      setStep(0);
+      return;
+    }
+    if (!validateStep(1)) {
+      setStep(1);
+      return;
+    }
     if (!validateStep(2)) return;
     setSubmitting(true);
     setSubmitError('');
@@ -307,9 +377,23 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
           ? Number(formData.rentPricePerWeek)
           : 0,
       };
+      if (isEditing) {
+        if (!editingListingId) {
+          throw new Error('The listing ID to edit is missing.');
+        }
+        const updated = await sellBookService.update(
+          editingListingId,
+          payload
+        );
+        setSubmittedListing(updated);
+        onSaved?.(updated);
+        notify(`Listed_Book ${updated.listingId} updated`);
+        return;
+      }
       const created = await sellBookService.publish(payload);
       if (user?.email) sellService.clearDraft(user.email);
       setSubmittedListing(created);
+      onSaved?.(created);
       notify(`Listed_Book ${created.listingId} published`);
     } catch (err) {
       setSubmitError(err.message || 'Unable to save your Listed_Book.');
@@ -328,8 +412,9 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
           {isEditing ? 'Listed_Book Updated' : 'Book Listed for Neighborhood Readers'}
         </h1>
         <p className={styles.confirmSub}>
-          Listing ID <strong>{submittedListing.listingId}</strong> is published as{' '}
-          <strong>Private seller</strong> ({submittedListing.status}).
+          Listing ID <strong>{submittedListing.listingId}</strong> is{' '}
+          {isEditing ? 'updated' : 'published'} as <strong>Private seller</strong> (
+          {submittedListing.status}).
         </p>
 
         <div className={styles.confirmSummary}>
@@ -358,7 +443,11 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
         </div>
 
         <div className={styles.confirmActions}>
-          <Link to="/account/sales" className={styles.primaryBtn}>
+          <Link
+            to="/account/sales"
+            className={styles.primaryBtn}
+            onClick={onDone}
+          >
             Manage in My Listings
           </Link>
           <Link to="/books" className={styles.secondaryBtn}>
@@ -370,13 +459,28 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
   }
 
   return (
-    <form className={styles.wizardCard} onSubmit={handleSubmit} noValidate>
+    <form
+      className={styles.wizardCard}
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => {
+        if (
+          e.key === 'Enter' &&
+          e.target.tagName !== 'TEXTAREA' &&
+          e.target.type !== 'submit'
+        ) {
+          e.preventDefault();
+        }
+      }}
+      noValidate
+    >
       <div className={styles.topRow}>
         <div>
           <p className={styles.kicker}>
-            {isEditing ? `Edit Listed_Book · ${existingListing.listingId}` : 'Create Listed_Book (Provider: Client)'}
+            {isEditing
+              ? `Edit Listed_Book · ${editingListingId}`
+              : 'Create Listed_Book (Provider: Client)'}
           </p>
-          <h1 className={styles.title}>{WIZARD_STEPS[step].label}</h1>
+          <h1 className={styles.title}>{wizardSteps[step].label}</h1>
         </div>
 
         <div className={styles.draftMeta}>
@@ -406,7 +510,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
       </div>
 
       <WizardStepper
-        steps={WIZARD_STEPS}
+        steps={wizardSteps}
         currentStep={step}
         onStepSelect={(idx) => {
           if (idx <= step) setStep(idx);
@@ -416,12 +520,21 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
       <div className={styles.stepStage}>
         {step === 0 && (
           <div className={styles.formGrid}>
+            {isEditing && (
+              <p className={styles.lockedNote} role="note">
+                Book details are locked while editing because the BookHub edit
+                endpoint identifies the existing Book by its title and author.
+                You can edit the listing terms, status, price, quantity and
+                rental option in the next steps.
+              </p>
+            )}
             <div className={styles.catalogBox}>
               <label className={styles.fieldLabel}>
                 <span>Match an existing catalog Book (optional)</span>
                 <select
                   value={formData.bookId || ''}
                   onChange={handleBookMatchChange}
+                  disabled={isEditing}
                   className={styles.fieldSelect}
                   aria-label="Match an existing catalog book"
                 >
@@ -457,6 +570,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                   type="text"
                   value={formData.title}
                   onChange={(e) => updateFields({ title: e.target.value })}
+                  readOnly={isEditing}
                   placeholder="e.g. Light in Timber Rooms"
                   className={styles.fieldInput}
                 />
@@ -469,6 +583,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                   type="text"
                   value={formData.author}
                   onChange={(e) => updateFields({ author: e.target.value })}
+                  readOnly={isEditing}
                   placeholder="e.g. Kenji Sato"
                   className={styles.fieldInput}
                 />
@@ -480,6 +595,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                 <select
                   value={formData.categoryName}
                   onChange={(e) => updateFields({ categoryName: e.target.value })}
+                  disabled={isEditing}
                   className={styles.fieldSelect}
                 >
                   {categoryOptions.map((cat) => (
@@ -495,6 +611,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                 <select
                   value={formData.digitalOrPhysical}
                   onChange={(e) => updateFields({ digitalOrPhysical: e.target.value })}
+                  disabled={isEditing}
                   className={styles.fieldSelect}
                 >
                   <option value="Physical">Physical</option>
@@ -511,6 +628,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
                   type="url"
                   value={formData.url}
                   onChange={(e) => updateFields({ url: e.target.value })}
+                  readOnly={isEditing}
                   placeholder="https://reader.area.library/books/..."
                   className={styles.fieldInput}
                 />
@@ -523,6 +641,7 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
               <textarea
                 value={formData.description}
                 onChange={(e) => updateFields({ description: e.target.value })}
+                readOnly={isEditing}
                 placeholder="Summarize the book and note any copy condition details (e.g., clean pages, minor spine wear)."
                 className={styles.fieldTextarea}
               />
@@ -673,27 +792,38 @@ export default function SellWizard({ prefill = {}, existingListing = null }) {
           </Link>
         )}
 
-        {step < WIZARD_STEPS.length - 1 ? (
+        {step < lastStep ? (
           <button type="button" onClick={handleNext} className={styles.primaryBtn}>
             <span>Continue</span>
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         ) : (
-          <button
-            type="submit"
-            disabled={submitting || isEditing}
-            title={isEditing ? "Saving edits isn't available yet" : undefined}
-            className={styles.primaryBtn}
-          >
-            <Send size={15} aria-hidden="true" />
-            <span>
-              {submitting
-                ? 'Saving…'
-                : isEditing
-                  ? 'Save Listed_Book'
-                  : 'Publish Listed_Book'}
-            </span>
-          </button>
+          <div className={styles.navActions}>
+            <button
+              type="button"
+              onClick={handleCancel}
+              disabled={submitting}
+              className={styles.secondaryBtn}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className={styles.primaryBtn}
+            >
+              <Send size={15} aria-hidden="true" />
+              <span>
+                {submitting
+                  ? isEditing
+                    ? 'Updating…'
+                    : 'Publishing…'
+                  : isEditing
+                    ? 'Edit Listed_Book'
+                    : 'Publish Listed_Book'}
+              </span>
+            </button>
+          </div>
         )}
       </div>
     </form>

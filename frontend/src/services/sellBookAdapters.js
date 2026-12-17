@@ -92,15 +92,45 @@ export function adaptPublicSellBook(response) {
   };
 }
 
+// PUT /listed-books/{id} accepts the full status string, so keep each UI
+// status distinct. The PATCH status endpoint only supports Active/Unlisted.
+export function toBackendListingStatus(status) {
+  switch (String(status || '').trim().toLowerCase()) {
+    case 'active':
+    case 'available':
+      return 'Active';
+    case 'out of stock':
+      return 'Out of Stock';
+    case 'paused':
+      return 'Paused';
+    case 'unlisted':
+      return 'Unlisted';
+    default:
+      return 'Active';
+  }
+}
+
+export function toDisplayListingStatus(status) {
+  return toBackendListingStatus(status);
+}
+
+// The dedicated PATCH status endpoint only supports Active and Unlisted.
+// Other UI statuses are persisted exactly through PUT /listed-books/{id}.
+export function toPatchListingStatus(status) {
+  const canonical = toBackendListingStatus(status);
+  if (canonical === 'Active' || canonical === 'Unlisted') return canonical;
+  return null;
+}
+
 export function toSellBookRequest(formData) {
   return {
     bookTitle: String(formData.title || '').trim(),
-    bookCategory: String(formData.categoryName || '').trim(),
+    bookCategory: String(formData.categoryName || 'Fiction').trim(),
     authorName: String(formData.author || '').trim(),
     format: String(formData.digitalOrPhysical || 'Physical'),
     description: String(formData.description || '').trim(),
     salePrice: Math.round(Number(formData.price)),
-    status: String(formData.status || 'Available'),
+    status: toBackendListingStatus(formData.status),
     rentCapability: Boolean(formData.rentCapability),
     quantity: Math.round(Number(formData.quantity)),
     rentPricePerWeek: formData.rentCapability
@@ -131,7 +161,23 @@ export function adaptPublishedSellBook(response, request) {
     digitalOrPhysical: request.format,
     price: request.salePrice,
     quantity: request.quantity,
-    status: request.status,
+    status: toDisplayListingStatus(request.status),
+    rentCapability: request.rentCapability,
+    rentPricePerWeek: request.rentPricePerWeek,
+  };
+}
+
+export function adaptUpdatedSellBook(listingId, request) {
+  return {
+    listingId: String(listingId),
+    title: request.bookTitle,
+    author: request.authorName,
+    categoryName: request.bookCategory,
+    description: request.description,
+    digitalOrPhysical: request.format,
+    price: request.salePrice,
+    quantity: request.quantity,
+    status: toDisplayListingStatus(request.status),
     rentCapability: request.rentCapability,
     rentPricePerWeek: request.rentPricePerWeek,
   };
