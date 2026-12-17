@@ -114,7 +114,7 @@ namespace BookHub.API.Controllers
             return Ok(result);
         }
 
-        [HttpPost("rooms/available-slots")]
+        [HttpGet("rooms/available-slots")]
         [ProducesResponseType(typeof(AvailableRoomSlotsResponseDTO), StatusCodes.Status200OK)]
         [AllowAnonymous]
         public async Task<IActionResult> GetAvailableRoomSlots(
