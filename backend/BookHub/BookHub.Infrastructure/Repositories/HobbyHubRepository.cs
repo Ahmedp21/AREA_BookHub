@@ -43,7 +43,8 @@ namespace BookHub.Infrastructure.Repositories
                     EquipmentCount as AvailableEquipmentCount 
                 FROM  Hub hh 
                 JOIN (select bl2.hub_Id, count(*) as RoomsCount
-                from Booking_Listed bl2 where Available_Places > 0 group by
+                from Booking_Listed bl2 where Available_Places > 0 and isClosed = 0
+                group by
                 bl2.hub_Id) as x on hh.hub_Id = x.hub_Id
                 JOIN (select ae.hub_Id, count(*) as EquipmentCount 
                 from Available_Equipment ae
@@ -108,7 +109,7 @@ namespace BookHub.Infrastructure.Repositories
                 from Booking_Listed bl join Room r on bl.Hub_ID = r.Hub_ID and bl.Room_Name = r.Name
                 join Hub hh on hh.Hub_ID = r.Hub_ID
                 where hh.hub_id = {hubid}
-                and bl.isClosed != 0"
+                and bl.isClosed = 0"
                 )
                 .ToListAsync();
 

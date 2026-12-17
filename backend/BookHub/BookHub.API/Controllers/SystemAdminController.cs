@@ -16,6 +16,26 @@ namespace BookHub.API.Controllers
             _systemAdminService = systemAdminService;
         }
 
+        [HttpGet("dashboard")]
+        [ProducesResponseType(typeof(SystemAdminDashboardDTO), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> GetDashboard()
+        {
+            try
+            {
+                var result = await _systemAdminService.GetDashboardAsync();
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    message = "An error occurred while retrieving the dashboard.",
+                    details = ex.Message
+                });
+            }
+        }
+
         [HttpGet("library-admins")]
         [ProducesResponseType(typeof(List<SystemAdminAccountDTO>) , StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

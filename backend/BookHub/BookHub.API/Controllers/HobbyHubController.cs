@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BookHub.API.Controllers
 {
+
     [Route("api/[controller]")]
     [ApiController]
     public class HobbyHubController : Controller
@@ -15,6 +16,82 @@ namespace BookHub.API.Controllers
         public HobbyHubController(IHobbyHubService HobbyHubService)
         {
             _HobbyHubService = HobbyHubService;
+        }
+
+        [HttpGet("categories")]
+        [ProducesResponseType(typeof(List<HobbyCategoryNameDTO>), StatusCodes.Status200OK)]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetAllHobbyCategories()
+        {
+            try
+            {
+                var result = await _HobbyHubService.GetAllHobbyCategoryAsync();
+                return Ok(result);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred while retrieving hobby categories."
+                });
+            }
+        }
+
+        [HttpGet("available")]
+        [ProducesResponseType(typeof(List<HobbyHubDTO>), StatusCodes.Status200OK)]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetAvailableHobbyHubs()
+        {
+            try
+            {
+                var result = await _HobbyHubService.GetAvailableHobbyHubsAsync();
+                return Ok(result);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred while retrieving available hobby hubs."
+                });
+            }
+        }
+
+        [HttpGet("statistics")]
+        [ProducesResponseType(typeof(HobbyHubStatisticsDTO), StatusCodes.Status200OK)]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetHobbyHubStatistics()
+        {
+            try
+            {
+                var result = await _HobbyHubService.GetHobbyHubStatistics();
+                return Ok(result);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred while retrieving hobby hub statistics."
+                });
+            }
+        }
+
+        [HttpGet("{hub_id}/equipments")]
+        [ProducesResponseType(typeof(List<EquipmentBookingDTO>), StatusCodes.Status200OK)]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetAvailableEquipments(int hub_id)
+        {
+            try
+            {
+                var result = await _HobbyHubService.GetAvailableEqipmentsAsync(hub_id);
+                return Ok(result);
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred while retrieving available equipment."
+                });
+            }
         }
 
         [HttpGet]
@@ -89,5 +166,7 @@ namespace BookHub.API.Controllers
             }
 
         }
+
+
     }
 }

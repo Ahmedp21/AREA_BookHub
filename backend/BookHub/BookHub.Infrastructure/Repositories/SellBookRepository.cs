@@ -34,7 +34,9 @@ namespace BookHub.Infrastructure.Repositories
                     AuthorName = b.Author,
                     Categories = b.Categories
                         .Select(c => c.CategoryName)
-                        .ToList()
+                        .ToList(),
+                    Description = b.Description,
+                    Format = b.DigitalOrPhysical
                 })
                 .ToListAsync();
 
@@ -76,7 +78,6 @@ namespace BookHub.Infrastructure.Repositories
                 {
                     Author = request.AuthorName,
                     Title = request.BookTitle,
-                    Description = request.Description,
                     Url = request.URL,
                     DigitalOrPhysical = request.Format
                 };

@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using BookHub.Core.Domain.RepositoryContracts;
 using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.DTOs.SellBook;
 using BookHub.Core.ServiceContracts;
 
@@ -23,6 +24,18 @@ namespace BookHub.Core.Services
             return await _clientRepository.GetClientBookingsAsync(clientId);
         }
 
+        public async Task CancelRoomBookingAsync(int bookingId)
+        {
+            await _clientRepository.CancelRoomBookingAsync(bookingId);
+        }
+
+        public async Task UpdateRoomBookingAsync(
+            int bookingId,
+            RoomBookingRequestDTO request)
+        {
+            await _clientRepository.UpdateRoomBookingAsync(
+                bookingId, request);
+        }
         public async Task<ClientMyListingsDTO> GetMyListingsAsync(
     Guid clientId,
     string? status,
@@ -46,10 +59,11 @@ namespace BookHub.Core.Services
         }
         public async Task UpdateListedBookAsync(
     int listedBookId,
-    SellBookRequestDTO request)
+    EditListedBookDTO request)
         {
             await _clientRepository.UpdateListedBookAsync(
-                listedBookId, request);
+                listedBookId,
+                request);
         }
         public async Task<bool> DeleteListingAsync(
             Guid clientId,

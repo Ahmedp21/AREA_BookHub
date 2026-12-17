@@ -178,7 +178,7 @@ namespace BookHub.Infrastructure.Repositories
     Guid adminId,
     string status)
         {
-            if (status != "Active" && status != "Deactivated")
+            if (status != "Active" && status != "Suspended")
                 throw new ArgumentException("Invalid account status.");
 
             var isLibraryAdmin = await _context.LibraryAdministrators

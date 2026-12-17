@@ -4,8 +4,10 @@ using System.Linq;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
+using BookHub.Core.Domain.Entities;
 using BookHub.Core.Domain.RepositoryContracts;
 using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.DTOs.SellBook;
 using BookHub.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +24,15 @@ namespace BookHub.Infrastructure.Repositories
         {
             _context = context;
             _httpContextAccessor = httpContextAccessor;
+        }
+
+        private async Task<int> BookExist(string bookname, string authorname) // return 0 if book was not existing
+        {
+            return await _context.Books
+            .Where(b => b.Title == bookname && b.Author == authorname)
+            .Select(b => b.BookId)
+            .FirstOrDefaultAsync(); // return 0 if null was sent
+
         }
 
         public async Task<AllClientBookingDTO> GetClientBookingsAsync(Guid clientId)
@@ -89,6 +100,261 @@ namespace BookHub.Infrastructure.Repositories
                 ReadingSpaces = readingSpaces,
                 HobbyRooms = hobbyRooms
             };
+        }
+
+        public async Task UpdateRoomBookingAsync(
+    int bookingId,
+    RoomBookingRequestDTO request)
+        {
+            // 1. Get authenticated client ID
+            var userId = _httpContextAccessor.HttpContext?
+                .User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!Guid.TryParse(userId, out Guid clientId))
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            // 2. Find booking and verify ownership
+            var booking = await _context.Bookings
+                .FirstOrDefaultAsync(b =>
+                    b.BookingId == bookingId &&
+                    b.ClientId == clientId);
+
+            if (booking == null)
+                throw new KeyNotFoundException("Booking not found.");
+
+            // 3. Verify hobby booking
+            bool isHobbyBooking = await _context.HobbyBookings
+                .AnyAsync(hb => hb.BookingId == bookingId);
+
+            if (!isHobbyBooking)
+                throw new InvalidOperationException(
+                    "This is not a hobby room booking.");
+
+            // 4. Check booking status
+            if (booking.status != "Confirmed")
+                throw new InvalidOperationException(
+                    "Only confirmed bookings can be edited.");
+
+            // 5. Check 72-hour restriction
+            DateTime originalBookingStart = booking.Date.ToDateTime(
+                booking.StartTime);
+
+            if (originalBookingStart < DateTime.Now.AddHours(72))
+                throw new InvalidOperationException(
+                    "Bookings can only be edited at least 72 hours before their start time.");
+
+            // 6. Validate new date and time
+            if (request.Date.Date < DateTime.Today)
+                throw new ArgumentException("Invalid booking date.");
+
+            if (request.EndTime <= request.StartTime)
+                throw new ArgumentException(
+                    "End time must be after start time.");
+
+            DateTime newBookingStart = request.Date.Date.Add(
+                request.StartTime);
+
+            if (newBookingStart < DateTime.Now.AddHours(72))
+                throw new ArgumentException(
+                    "The new booking must also be at least 72 hours away.");
+
+            if (request.BookedPlaces <= 0)
+                throw new ArgumentException(
+                    "You must book at least one place.");
+
+            // 7. Find the new listing
+            var listing = await _context.BookingListeds
+                .FirstOrDefaultAsync(l =>
+                    l.ListingId == request.ListingId);
+
+            if (listing == null || listing.Type != "Room")
+                throw new KeyNotFoundException("Room listing not found.");
+
+            if (listing.IsClosed)
+                throw new InvalidOperationException(
+                    "This listing is closed.");
+
+            // 8. Find the room
+            var room = await _context.Rooms
+                .FirstOrDefaultAsync(r =>
+                    r.HubId == listing.HubId &&
+                    r.Name == listing.RoomName);
+
+            if (room == null)
+                throw new KeyNotFoundException("Room not found.");
+
+            if (request.BookedPlaces > room.Capacity)
+                throw new ArgumentException(
+                    "Requested places exceed room capacity.");
+
+            // 9. Convert date and time
+            var date = DateOnly.FromDateTime(request.Date);
+            var startTime = TimeOnly.FromTimeSpan(request.StartTime);
+            var endTime = TimeOnly.FromTimeSpan(request.EndTime);
+
+            // 10. Check room availability (excluding current booking)
+            var alreadyBookedPlaces = await _context.Bookings
+                .Where(b =>
+                    b.BookingId != bookingId &&
+                    b.status == "Confirmed" &&
+                    b.ListingId == request.ListingId &&
+                    b.Date == date &&
+                    b.StartTime < endTime &&
+                    b.EndTime > startTime)
+                .SumAsync(b => (int?)b.BookedPlaces) ?? 0;
+
+            if (alreadyBookedPlaces + request.BookedPlaces > room.Capacity)
+                throw new InvalidOperationException(
+                    "Not enough available places.");
+
+            // 11. Validate equipment
+            var equipmentIds = request.Equipments
+                .Select(e => e.AvailableEquipmentId)
+                .ToList();
+
+            if (equipmentIds.Distinct().Count() != equipmentIds.Count)
+                throw new ArgumentException(
+                    "Duplicate equipment entries are not allowed.");
+
+            if (request.Equipments.Any(e => e.Quantity <= 0))
+                throw new ArgumentException(
+                    "Equipment quantity must be greater than zero.");
+
+            var availableEquipments = await _context.AvailableEquipments
+                .Where(e =>
+                    equipmentIds.Contains(e.AvailableEquipmentId) &&
+                    e.HubId == listing.HubId)
+                .ToListAsync();
+
+            if (availableEquipments.Count != equipmentIds.Count)
+                throw new KeyNotFoundException(
+                    "Some requested equipment does not exist in this hub.");
+
+            // 12. Calculate duration
+            decimal durationHours =
+                (decimal)(request.EndTime - request.StartTime).TotalHours;
+
+            // 13. Calculate room price
+            decimal totalPrice =
+                room.PricePerHour * durationHours * request.BookedPlaces;
+
+            // 14. Check equipment availability and calculate prices
+            foreach (var requestedEquipment in request.Equipments)
+            {
+                var equipment = availableEquipments.First(e =>
+                    e.AvailableEquipmentId ==
+                    requestedEquipment.AvailableEquipmentId);
+
+                var alreadyBooked = await _context.BookingIncludes
+                    .Where(bi =>
+                        bi.BookingId != bookingId &&
+                        bi.AvailableEquipmentId == equipment.AvailableEquipmentId &&
+                        bi.Booking.Booking.status == "Confirmed" &&
+                        bi.Booking.Booking.Date == date &&
+                        bi.Booking.Booking.StartTime < endTime &&
+                        bi.Booking.Booking.EndTime > startTime &&
+                        bi.Booking.Booking.Listing.HubId == listing.HubId)
+                    .SumAsync(bi => (int?)bi.BookedQuantity) ?? 0;
+
+                if (alreadyBooked + requestedEquipment.Quantity >
+                    equipment.Quantity)
+                {
+                    throw new InvalidOperationException(
+                        $"Not enough available quantity for equipment ID {equipment.AvailableEquipmentId}.");
+                }
+
+                totalPrice += equipment.PricePerHour *
+                              requestedEquipment.Quantity *
+                              durationHours;
+            }
+
+            // 15. Start transaction
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                // 16. Update main booking
+                booking.ListingId = request.ListingId;
+                booking.Date = date;
+                booking.StartTime = startTime;
+                booking.EndTime = endTime;
+                booking.BookedPlaces = request.BookedPlaces;
+                booking.TotalPrice = totalPrice;
+
+                // 17. Remove old equipment selections
+                var oldEquipmentBookings = await _context.BookingIncludes
+                    .Where(bi => bi.BookingId == bookingId)
+                    .ToListAsync();
+
+                _context.BookingIncludes.RemoveRange(oldEquipmentBookings);
+
+                // 18. Add new equipment selections
+                var newEquipmentBookings = request.Equipments.Select(e =>
+                    new BookingInclude
+                    {
+                        BookingId = bookingId,
+                        AvailableEquipmentId = e.AvailableEquipmentId,
+                        BookedQuantity = e.Quantity
+                    });
+
+                _context.BookingIncludes.AddRange(newEquipmentBookings);
+
+                // 19. Save and commit
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task CancelRoomBookingAsync(int bookingId)
+        {
+            // 1. Get authenticated client ID
+            var userId = _httpContextAccessor.HttpContext?
+                .User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!Guid.TryParse(userId, out Guid clientId))
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            // 2. Find booking and verify ownership
+            var booking = await _context.Bookings
+                .FirstOrDefaultAsync(b =>
+                    b.BookingId == bookingId &&
+                    b.ClientId == clientId);
+
+            if (booking == null)
+                throw new KeyNotFoundException("Booking not found.");
+
+            // 3. Verify that this is a hobby room booking
+            bool isHobbyBooking = await _context.HobbyBookings
+                .AnyAsync(hb => hb.BookingId == bookingId);
+
+            if (!isHobbyBooking)
+                throw new InvalidOperationException(
+                    "This is not a hobby room booking.");
+
+            // 4. Check booking status
+            if (booking.status != "Confirmed")
+                throw new InvalidOperationException(
+                    "Only confirmed bookings can be cancelled.");
+
+            // 5. Check the 72-hour restriction
+            DateTime bookingStart = booking.Date.ToDateTime(
+                booking.StartTime);
+
+            if (bookingStart < DateTime.Now.AddHours(72))
+                throw new InvalidOperationException(
+                    "Bookings can only be cancelled at least 72 hours before their start time.");
+
+            // 6. Cancel booking
+            booking.status = "Cancelled";
+
+            await _context.SaveChangesAsync();
         }
 
         public async Task<ClientMyListingsDTO> GetMyListingsAsync(
@@ -220,6 +486,119 @@ namespace BookHub.Infrastructure.Repositories
 
             return true;
         }
+
+
+        public async Task UpdateListedBookAsync(
+            int listedBookId,
+            EditListedBookDTO request)
+        {
+            // 1. Get the logged-in user's ID
+            var userId = _httpContextAccessor.HttpContext?
+                .User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (!Guid.TryParse(userId, out Guid clientId))
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            // 2. Get the provider ID
+            int providerId = await _context.Clients
+                .Where(c => c.ClientId == clientId)
+                .Select(c => c.ProviderId)
+                .FirstOrDefaultAsync();
+
+            if (providerId == 0)
+                throw new UnauthorizedAccessException("Provider not found.");
+
+            // 3. Find the listing and verify ownership
+            var listedBook = await _context.ListedBooks
+                .FirstOrDefaultAsync(lb =>
+                    lb.ListedBookId == listedBookId &&
+                    lb.ProviderId == providerId);
+
+            if (listedBook == null)
+                throw new KeyNotFoundException("Listing not found.");
+
+            // 4. Start transaction
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                // 5. Check whether the submitted book already exists
+                int bookId = await BookExist(
+                    request.BookTitle,
+                    request.AuthorName);
+
+                Book book;
+
+                if (bookId == 0)
+                {
+                    // Create a new book
+                    book = new Book
+                    {
+                        Title = request.BookTitle,
+                        Author = request.AuthorName,
+                        Description = request.Description,
+                        Url = request.URL,
+                        DigitalOrPhysical = request.Format
+                    };
+
+                    _context.Books.Add(book);
+                    await _context.SaveChangesAsync();
+
+                    bookId = book.BookId;
+                }
+                else
+                {
+                    // Retrieve the existing book without modifying its details
+                    book = await _context.Books
+                        .Include(b => b.Categories)
+                        .FirstAsync(b => b.BookId == bookId);
+                }
+
+                // 6. Find or create the requested category
+                var category = await _context.BookCategories
+                    .FirstOrDefaultAsync(c =>
+                        c.CategoryName == request.BookCategory);
+
+                if (category == null)
+                {
+                    category = new BookCategory
+                    {
+                        CategoryName = request.BookCategory,
+                        Description = string.Empty
+                    };
+
+                    _context.BookCategories.Add(category);
+                    await _context.SaveChangesAsync();
+                }
+
+                // Associate category only if it isn't already associated
+                if (!book.Categories.Any(c =>
+                    c.CategoryId == category.CategoryId))
+                {
+                    book.Categories.Add(category);
+                }
+
+                // 7. Update the listing
+                listedBook.BookId = bookId;
+                listedBook.Status = request.Status;
+                listedBook.Price = request.SalePrice;
+                listedBook.Quantity = request.Quantity;
+                listedBook.RentCapability = request.RentCapability;
+                listedBook.RentPricePerWeek = request.RentPricePerWeek;
+
+                // 8. Save changes
+                await _context.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
 
         public async Task<bool> DeleteListingAsync(
     Guid clientId,
