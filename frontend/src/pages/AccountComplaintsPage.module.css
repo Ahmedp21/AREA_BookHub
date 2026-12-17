@@ -1,7 +1,7 @@
 .grid {
   display: grid;
   gap: 20px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
@@ -12,7 +12,7 @@
 }
 
 .card {
-  padding: 24px;
+  padding: clamp(16px, 3.5vw, 24px);
   border-radius: var(--area-radius-card);
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -21,6 +21,7 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .cardHeader,

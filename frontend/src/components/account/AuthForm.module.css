@@ -2,14 +2,21 @@
   width: 100%;
   max-width: 500px;
   margin: 0 auto;
-  padding: 28px;
+  padding: 20px 16px;
   border-radius: var(--area-radius-card);
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
   box-shadow: var(--area-shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
+}
+
+@media (min-width: 520px) {
+  .card {
+    padding: 28px;
+    gap: 20px;
+  }
 }
 
 .header {
@@ -54,16 +61,24 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 6px 10px;
   border-radius: 10px;
   border: none;
   background: transparent;
   color: var(--area-text-secondary);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+@media (min-width: 440px) {
+  .portalTab {
+    font-size: 0.82rem;
+  }
 }
 
 .portalTabActive {

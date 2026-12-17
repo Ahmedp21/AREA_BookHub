@@ -213,7 +213,7 @@ export default function Navbar() {
                 <div
                   role="region"
                   aria-label="Rental expiry notices"
-                  className={styles.dropdown}
+                  className={`${styles.dropdown} ${styles.bellDropdown}`}
                   style={{ width: 290 }}
                 >
                   <div className={styles.dropdownHeader}>

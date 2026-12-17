@@ -55,7 +55,7 @@
 
 .body {
   flex: 1;
-  min-width: 200px;
+  min-width: min(100%, 180px);
 }
 
 .topLine {
@@ -184,7 +184,9 @@
 .modal {
   width: 100%;
   max-width: 440px;
-  padding: 24px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 20px;
   border-radius: var(--area-radius-card);
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -193,6 +195,12 @@
   flex-direction: column;
   gap: 16px;
   animation: formReveal 0.18s ease-out;
+}
+
+@media (min-width: 520px) {
+  .modal {
+    padding: 24px;
+  }
 }
 
 .modalHeader {
