@@ -801,6 +801,7 @@ export function HubRoomsSection({ hub, rooms, onSaveRoom, onDeleteRoom, onSaveRe
           <input
             type="text"
             value={form.name}
+            readOnly={Boolean(editing)}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             className={styles.fieldControl}
           />

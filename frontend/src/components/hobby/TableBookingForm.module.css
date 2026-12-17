@@ -213,6 +213,16 @@
   padding-bottom: 4px;
 }
 
+.dateHint {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-secondary, var(--area-text-primary));
+  font-size: 0.82rem;
+}
+
 .dateChip {
   min-width: 66px;
   padding: 8px 10px;

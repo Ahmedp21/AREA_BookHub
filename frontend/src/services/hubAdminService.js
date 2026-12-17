@@ -11,6 +11,7 @@ import {
 
 const HUB_STORAGE_KEY = 'area_hub_admin_db_v1';
 const LISTING_UI_KEY = 'area_hub_admin_listing_ui_v1';
+const CANCELLED_BOOKINGS_KEY = 'area_hub_admin_cancelled_bookings_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
 
 function isHubAdminApiMode() {
@@ -28,6 +29,28 @@ function readListingUiOverlay() {
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+function readCancelledBookingIds() {
+  try {
+    const raw = localStorage.getItem(CANCELLED_BOOKINGS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function rememberCancelledBooking(bookingId) {
+  if (bookingId === undefined || bookingId === null) return;
+  try {
+    const ids = readCancelledBookingIds();
+    ids.add(String(bookingId));
+    localStorage.setItem(CANCELLED_BOOKINGS_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Local persistence is a fallback only; cancellation itself already succeeded.
   }
 }
 
@@ -55,11 +78,14 @@ function toDateString(value) {
     if (!text || text.toLowerCase() === 'undefined' || text.toLowerCase() === 'null') {
       return '';
     }
-    return text.slice(0, 10);
+    const iso = text.slice(0, 10);
+    // SQL Server DateOnly defaults (0001-01-01) mean "no scheduled date".
+    return Number(iso.slice(0, 4)) >= 1900 ? iso : '';
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   const year = date.getFullYear();
+  if (year < 1900) return '';
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
@@ -102,7 +128,12 @@ function normalizeBookingStatus(value) {
   return String(value);
 }
 
-function normalizeBookingRecord(booking, hubId, equipmentNameById = new Map()) {
+function normalizeBookingRecord(
+  booking,
+  hubId,
+  equipmentNameById = new Map(),
+  statusOverride = undefined
+) {
   const bookingId = readBookingField(
     booking,
     'bookingId',
@@ -149,8 +180,11 @@ function normalizeBookingRecord(booking, hubId, equipmentNameById = new Map()) {
     bookingType: String(
       readBookingField(booking, 'bookingType', 'bookingSubtype') || 'Hobby_Booking'
     ),
-    // HubReservationDTO currently omits status; listed reservations are active by default.
-    status: normalizeBookingStatus(status),
+    // HubReservationDTO currently omits status; callers may supply a resolved override.
+    status:
+      statusOverride === undefined
+        ? normalizeBookingStatus(status)
+        : normalizeBookingStatus(statusOverride),
     equipmentItems: Array.isArray(equipmentItems)
       ? equipmentItems.map((item) => {
           const equipmentId = String(
@@ -327,9 +361,56 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
     };
   });
 
-  const bookings = (reservationsRaw || []).map((reservation) =>
-    normalizeBookingRecord(reservation, hub.hubId, equipmentNameById)
+  const cancelledBookingIds = readCancelledBookingIds();
+  const overviewCalendar = Array.isArray(overviewRaw?.upcomingCalendarBookings)
+    ? overviewRaw.upcomingCalendarBookings
+    : null;
+  const confirmedCalendarIds = new Set(
+    (overviewCalendar || []).map((item) => String(item.bookingId))
   );
+  // Take(10) returns fewer than 10 rows only when the confirmed upcoming set is complete.
+  const canInferCancelled = Boolean(
+    overviewCalendar && overviewCalendar.length < 10
+  );
+  const today = toDateString(new Date());
+  const bookings = (reservationsRaw || []).map((reservation) => {
+    const bookingId = String(
+      readBookingField(reservation, 'bookingId', 'reservationId', 'id') ?? ''
+    );
+    const explicitStatus = readBookingField(
+      reservation,
+      'status',
+      'bookingStatus',
+      'reservationStatus'
+    );
+    const hasExplicitStatus =
+      explicitStatus !== undefined &&
+      explicitStatus !== null &&
+      String(explicitStatus).trim() !== '';
+    let statusOverride = 'Confirmed';
+    if (hasExplicitStatus) {
+      statusOverride = normalizeBookingStatus(explicitStatus);
+    } else if (cancelledBookingIds.has(bookingId)) {
+      statusOverride = 'Cancelled';
+    } else if (canInferCancelled) {
+      const date = toDateString(
+        readBookingField(reservation, 'date', 'bookingDate', 'reservationDate')
+      );
+      if (
+        date &&
+        date >= today &&
+        !confirmedCalendarIds.has(bookingId)
+      ) {
+        statusOverride = 'Cancelled';
+      }
+    }
+    return normalizeBookingRecord(
+      reservation,
+      hub.hubId,
+      equipmentNameById,
+      statusOverride
+    );
+  });
 
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const trendByDate = new Map();
@@ -1543,6 +1624,7 @@ export const hubAdminService = {
         `/api/HubAdmin/reservations/${encodeURIComponent(bookingId)}/cancel`,
         { method: 'PATCH' }
       );
+      rememberCancelledBooking(bookingId);
       return true;
     }
     await delay(140);
