@@ -1,4 +1,9 @@
-import { HUB_TYPES, normalizeRole, ROLES } from '../config/roles.js';
+import {
+  HUB_TYPES,
+  normalizeHubType,
+  normalizeRole,
+  ROLES,
+} from '../config/roles.js';
 
 const API_SESSION_KEY = 'area_api_session_v1';
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
@@ -252,9 +257,78 @@ function storeAuthSession(auth, overrides) {
   return account;
 }
 
+async function resolveHubAdminTypeFromBackend(signal) {
+  try {
+    const attached = await apiRequest('/api/HubAdmin/attached-hubs', { signal });
+    const attachedHubIds = new Set(
+      (Array.isArray(attached) ? attached : []).map((hub) => String(hub?.hubId ?? ''))
+    );
+    if (attachedHubIds.size === 0) return undefined;
+
+    // Reading Space hubs are stored in the ReadingSpaceHub subtype table in the
+    // database and exposed by GET /api/reading-spaces. If one of the admin's
+    // attached hubs appears there, this account is a Reading Space admin.
+    const readingSpaces = await apiRequest('/api/reading-spaces', {
+      auth: false,
+      signal,
+    });
+    const isReadingSpace = (Array.isArray(readingSpaces) ? readingSpaces : []).some(
+      (space) => attachedHubIds.has(String(space?.hubId ?? ''))
+    );
+    return isReadingSpace ? HUB_TYPES.READING_SPACE : HUB_TYPES.HOBBY;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function tryBackendLogin(email, password, { signal } = {}) {
   const auth = await postAuth('/api/Auth/login', { email, password }, signal);
-  return storeAuthSession(auth);
+  const account = storeAuthSession(auth);
+  if (account.role === ROLES.HUB_ADMIN) {
+    const hubAdminType = await resolveHubAdminTypeFromBackend(signal);
+    if (hubAdminType) {
+      return updateStoredApiAccount({ hubAdminType }) || { ...account, hubAdminType };
+    }
+  }
+  return account;
+}
+
+export function buildRegisterPayload({
+  name,
+  email,
+  phone = '',
+  password,
+  confirmPassword = password,
+  userType = ROLES.CLIENT,
+  venueName,
+  address,
+  locations,
+  openingHours,
+  venueType,
+  verificationNotes,
+} = {}) {
+  const body = {
+    userType,
+    fullName: name,
+    email,
+    password,
+    confirmPassword,
+  };
+
+  const resolvedLocations = Array.isArray(locations)
+    ? locations.map((loc) => String(loc || '').trim()).filter(Boolean)
+    : typeof address === 'string' && address.trim()
+      ? [address.trim()]
+      : undefined;
+
+  if (phone) body.phone = phone;
+  if (venueName !== undefined) body.venueName = venueName;
+  if (resolvedLocations !== undefined) body.locations = resolvedLocations;
+  if (openingHours !== undefined) body.openingHours = openingHours;
+  if (venueType !== undefined) body.venueType = venueType;
+  if (verificationNotes !== undefined) body.verificationNotes = verificationNotes;
+
+  return body;
 }
 
 export async function tryBackendRegister(
@@ -267,6 +341,7 @@ export async function tryBackendRegister(
     userType = ROLES.CLIENT,
     venueName,
     address,
+    locations,
     openingHours,
     venueType,
     verificationNotes,
@@ -274,20 +349,20 @@ export async function tryBackendRegister(
   } = {},
   { signal } = {}
 ) {
-  const body = {
-    userType,
-    fullName: name,
+  const body = buildRegisterPayload({
+    name,
     email,
+    phone,
     password,
     confirmPassword,
-  };
-
-  if (phone) body.phone = phone;
-  if (venueName !== undefined) body.venueName = venueName;
-  if (address !== undefined) body.address = address;
-  if (openingHours !== undefined) body.openingHours = openingHours;
-  if (venueType !== undefined) body.venueType = venueType;
-  if (verificationNotes !== undefined) body.verificationNotes = verificationNotes;
+    userType,
+    venueName,
+    address,
+    locations,
+    openingHours,
+    venueType,
+    verificationNotes,
+  });
 
   const auth = await postAuth('/api/Auth/register', body, signal);
   return storeAuthSession(auth, { phone, hubAdminType });

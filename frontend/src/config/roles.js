@@ -46,8 +46,22 @@ function isReadingSpaceHubType(value) {
   return (
     low === HUB_TYPES.READING_SPACE.toLowerCase() ||
     low === 'reading space hub' ||
-    low === 'reading_space_hub'
+    low === 'reading_space_hub' ||
+    low === 'reading_space'
   );
+}
+
+export function getBackendVenueType(role, hubType) {
+  const canonicalRole = normalizeRole(role);
+  if (canonicalRole === ROLES.LIBRARY_ADMIN) {
+    return 'Library';
+  }
+  if (canonicalRole === ROLES.HUB_ADMIN) {
+    return normalizeHubType(hubType) === HUB_TYPES.READING_SPACE
+      ? 'reading_space'
+      : 'hobby_hub';
+  }
+  return undefined;
 }
 
 export function normalizeHubType(value) {
