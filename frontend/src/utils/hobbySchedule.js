@@ -70,15 +70,10 @@ export function getOpenDatesForListing(listing, hub, { today = new Date(), days 
 
   const explicitDates = Array.from(collectScheduledDateStrings(listing));
   if (listing.hasScheduleMetadata || explicitDates.length > 0) {
-    return explicitDates
-      .filter((iso) => {
-        if (iso < todayIso) return false;
-        const d = new Date(`${iso}T00:00:00`);
-        return !Number.isNaN(d.getTime()) && !closedWeekdays.includes(d.getDay());
-      })
-      .sort()
-      .slice(0, 60)
-      .map((iso) => new Date(`${iso}T00:00:00`));
+    // Explicitly listed hub dates remain bookable even if they fall on a usual closed weekday.
+    return filterValidOpenIsoDates(explicitDates, [], todayIso).map(
+      (iso) => new Date(`${iso}T00:00:00`)
+    );
   }
 
   const openDays = [];
@@ -89,3 +84,19 @@ export function getOpenDatesForListing(listing, hub, { today = new Date(), days 
   }
   return openDays;
 }
+
+/**
+ * Filters a set/list of ISO dates to upcoming dates where the hub is not closed.
+ */
+export function filterValidOpenIsoDates(isoDates, closedWeekdays = [], todayIso = toIsoDateString(new Date())) {
+  return Array.from(new Set(isoDates))
+    .map(normalizeIsoDate)
+    .filter((iso) => {
+      if (!iso || iso < todayIso) return false;
+      const d = new Date(`${iso}T00:00:00`);
+      return !Number.isNaN(d.getTime()) && !closedWeekdays.includes(d.getDay());
+    })
+    .sort()
+    .slice(0, 60);
+}
+

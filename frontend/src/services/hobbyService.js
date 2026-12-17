@@ -11,6 +11,7 @@ import { getBookingCancellationMessage } from '../utils/bookingCancellation.js';
 import { apiRequest, getApiToken } from './apiClient.js';
 import {
   collectScheduledDateStrings,
+  filterValidOpenIsoDates,
   getOpenDatesForListing,
   normalizeIsoDate,
   resolveListingIdForDate,
@@ -417,6 +418,7 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
         hasScheduleMetadata: hasRowSchedule,
         scheduledDates: [...rowDates],
         listingIdByDate,
+        allListingIds: [String(listingId)],
       });
       return;
     }
@@ -425,6 +427,9 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
     existing.availablePlaces = Math.max(existing.availablePlaces, availablePlaces);
     if (pricePerHour > 0) existing.pricePerHour = pricePerHour;
     if (hasRowSchedule) existing.hasScheduleMetadata = true;
+    if (!existing.allListingIds.includes(String(listingId))) {
+      existing.allListingIds.push(String(listingId));
+    }
     rowDates.forEach((iso) => {
       if (!existing.scheduledDates.includes(iso)) {
         existing.scheduledDates.push(iso);
@@ -479,6 +484,7 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
       date: firstUpcomingDate || undefined,
       scheduledDates: sortedDates,
       listingIdByDate: entry.listingIdByDate,
+      allListingIds: entry.allListingIds,
     });
   });
 
@@ -708,19 +714,34 @@ async function computeLocalAvailabilitySnapshot({
   };
 }
 
-async function fetchApiRoomSlots(listingId, dateStr) {
+async function fetchApiRoomSlotPayload(listingId, dateStr) {
   const id = toPositiveInt(listingId);
   if (!id) {
     throw new Error('The selected room listing does not have a valid backend ID.');
   }
-  const response = await apiRequest('/api/HobbyHub/rooms/available-slots', {
-    method: 'POST',
-    auth: false,
-    body: {
-      listingId: id,
-      date: String(dateStr || '').slice(0, 10),
-    },
-  });
+  const isoDate = String(dateStr || '').slice(0, 10);
+  const query = new URLSearchParams({
+    listingId: String(id),
+    date: isoDate,
+  }).toString();
+
+  let response;
+  try {
+    response = await apiRequest(`/api/HobbyHub/rooms/available-slots?${query}`, {
+      method: 'GET',
+      auth: false,
+    });
+  } catch (error) {
+    if (error?.status !== 405) throw error;
+    response = await apiRequest('/api/HobbyHub/rooms/available-slots', {
+      method: 'POST',
+      auth: false,
+      body: {
+        listingId: id,
+        date: isoDate,
+      },
+    });
+  }
 
   if (!response || typeof response !== 'object' || Array.isArray(response)) {
     throw new Error('The availability endpoint returned an invalid response.');
@@ -729,7 +750,31 @@ async function fetchApiRoomSlots(listingId, dateStr) {
   if (!Array.isArray(rawSlots)) {
     throw new Error('The availability endpoint returned an invalid slots list.');
   }
-  return rawSlots;
+
+  const returnedDate = normalizeIsoDate(
+    readField(response, 'date') ??
+      readField(response, 'listingDate') ??
+      readField(response, 'scheduledDate')
+  );
+  const listedDates = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(readField(response, 'dates'))
+          ? readField(response, 'dates')
+          : []),
+        ...(Array.isArray(readField(response, 'availableDates'))
+          ? readField(response, 'availableDates')
+          : []),
+        ...(Array.isArray(readField(response, 'scheduledDates'))
+          ? readField(response, 'scheduledDates')
+          : []),
+      ]
+        .map(normalizeIsoDate)
+        .filter(Boolean)
+    )
+  );
+
+  return { rawSlots, returnedDate, listedDates };
 }
 
 async function fetchApiAvailabilitySnapshot({
@@ -742,7 +787,14 @@ async function fetchApiAvailabilitySnapshot({
     .getListedBookings()
     .find((item) => String(item.listingId) === String(listingId));
   const resolvedListingId = resolveListingIdForDate(listing, dateStr) ?? listingId;
-  const rawSlots = await fetchApiRoomSlots(resolvedListingId, dateStr);
+  const isoDate = normalizeIsoDate(dateStr);
+  const { rawSlots, returnedDate, listedDates } = await fetchApiRoomSlotPayload(
+    resolvedListingId,
+    dateStr
+  );
+  const isUnlistedDate =
+    (listedDates.length > 0 && isoDate && !listedDates.includes(isoDate)) ||
+    (Boolean(returnedDate) && Boolean(isoDate) && returnedDate !== isoDate);
   const totalPlaces = toFiniteNumber(
     listing?.roomCapacity ?? listing?.availablePlaces,
     toFiniteNumber(listing?.availablePlaces, 0)
@@ -778,8 +830,9 @@ async function fetchApiAvailabilitySnapshot({
   const overlappingSlots = slots.filter(
     (slot) => slot.start < requestedEnd && slot.end > requestedStart
   );
-  const remainingPlaces =
-    overlappingSlots.length > 0
+  const remainingPlaces = isUnlistedDate
+    ? 0
+    : overlappingSlots.length > 0
       ? Math.min(...overlappingSlots.map((slot) => slot.availablePlaces))
       : 0;
 
@@ -799,7 +852,7 @@ async function fetchApiAvailabilitySnapshot({
     remainingPlaces,
     fullHours: Array.from(fullHourSet).sort((a, b) => a - b),
     equipment: hubEquipment,
-    isClosed: slots.length === 0,
+    isClosed: isUnlistedDate || slots.length === 0,
   };
 }
 
@@ -1200,22 +1253,105 @@ export const hobbyService = {
       return candidateDays;
     }
 
-    // Check existing /api/HobbyHub/rooms/available-slots endpoint across upcoming
-    // dates so days with no returned slots (e.g. closed weekdays) are closed.
+    // Query GET /api/HobbyHub/rooms/available-slots using both the room's listing IDs
+    // (which can return each listing's hub-assigned date) and candidate days.
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayIso = toIsoDateString(today);
+    const closedWeekdays = hub?.closedWeekdays || [];
+    const listingIds =
+      Array.isArray(listing.allListingIds) && listing.allListingIds.length > 0
+        ? listing.allListingIds
+        : [listing.listingId];
+
+    const discoveredDates = new Set();
+    const discoveredListingIdByDate = { ...(listing.listingIdByDate || {}) };
+    let sawAuthoritativeHubDate = false;
+
+    await Promise.all(
+      listingIds.map(async (id) => {
+        try {
+          const { rawSlots, returnedDate, listedDates } =
+            await fetchApiRoomSlotPayload(id, todayIso);
+          if (listedDates.length > 0) {
+            sawAuthoritativeHubDate = true;
+            listedDates.forEach((iso) => {
+              discoveredDates.add(iso);
+              if (!discoveredListingIdByDate[iso]) {
+                discoveredListingIdByDate[iso] = String(id);
+              }
+            });
+          } else if (returnedDate && returnedDate !== todayIso) {
+            // Backend returned the hub's scheduled date instead of echoing todayIso.
+            sawAuthoritativeHubDate = true;
+            discoveredDates.add(returnedDate);
+            if (!discoveredListingIdByDate[returnedDate]) {
+              discoveredListingIdByDate[returnedDate] = String(id);
+            }
+          } else if (returnedDate === todayIso && rawSlots.length > 0) {
+            discoveredDates.add(todayIso);
+            if (!discoveredListingIdByDate[todayIso]) {
+              discoveredListingIdByDate[todayIso] = String(id);
+            }
+          }
+        } catch {
+          // Ignore single probe failure and inspect candidate days below.
+        }
+      })
+    );
+
+    const finalizeDiscovered = () => {
+      const validDates = filterValidOpenIsoDates(
+        discoveredDates,
+        [],
+        todayIso
+      );
+      listing.scheduledDates = validDates;
+      listing.listingIdByDate = discoveredListingIdByDate;
+      listing.hasScheduleMetadata = true;
+      return validDates.map((iso) => new Date(`${iso}T00:00:00`));
+    };
+
+    if (sawAuthoritativeHubDate) {
+      return finalizeDiscovered();
+    }
+
     const slotChecks = await Promise.all(
       candidateDays.map(async (day) => {
         const iso = toIsoDateString(day);
         try {
-          const slots = await fetchApiRoomSlots(
-            resolveListingIdForDate(listing, iso) ?? listing.listingId,
-            iso
-          );
-          return slots.length > 0 ? day : null;
+          const id = resolveListingIdForDate(listing, iso) ?? listing.listingId;
+          const { rawSlots, returnedDate, listedDates } =
+            await fetchApiRoomSlotPayload(id, iso);
+          if (listedDates.length > 0) {
+            listedDates.forEach((entryIso) => {
+              discoveredDates.add(entryIso);
+              if (!discoveredListingIdByDate[entryIso]) {
+                discoveredListingIdByDate[entryIso] = String(id);
+              }
+            });
+            sawAuthoritativeHubDate = true;
+            return listedDates.includes(iso) && rawSlots.length > 0 ? day : null;
+          }
+          if (returnedDate && returnedDate !== iso) {
+            sawAuthoritativeHubDate = true;
+            discoveredDates.add(returnedDate);
+            if (!discoveredListingIdByDate[returnedDate]) {
+              discoveredListingIdByDate[returnedDate] = String(id);
+            }
+            return null;
+          }
+          return rawSlots.length > 0 ? day : null;
         } catch {
           return day;
         }
       })
     );
+
+    if (sawAuthoritativeHubDate) {
+      return finalizeDiscovered();
+    }
+
     return slotChecks.filter(Boolean);
   },
 

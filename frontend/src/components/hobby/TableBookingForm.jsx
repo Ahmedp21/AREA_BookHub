@@ -172,11 +172,10 @@ export default function TableBookingForm({
   const firstAvailableDateStr = availableDateStrings[0] || todayStr;
   const lastAvailableDateStr =
     availableDateStrings[availableDateStrings.length - 1] || todayStr;
+  const isExplicitListedDate = availableDateStrings.includes(dateStr);
   const isClosedDay =
     !datesLoading &&
-    (Boolean(snapshot.isClosed) ||
-      (hub?.closedWeekdays || []).includes(selectedDate.getDay()) ||
-      !availableDateStrings.includes(dateStr));
+    (Boolean(snapshot.isClosed) || !isExplicitListedDate);
 
   useEffect(() => {
     if (!listing || !hub) {
