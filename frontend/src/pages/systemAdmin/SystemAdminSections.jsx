@@ -604,9 +604,10 @@ export function DirectorySection({
   onRetry,
   onToggleStatus,
   onDeleteUser,
+  onViewAsAdmin,
 }) {
-  const { navigate } = useRouter();
   const [inFlightByEmail, setInFlightByEmail] = useState({});
+  const [viewAsBusyById, setViewAsBusyById] = useState({});
   const [deactivateTarget, setDeactivateTarget] = useState(null);
   const [suspendClientTarget, setSuspendClientTarget] = useState(null);
   const [deleteClientTarget, setDeleteClientTarget] = useState(null);
@@ -641,28 +642,15 @@ export function DirectorySection({
     const pageMeta = adminMetaByMode[mode];
     const admins = users.filter(pageMeta.match);
 
-    const handleViewAsAdmin = (adminUser) => {
-      const role = normalizeRole(adminUser);
-      const baseRoute =
-        role === ROLES.LIBRARY_ADMIN
-          ? '/library-admin'
-          : normalizeHubType(adminUser?.hubAdminType) === HUB_TYPES.READING_SPACE
-            ? '/reading-space-admin'
-            : '/hobby-hub-admin';
+    const handleViewAsAdmin = async (adminUser) => {
       const adminId = String(adminUser?.id || '').trim();
-      if (!adminId) return;
-      const params = new URLSearchParams({ viewAs: adminId });
-      navigate(`${baseRoute}?${params.toString()}`, {
-        state: {
-          viewAsAdmin: {
-            id: adminId,
-            name: adminUser.name,
-            email: adminUser.email,
-            role: normalizeRole(adminUser),
-            status: adminUser.readerCard?.status || '—',
-          },
-        },
-      });
+      if (!adminId || viewAsBusyById[adminId]) return;
+      setViewAsBusyById((prev) => ({ ...prev, [adminId]: true }));
+      try {
+        await onViewAsAdmin?.(adminUser);
+      } finally {
+        setViewAsBusyById((prev) => ({ ...prev, [adminId]: false }));
+      }
     };
 
     const handleStatusAction = async (adminUser) => {
@@ -738,6 +726,7 @@ export function DirectorySection({
               const roleLabel = getUserRoleLabel(u);
               const status = u.readerCard?.status || '—';
               const isRowBusy = Boolean(inFlightByEmail[u.email]);
+              const isViewAsBusy = Boolean(viewAsBusyById[String(u.id || '')]);
 
               return (
                 <div key={u.email} className={styles.adminCard}>
@@ -765,12 +754,12 @@ export function DirectorySection({
                   <div className={styles.adminRow2}>
                     <button
                       type="button"
-                      disabled={isRowBusy}
+                      disabled={isRowBusy || isViewAsBusy}
                       onClick={() => handleViewAsAdmin(u)}
                       className={styles.adminStatusBtn}
                     >
                       <ExternalLink size={13} />
-                      <span>View as Admin</span>
+                      <span>{isViewAsBusy ? 'Opening...' : 'View as Admin'}</span>
                     </button>
 
                     <button

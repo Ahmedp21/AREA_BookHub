@@ -251,8 +251,18 @@
 }
 
 .dateChipClosed {
-  opacity: 0.45;
+  opacity: 0.48;
+  border-style: dashed;
   cursor: not-allowed;
+}
+
+.chipClosedTag {
+  margin-top: 2px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--area-text-muted);
 }
 
 .chipDay {

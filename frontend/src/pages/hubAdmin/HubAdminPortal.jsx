@@ -363,7 +363,7 @@ export default function HubAdminPortal({
           onSaveReadingSettings={async (rsUpdates) => {
             if (blockIfReadOnly()) return;
             try {
-              await hubAdminService.updateHubProfile(data.hub.hubId, {
+              await hubAdminService.updateReadingSpaceSettings(data.hub.hubId, {
                 ...data.hub,
                 ...rsUpdates,
               });

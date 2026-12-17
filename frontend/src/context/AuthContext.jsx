@@ -7,7 +7,10 @@ import {
   useState,
 } from 'react';
 import { accountService } from '../services/accountService';
-import { updateStoredApiAccount } from '../services/apiClient.js';
+import {
+  getImpersonatorSession,
+  updateStoredApiAccount,
+} from '../services/apiClient.js';
 import {
   computeRentalNotices,
   dismissNoticeClientSide,
@@ -26,6 +29,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const area = useArea();
   const [user, setUser] = useState(null);
+  const [impersonation, setImpersonation] = useState(() => getImpersonatorSession());
   const [authReady, setAuthReady] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState('');
@@ -176,6 +180,7 @@ export function AuthProvider({ children }) {
     area.clearCart();
     area.dismissCartFeedback();
     setUser(null);
+    setImpersonation(null);
     setAccountBookings([]);
     setOrders([]);
     setRentals([]);
@@ -183,6 +188,40 @@ export function AuthProvider({ children }) {
     setDashboardError('');
     setSalesError('');
   }, [area]);
+
+  const viewAsAdmin = useCallback(
+    async (targetAdminId, options = {}) => {
+      const result = await accountService.impersonateAdmin(targetAdminId, options);
+      setAccountBookings([]);
+      setOrders([]);
+      setRentals([]);
+      setSellerListings([]);
+      setDashboardError('');
+      setSalesError('');
+      setUser(result.account);
+      setImpersonation(getImpersonatorSession());
+      return result;
+    },
+    []
+  );
+
+  const returnToSystemAdmin = useCallback(() => {
+    const restored = accountService.restoreSystemAdminSession();
+    setAccountBookings([]);
+    setOrders([]);
+    setRentals([]);
+    setSellerListings([]);
+    setDashboardError('');
+    setSalesError('');
+    if (!restored?.account) {
+      setUser(null);
+      setImpersonation(null);
+      return null;
+    }
+    setUser(restored.account);
+    setImpersonation(null);
+    return restored;
+  }, []);
 
   const refreshDashboard = useCallback(
     (options) => {
@@ -438,6 +477,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        impersonation,
         initials,
         isAuthenticated: Boolean(user),
         authReady,
@@ -456,6 +496,8 @@ export function AuthProvider({ children }) {
         signIn,
         signUp,
         signOut,
+        viewAsAdmin,
+        returnToSystemAdmin,
         refreshDashboard,
         refreshSales,
         submitSellListing,

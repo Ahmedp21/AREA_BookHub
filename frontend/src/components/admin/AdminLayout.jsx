@@ -30,8 +30,9 @@ export default function AdminLayout({
   oversightSubject,
   children,
 }) {
-  const { user } = useAuth();
+  const { user, impersonation, returnToSystemAdmin } = useAuth();
   const { navigate } = useRouter();
+  const isImpersonating = Boolean(impersonation);
   const isReadOnlyOversight =
     readOnlyOversight ??
     (normalizeRole(user) === ROLES.SYSTEM_ADMIN && roleBadge !== 'System Admin');
@@ -80,19 +81,26 @@ export default function AdminLayout({
           onSelectProfile={onSelectProfile}
           onSelectSettings={onSelectSettings}
         />
-        {(isReadOnlyOversight || oversightSubject) && (
+        {(isImpersonating || isReadOnlyOversight || oversightSubject) && (
           <div role="status" className={styles.oversightBanner}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
               <Eye size={15} />
               <span>
-                {oversightSubject
-                  ? `Viewing as ${oversightSubject}`
-                  : 'System Admin oversight view'}
+                {isImpersonating
+                  ? `Viewing as ${impersonation.targetName || user?.name || 'Admin'}`
+                  : oversightSubject
+                    ? `Viewing as ${oversightSubject}`
+                    : 'System Admin oversight view'}
               </span>
             </span>
             <button
               type="button"
               onClick={() => {
+                if (isImpersonating) {
+                  const restored = returnToSystemAdmin();
+                  navigate(restored?.returnPath || '/admin/library-admins');
+                  return;
+                }
                 const backOversightPath =
                   roleBadge === 'Library Admin'
                     ? '/admin/library-admins'
@@ -106,7 +114,9 @@ export default function AdminLayout({
               className={styles.oversightBackBtn}
             >
               <ArrowLeft size={13} />
-              <span>Back to Oversight</span>
+              <span>
+                {isImpersonating ? 'Return to System Admin' : 'Back to Oversight'}
+              </span>
             </button>
           </div>
         )}
