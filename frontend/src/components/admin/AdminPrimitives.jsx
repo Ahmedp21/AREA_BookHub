@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -337,6 +337,7 @@ export function ChartCard({
                   key={pt.name}
                   onMouseEnter={() => setHovered(idx)}
                   onMouseLeave={() => setHovered(null)}
+                  onClick={() => setHovered((cur) => (cur === idx ? null : idx))}
                   style={{ height: '100%' }}
                 />
               ))}
@@ -500,22 +501,6 @@ export function FilterBar({
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const controls = filters.map((f) => (
-    <select
-      key={f.key}
-      aria-label={f.label}
-      value={f.value}
-      onChange={(e) => f.onChange(e.target.value)}
-      className={styles.filterSelect}
-    >
-      {f.options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
-  ));
-
   return (
     <>
       <div className={styles.filterBar}>
@@ -532,7 +517,21 @@ export function FilterBar({
         </div>
 
         <div className={styles.desktopFilterControls}>
-          {controls}
+          {filters.map((f) => (
+            <select
+              key={f.key}
+              aria-label={f.label}
+              value={f.value}
+              onChange={(e) => f.onChange(e.target.value)}
+              className={styles.filterSelect}
+            >
+              {f.options.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          ))}
           {onReset && (
             <button
               type="button"
@@ -578,7 +577,36 @@ export function FilterBar({
                 <X size={17} />
               </button>
             </div>
-            <div className={styles.drawerFormBody}>{controls}</div>
+            <div className={styles.drawerFormBody}>
+              {filters.map((f) => (
+                <div key={f.key} className={styles.sheetFilterGroup}>
+                  <span className={styles.fieldLabel}>{f.label}</span>
+                  <div
+                    className={styles.sheetOptionGrid}
+                    role="radiogroup"
+                    aria-label={f.label}
+                  >
+                    {f.options.map((opt) => {
+                      const active = String(f.value ?? '') === String(opt.value ?? '');
+                      return (
+                        <button
+                          key={String(opt.value)}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => f.onChange(opt.value)}
+                          className={`${styles.sheetOptionChip} ${
+                            active ? styles.sheetOptionChipActive : ''
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
             <div className={styles.drawerFormFoot}>
               {onReset && (
                 <button
@@ -620,6 +648,25 @@ export function DataTable({
   emptyIcon,
 }) {
   const [openMenuId, setOpenMenuId] = useState(null);
+  const mobileCardsRef = useRef(null);
+
+  useEffect(() => {
+    if (openMenuId === null) return undefined;
+    const onOutside = (e) => {
+      if (mobileCardsRef.current && !mobileCardsRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openMenuId]);
 
   if (rows.length === 0) {
     return (
@@ -671,7 +718,7 @@ export function DataTable({
       </div>
 
       {/* Mobile Stacked Cards */}
-      <div className={styles.mobileCards}>
+      <div className={styles.mobileCards} ref={mobileCardsRef}>
         {rows.map((row) => {
           const key = rowKey(row);
           const primaryCol = columns[0];

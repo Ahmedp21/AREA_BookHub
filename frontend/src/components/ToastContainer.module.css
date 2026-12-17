@@ -85,9 +85,14 @@
   box-shadow: var(--area-focus-ring);
 }
 
+@media (max-width: 1023px) {
+  .container {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 639px) {
   .container {
-    bottom: 72px;
     left: 12px;
     right: 12px;
     max-width: none;

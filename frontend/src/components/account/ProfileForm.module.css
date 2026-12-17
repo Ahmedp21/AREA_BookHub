@@ -7,7 +7,7 @@
 .twoCol {
   display: grid;
   gap: 20px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 820px) {
@@ -18,7 +18,9 @@
 }
 
 .card {
-  padding: 24px;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(16px, 3.5vw, 24px);
   border-radius: var(--area-radius-card);
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -278,6 +280,10 @@
   border: 1px solid var(--area-border);
   background: var(--area-bg-soft);
   cursor: pointer;
+}
+
+.prefRow > div {
+  min-width: 0;
 }
 
 .prefTitle {

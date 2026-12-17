@@ -26,7 +26,7 @@
   margin-top: 28px;
   display: grid;
   gap: 20px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 768px) {
@@ -39,7 +39,7 @@
   margin-top: 28px;
   display: grid;
   gap: 24px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 860px) {
@@ -54,7 +54,9 @@
 .summaryCard,
 .emptyCard,
 .confirmCard {
-  padding: 22px;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(16px, 3.5vw, 22px);
   border-radius: 20px;
   border: 1px solid var(--area-border);
   background: var(--area-bg-white);
@@ -144,20 +146,27 @@
   color: var(--area-amber-dark);
 }
 
-.primaryBtn {
+.primaryBtn,
+.secondaryBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: 40px;
-  padding: 0 18px;
-  border: none;
+  max-width: 100%;
+  padding: 8px 18px;
   border-radius: 999px;
-  background: var(--area-gradient-amber);
-  color: var(--area-text-inverse);
   font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
+  text-align: center;
   cursor: pointer;
+}
+
+.primaryBtn {
+  border: none;
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
 }
 
 .primaryBtn:hover {
@@ -165,19 +174,9 @@
 }
 
 .secondaryBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: 999px;
   border: 1px solid var(--area-border-dark);
   background: var(--area-bg-white);
   color: var(--area-text-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
 }
 
 .secondaryBtn:hover {
@@ -216,8 +215,14 @@
 
 .fieldRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+@media (min-width: 480px) {
+  .fieldRow {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .listStack {
@@ -229,9 +234,10 @@
 .listItem,
 .cartItem {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px 14px;
   padding: 14px;
   border-radius: 14px;
   border: 1px solid var(--area-border);
@@ -310,6 +316,7 @@
 
 .authLinks {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 

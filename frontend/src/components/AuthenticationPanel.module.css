@@ -6,7 +6,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 0.75rem;
+  padding: 4rem 0.75rem 0.75rem;
   pointer-events: none;
 }
 
@@ -29,13 +29,13 @@
 
 .card {
   width: 100%;
-  max-width: min(22rem, calc(100vw - 1.5rem));
-  max-height: 52dvh;
+  max-width: min(24rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 5.25rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   border-radius: 1rem;
-  padding: 1.15rem 1.2rem 1.25rem;
+  padding: 1.05rem 1.05rem 1.2rem;
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
   backdrop-filter: blur(14px) saturate(1.15);
   background: linear-gradient(160deg,
@@ -223,8 +223,11 @@
 
 @media (max-width: 600px) {
   .portalTab {
-    font-size: 0.8125rem;
-    padding: 0.35rem 0.45rem;
+    font-size: 0.76rem;
+    padding: 0.35rem 0.4rem;
+    white-space: normal;
+    line-height: 1.2;
+    text-align: center;
   }
 }
 

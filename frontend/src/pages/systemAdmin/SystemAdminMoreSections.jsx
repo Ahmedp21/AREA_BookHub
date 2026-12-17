@@ -43,7 +43,7 @@ export function ComplaintsSection({ complaints, onUpdateComplaint }) {
         style={{
           display: 'grid',
           gap: '1.25rem',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
         }}
       >
         <div className={styles.stackMd} style={{ gap: '0.625rem' }}>
