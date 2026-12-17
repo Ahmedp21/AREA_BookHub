@@ -766,7 +766,9 @@ export function AccountBookingsPage() {
             bookingsError ||
             (hobbyRoomBookingsFromApi != null ? '' : undefined)
           }
+          source={hobbyRoomBookingsFromApi != null ? 'api' : 'local'}
           onRetry={loadBookings}
+          onRefresh={loadBookings}
         />
       ) : (
         bookingsError ? (

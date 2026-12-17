@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -10,26 +11,371 @@ import {
   AccountErrorState,
   AccountSkeleton,
 } from '../components/account/AccountSkeleton';
+import ConfirmDialog from '../components/account/ConfirmDialog';
 import EmptyState from '../components/account/EmptyState';
+import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
+import { clientService } from '../services/clientService';
+import { getBookingCancellationMessage } from '../utils/bookingCancellation';
 import styles from './AccountHobbyPages.module.css';
+
+function normalizeText(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function toTimeInput(value, fallbackHour = 0) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value || ''));
+  if (match) return `${pad2(Number(match[1]))}:${match[2]}`;
+  return `${pad2(Number(fallbackHour) || 0)}:00`;
+}
+
+function parseTimeMinutes(value) {
+  const match = /^(\d{2}):(\d{2})$/.exec(String(value || ''));
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+function normalizeIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
+}
+
+function formatDateOption(value) {
+  const iso = normalizeIsoDate(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return String(value || '');
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function collectListingDates(listing) {
+  if (!listing) return [];
+  const dates = new Set();
+  const add = (value) => {
+    if (Array.isArray(value)) {
+      value.forEach(add);
+      return;
+    }
+    const iso = normalizeIsoDate(value);
+    if (iso) dates.add(iso);
+  };
+  add(listing.date);
+  add(listing.listingDate);
+  add(listing.scheduledDates);
+  add(listing.availableDates);
+  add(listing.dates);
+  return Array.from(dates).sort();
+}
+
+function getRescheduleDates(booking, source, localMatch, listedBookings) {
+  const details =
+    source === 'api'
+      ? resolveApiBookingDetails(booking, localMatch, listedBookings)
+      : { listingId: booking.listingId || localMatch?.listingId };
+  const listing = (listedBookings || []).find(
+    (item) => String(item.listingId) === String(details?.listingId)
+  );
+  const dates = collectListingDates(listing);
+  if (dates.length === 0 && source !== 'api') {
+    const current = normalizeIsoDate(booking.date);
+    if (current) dates.push(current);
+  }
+  return dates;
+}
+
+function resolveApiBookingDetails(booking, localMatch, listedBookings) {
+  if (localMatch?.listingId && localMatch?.hubId) {
+    return {
+      listingId: localMatch.listingId,
+      hubId: localMatch.hubId,
+      equipmentBookings: localMatch.equipmentBookings || [],
+    };
+  }
+
+  const candidates = (listedBookings || []).filter(
+    (listing) =>
+      normalizeText(listing.hubName) === normalizeText(booking.hubName) &&
+      normalizeText(listing.roomName) === normalizeText(booking.roomName)
+  );
+  const listing =
+    candidates.find((item) => item.date === booking.date) || candidates[0];
+  if (!listing?.listingId || !listing?.hubId) return null;
+  return {
+    listingId: listing.listingId,
+    hubId: listing.hubId,
+    equipmentBookings: [],
+  };
+}
+
+function getActionState(booking, source) {
+  const status = String(booking.status || 'Confirmed');
+  if (status !== 'Confirmed') {
+    return {
+      canModify: false,
+      reason: `This booking is ${status.toLowerCase()} and can no longer be changed.`,
+    };
+  }
+
+  if (source === 'api') {
+    if (booking.canCancel === false) {
+      return {
+        canModify: false,
+        reason:
+          'Bookings can only be changed at least 72 hours before their start time.',
+      };
+    }
+    return { canModify: true, reason: '' };
+  }
+
+  const cancellationMessage = getBookingCancellationMessage(
+    booking.date,
+    booking.startHour
+  );
+  if (cancellationMessage) {
+    return { canModify: false, reason: cancellationMessage };
+  }
+  return { canModify: true, reason: '' };
+}
 
 /** Hobby Rooms tab content inside /account/bookings. */
 export function HobbyRoomsBookingsTab({
   bookings: bookingsOverride,
   loading: loadingOverride,
   error: errorOverride,
+  source = 'local',
   onRetry,
+  onRefresh,
 }) {
   const {
     tableBookings,
     loading,
     error,
+    listedBookings,
     refreshHobbyHub,
+    cancelTableBooking,
+    rescheduleTableBooking,
   } = useHobby();
+  const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
+  const [busyId, setBusyId] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleForm, setRescheduleForm] = useState({
+    date: '',
+    startTime: '',
+    endTime: '',
+    bookedPlaces: 1,
+  });
+  const [rescheduleDates, setRescheduleDates] = useState([]);
+  const [rescheduleError, setRescheduleError] = useState('');
+
   const currentBookings = bookingsOverride ?? tableBookings;
   const currentLoading = loadingOverride ?? loading;
   const currentError = errorOverride ?? error;
+
+  const localById = useMemo(
+    () =>
+      new Map(
+        (tableBookings || []).map((booking) => [
+          String(booking.bookingId),
+          booking,
+        ])
+      ),
+    [tableBookings]
+  );
+
+  const enrichedBookings = useMemo(
+    () =>
+      (currentBookings || []).map((booking) => {
+        const local = localById.get(String(booking.bookingId));
+        if (!local) return booking;
+        return {
+          ...local,
+          ...booking,
+          listingId: booking.listingId || local.listingId,
+          hubId: booking.hubId || local.hubId,
+          equipmentBookings:
+            booking.equipmentBookings?.length > 0
+              ? booking.equipmentBookings
+              : local.equipmentBookings || [],
+          roomPricePerHour:
+            booking.roomPricePerHour ?? local.roomPricePerHour,
+          roomCapacity: booking.roomCapacity ?? local.roomCapacity,
+        };
+      }),
+    [currentBookings, localById]
+  );
+
+  const reloadAfterAction = async () => {
+    if (onRefresh) {
+      await onRefresh();
+    } else if (source !== 'api') {
+      await refreshHobbyHub();
+    }
+  };
+
+  const handleConfirmCancel = () => {
+    if (!cancelTarget) return;
+    const target = cancelTarget;
+    setCancelTarget(null);
+    scheduleUndoableAction({
+      key: `hobby-booking:${target.bookingId}`,
+      label: `Hobby room booking "${target.roomName}" cancelled`,
+      commit: async () => {
+        try {
+          if (source === 'api') {
+            await clientService.cancelHobbyBooking(target.bookingId);
+            await reloadAfterAction();
+            refreshHobbyHub?.().catch(() => {});
+          } else {
+            await cancelTableBooking(target.bookingId);
+          }
+          notify('Hobby room booking cancelled.', 'success');
+        } catch (err) {
+          notify(
+            err?.message || 'Unable to cancel this hobby room booking.',
+            'error'
+          );
+        }
+      },
+    });
+  };
+
+  const openReschedule = (booking) => {
+    const localMatch = localById.get(String(booking.bookingId));
+    const dates = getRescheduleDates(
+      booking,
+      source,
+      localMatch,
+      listedBookings
+    );
+    const currentDate = normalizeIsoDate(booking.date);
+    setRescheduleDates(dates);
+    setRescheduleError('');
+    setRescheduleForm({
+      date: dates.includes(currentDate) ? currentDate : dates[0] || '',
+      startTime: toTimeInput(booking.startTime, booking.startHour),
+      endTime: toTimeInput(
+        booking.endTime,
+        Number(booking.startHour || 0) + Number(booking.durationHours || 1)
+      ),
+      bookedPlaces: Number(booking.bookedPlaces || 1),
+    });
+    setRescheduleTarget(booking);
+  };
+
+  const handleRescheduleSubmit = async (event) => {
+    event.preventDefault();
+    if (!rescheduleTarget) return;
+    const target = rescheduleTarget;
+    const { date, startTime, endTime } = rescheduleForm;
+    const bookedPlaces = Number(rescheduleForm.bookedPlaces);
+
+    setRescheduleError('');
+    if (rescheduleDates.length === 0) {
+      setRescheduleError(
+        'No available dates were provided by the backend for this room.'
+      );
+      return;
+    }
+    if (!rescheduleDates.includes(date)) {
+      setRescheduleError('Please choose an available date.');
+      return;
+    }
+    const startMinutes = parseTimeMinutes(startTime);
+    const endMinutes = parseTimeMinutes(endTime);
+    if (
+      startMinutes === null ||
+      endMinutes === null ||
+      endMinutes <= startMinutes
+    ) {
+      setRescheduleError('End time must be after start time.');
+      return;
+    }
+    if (!Number.isInteger(bookedPlaces) || bookedPlaces <= 0) {
+      setRescheduleError('You must book at least one place.');
+      return;
+    }
+    const newStart = new Date(`${date}T${startTime}:00`);
+    if (
+      Number.isNaN(newStart.getTime()) ||
+      newStart.getTime() < Date.now() + 72 * 60 * 60 * 1000
+    ) {
+      setRescheduleError(
+        'The new booking must be at least 72 hours from now.'
+      );
+      return;
+    }
+
+    setBusyId(target.bookingId);
+    try {
+      if (source === 'api') {
+        const localMatch = localById.get(String(target.bookingId));
+        const details = resolveApiBookingDetails(
+          target,
+          localMatch,
+          listedBookings
+        );
+        if (!details?.listingId || !details?.hubId) {
+          throw new Error(
+            'Reschedule is unavailable because the room listing could not be matched.'
+          );
+        }
+        const equipments = (details.equipmentBookings || [])
+          .map((equipment) => ({
+            availableEquipmentId: Number(equipment.availableEquipmentId),
+            equipmentName:
+              equipment.name || equipment.equipmentName || '',
+            quantity: Number(
+              equipment.bookedQuantity ?? equipment.quantity ?? 0
+            ),
+            pricePerHour: Number(equipment.pricePerHour || 0),
+          }))
+          .filter(
+            (equipment) =>
+              equipment.availableEquipmentId > 0 && equipment.quantity > 0
+          );
+
+        await clientService.updateHobbyBooking(target.bookingId, {
+          hubId: Number(details.hubId),
+          listingId: Number(details.listingId),
+          date,
+          startTime: `${startTime}:00`,
+          endTime: `${endTime}:00`,
+          bookedPlaces,
+          equipments,
+        });
+        await reloadAfterAction();
+        refreshHobbyHub?.().catch(() => {});
+      } else {
+        await rescheduleTableBooking(target.bookingId, {
+          date,
+          startTime,
+          endTime,
+          bookedPlaces,
+        });
+      }
+      setRescheduleTarget(null);
+      notify('Hobby room booking rescheduled.', 'success');
+    } catch (err) {
+      setRescheduleError(
+        err?.message || 'Unable to reschedule this hobby room booking.'
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <>
@@ -42,7 +388,7 @@ export function HobbyRoomsBookingsTab({
         <section className={styles.sectionCard}>
           {currentLoading ? (
             <AccountSkeleton rows={3} />
-          ) : currentBookings.length === 0 ? (
+          ) : enrichedBookings.length === 0 ? (
             <EmptyState
               icon={LayoutGrid}
               title="No hobby room bookings yet"
@@ -52,76 +398,251 @@ export function HobbyRoomsBookingsTab({
             />
           ) : (
             <div className={styles.listStack}>
-              {currentBookings.map((tb) => (
-                <article
-                  key={tb.bookingId}
-                  className={styles.itemCard}
-                >
-                  <div className={styles.itemMain}>
-                    <div className={styles.badges}>
-                      <span className={styles.catPill}>
-                        {tb.status || 'Confirmed'}
-                      </span>
-                      <span className={styles.refPill}>{tb.bookingId}</span>
-                      {tb.listingId && (
-                        <span className={styles.refPill}>Listing {tb.listingId}</span>
+              {enrichedBookings.map((tb) => {
+                const localMatch = localById.get(String(tb.bookingId));
+                const details =
+                  source === 'api'
+                    ? resolveApiBookingDetails(tb, localMatch, listedBookings)
+                    : null;
+                const actionState = getActionState(tb, source);
+                const canReschedule =
+                  actionState.canModify &&
+                  (source !== 'api' || Boolean(details));
+                const rescheduleReason =
+                  source === 'api' && actionState.canModify && !details
+                    ? 'Reschedule is unavailable because the room listing could not be matched.'
+                    : actionState.reason;
+                const cancelling = isPendingRemoval(
+                  `hobby-booking:${tb.bookingId}`
+                );
+                const isBusy =
+                  busyId === tb.bookingId || cancelling;
+
+                return (
+                  <article
+                    key={tb.bookingId}
+                    className={`${styles.itemCard} ${
+                      isBusy ? styles.itemCancelling : ''
+                    }`}
+                  >
+                    <div className={styles.itemMain}>
+                      <div className={styles.badges}>
+                        <span className={styles.catPill}>
+                          {tb.status || 'Confirmed'}
+                        </span>
+                        <span className={styles.refPill}>{tb.bookingId}</span>
+                        {tb.listingId && (
+                          <span className={styles.refPill}>
+                            Listing {tb.listingId}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className={styles.itemTitle}>
+                        {tb.listingType} · {tb.hubName}
+                      </h3>
+                      <p className={styles.itemMeta}>
+                        <span>
+                          <MapPin size={13} aria-hidden="true" /> {tb.roomName}
+                        </span>
+                        <span>
+                          <Calendar size={13} aria-hidden="true" />{' '}
+                          {tb.dateLabel || tb.date}
+                        </span>
+                        <span>
+                          <Clock size={13} aria-hidden="true" /> {tb.startTime}{' '}
+                          – {tb.endTime} ({tb.durationHours}h)
+                        </span>
+                        <span>
+                          <Users size={13} aria-hidden="true" />{' '}
+                          {tb.bookedPlaces} place(s)
+                        </span>
+                      </p>
+                      {tb.equipmentBookings?.length > 0 && (
+                        <p className={styles.itemSub}>
+                          Equipment:{' '}
+                          {tb.equipmentBookings
+                            .map(
+                              (eq) =>
+                                `${eq.name || eq.equipmentName} ×${
+                                  eq.bookedQuantity ?? eq.quantity
+                                }`
+                            )
+                            .join(', ')}
+                        </p>
                       )}
                     </div>
-                    <h3 className={styles.itemTitle}>
-                      {tb.listingType} · {tb.hubName}
-                    </h3>
-                    <p className={styles.itemMeta}>
-                      <span>
-                        <MapPin size={13} aria-hidden="true" /> {tb.roomName}
-                      </span>
-                      <span>
-                        <Calendar size={13} aria-hidden="true" />{' '}
-                        {tb.dateLabel || tb.date}
-                      </span>
-                      <span>
-                        <Clock size={13} aria-hidden="true" /> {tb.startTime} – {tb.endTime} ({tb.durationHours}h)
-                      </span>
-                      <span>
-                        <Users size={13} aria-hidden="true" /> {tb.bookedPlaces} place(s)
-                      </span>
-                    </p>
-                    {tb.equipmentBookings?.length > 0 && (
-                      <p className={styles.itemSub}>
-                        Equipment:{' '}
-                        {tb.equipmentBookings.map(
-                          (eq) => `${eq.name} ×${eq.bookedQuantity}`
-                        ).join(', ')}
-                      </p>
-                    )}
-                  </div>
 
-                  <div className={styles.itemActions}>
-                    <strong className={styles.price}>
-                      ${Number(tb.totalPrice || 0).toFixed(2)}
-                    </strong>
-                    <button
-                      type="button"
-                      disabled
-                      title="Not available yet"
-                      className={styles.secondaryBtn}
-                    >
-                      <RefreshCw size={14} aria-hidden="true" />
-                      <span>Reschedule</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled
-                      title="Not available yet"
-                      className={styles.dangerBtn}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </article>
-              ))}
+                    <div className={styles.itemActions}>
+                      <strong className={styles.price}>
+                        ${Number(tb.totalPrice || 0).toFixed(2)}
+                      </strong>
+                      <button
+                        type="button"
+                        disabled={!canReschedule || isBusy}
+                        title={
+                          canReschedule ? undefined : rescheduleReason || undefined
+                        }
+                        onClick={() => openReschedule(tb)}
+                        className={styles.secondaryBtn}
+                      >
+                        <RefreshCw size={14} aria-hidden="true" />
+                        <span>Reschedule</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!actionState.canModify || isBusy}
+                        title={
+                          actionState.canModify
+                            ? undefined
+                            : actionState.reason || undefined
+                        }
+                        onClick={() => setCancelTarget(tb)}
+                        className={styles.dangerBtn}
+                      >
+                        {cancelling ? 'Cancelling…' : 'Cancel'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title="Cancel hobby room booking?"
+        message={
+          cancelTarget
+            ? `Cancel your booking for ${cancelTarget.roomName} at ${cancelTarget.hubName} on ${cancelTarget.dateLabel || cancelTarget.date}? You will get a short undo window before it is final.`
+            : ''
+        }
+        confirmLabel="Cancel booking"
+        cancelLabel="Keep booking"
+        onConfirm={handleConfirmCancel}
+        onCancel={() => setCancelTarget(null)}
+      />
+
+      {rescheduleTarget && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reschedule-hobby-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !busyId) {
+              setRescheduleTarget(null);
+            }
+          }}
+        >
+          <form
+            className={styles.modalCard}
+            onSubmit={handleRescheduleSubmit}
+          >
+            <h3 id="reschedule-hobby-title" className={styles.modalTitle}>
+              Reschedule booking
+            </h3>
+            <p className={styles.modalSubtitle}>
+              {rescheduleTarget.roomName} · {rescheduleTarget.hubName}
+            </p>
+            <div className={styles.modalGrid}>
+              <label className={styles.field}>
+                <span>Date</span>
+                <select
+                  value={rescheduleForm.date}
+                  disabled={rescheduleDates.length === 0}
+                  onChange={(event) =>
+                    setRescheduleForm((prev) => ({
+                      ...prev,
+                      date: event.target.value,
+                    }))
+                  }
+                  required
+                >
+                  <option value="" disabled>
+                    Select an available date
+                  </option>
+                  {rescheduleDates.map((date) => (
+                    <option key={date} value={date}>
+                      {formatDateOption(date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.field}>
+                <span>Places</span>
+                <input
+                  type="number"
+                  value={rescheduleForm.bookedPlaces}
+                  readOnly
+                  aria-readonly="true"
+                  title="Places cannot be changed"
+                  className={styles.readOnlyInput}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>Start time</span>
+                <input
+                  type="time"
+                  value={rescheduleForm.startTime}
+                  onChange={(event) =>
+                    setRescheduleForm((prev) => ({
+                      ...prev,
+                      startTime: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+              <label className={styles.field}>
+                <span>End time</span>
+                <input
+                  type="time"
+                  value={rescheduleForm.endTime}
+                  onChange={(event) =>
+                    setRescheduleForm((prev) => ({
+                      ...prev,
+                      endTime: event.target.value,
+                    }))
+                  }
+                  required
+                />
+              </label>
+            </div>
+            {rescheduleDates.length === 0 && (
+              <p className={styles.modalError} role="alert">
+                No available dates were provided by the backend for this room.
+              </p>
+            )}
+            {rescheduleError && (
+              <p className={styles.modalError} role="alert">
+                {rescheduleError}
+              </p>
+            )}
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                disabled={Boolean(busyId)}
+                onClick={() => setRescheduleTarget(null)}
+              >
+                Keep booking
+              </button>
+              <button
+                type="submit"
+                className={styles.primaryBtn}
+                disabled={
+                  Boolean(busyId) || rescheduleDates.length === 0
+                }
+              >
+                {busyId === rescheduleTarget.bookingId
+                  ? 'Saving…'
+                  : 'Save changes'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </>
   );
