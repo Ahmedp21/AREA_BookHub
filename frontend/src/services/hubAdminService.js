@@ -2,6 +2,7 @@ import { venueRegistry } from './venueRegistry';
 import { HUB_TYPES, normalizeHubType, normalizeRole, ROLES } from '../config/roles';
 import { sendBookingCancellationNotice } from './bookCatalogService';
 import { canCancelBooking } from '../utils/reservationCancellation.js';
+import { getPlacesFreeValidationError } from '../utils/slotValidation.js';
 import {
   apiRequest,
   getStoredApiAccount,
@@ -65,64 +66,13 @@ function writeListingUiMetadata(listingId, payload) {
   if (listingId === undefined || listingId === null) return;
   try {
     const overlay = readListingUiOverlay();
-    const key = String(listingId);
-    const previous = overlay[key] || {};
-    const normalizedDate =
-      payload.date !== undefined ? toDateString(payload.date) : previous.date;
-    overlay[key] = {
+    const previous = overlay[String(listingId)] || {};
+    overlay[String(listingId)] = {
       ...previous,
-      hubId:
-        payload.hubId !== undefined && payload.hubId !== null
-          ? String(payload.hubId)
-          : previous.hubId,
-      roomName:
-        payload.roomName !== undefined
-          ? String(payload.roomName || '').trim()
-          : payload.roomId !== undefined
-            ? String(payload.roomId || '').trim()
-            : previous.roomName,
-      date: normalizedDate,
-      isClosed:
-        payload.isClosed !== undefined
-          ? Boolean(payload.isClosed)
-          : payload.status !== undefined
-            ? payload.status === 'Closed'
-            : previous.isClosed ?? false,
       type: payload.type ?? previous.type,
       startTime: payload.startTime ?? previous.startTime,
       endTime: payload.endTime ?? previous.endTime,
     };
-    localStorage.setItem(LISTING_UI_KEY, JSON.stringify(overlay));
-  } catch {
-    // Optional GUI-only metadata; ignore storage errors.
-  }
-}
-
-function syncHubListingSchedulesToOverlay(hubId, listings) {
-  if (hubId === undefined || hubId === null || !Array.isArray(listings)) return;
-  try {
-    const overlay = readListingUiOverlay();
-    const targetHubId = String(hubId);
-    // Replace prior cached schedule rows for this hub with the authoritative API list.
-    Object.keys(overlay).forEach((key) => {
-      if (String(overlay[key]?.hubId ?? '') === targetHubId) {
-        delete overlay[key];
-      }
-    });
-    listings.forEach((listing) => {
-      const id = String(listing.listingId);
-      const prev = overlay[id] || {};
-      overlay[id] = {
-        ...prev,
-        hubId: String(listing.hubId ?? targetHubId),
-        roomName: String(listing.roomName ?? listing.roomId ?? prev.roomName ?? '').trim(),
-        date: toDateString(listing.date),
-        isClosed: Boolean(listing.isClosed),
-        type: listing.type ?? prev.type,
-        startTime: listing.startTime ?? prev.startTime,
-        endTime: listing.endTime ?? prev.endTime,
-      };
-    });
     localStorage.setItem(LISTING_UI_KEY, JSON.stringify(overlay));
   } catch {
     // Optional GUI-only metadata; ignore storage errors.
@@ -314,7 +264,7 @@ async function loadReadingSpaceApiDashboard() {
   updateStoredApiAccount({ hubAdminType: HUB_TYPES.READING_SPACE });
   const [profile, settings, overviewRaw, reservationsRaw] = await Promise.all([
     apiRequest('/api/ReadingSpaceAdmin/profile'),
-    apiRequest('/api/ReadingSpaceAdmin/settings').catch(() => null),
+    apiRequest('/api/ReadingSpaceAdmin/reading-space-settings').catch(() => null),
     apiRequest('/api/ReadingSpaceAdmin/overview').catch(() => null),
     apiRequest('/api/ReadingSpaceAdmin/reservations').catch(() => []),
   ]);
@@ -597,7 +547,6 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
       isClosed,
     };
   });
-  syncHubListingSchedulesToOverlay(hub.hubId, listedBookings);
 
   const cancelledBookingIds = readCancelledBookingIds();
   const overviewCalendar = Array.isArray(overviewRaw?.upcomingCalendarBookings)
@@ -1371,7 +1320,7 @@ export const hubAdminService = {
     if (isHubAdminApiMode()) {
       const pricePerHour = Number(updates.pricePerHour);
       const capacity = Number(updates.capacity);
-      return apiRequest('/api/ReadingSpaceAdmin/settings', {
+      return apiRequest('/api/ReadingSpaceAdmin/reading-space-settings/update', {
         method: 'PUT',
         body: { pricePerHour, capacity },
       });
@@ -1644,9 +1593,11 @@ export const hubAdminService = {
         throw new Error('Select a room or space that belongs to the selected hub.');
       }
       const availablePlaces = Number(payload.availablePlaces ?? payload.capacity);
+      const maxCapacity = Number(payload.capacity);
       const price = Number(payload.price);
-      if (!Number.isFinite(availablePlaces) || availablePlaces <= 0) {
-        throw new Error('Available places must be greater than zero.');
+      const placesError = getPlacesFreeValidationError(availablePlaces, maxCapacity);
+      if (placesError) {
+        throw new Error(placesError);
       }
       if (existingId) {
         await apiRequest(
@@ -1660,7 +1611,7 @@ export const hubAdminService = {
             },
           }
         );
-        writeListingUiMetadata(existingId, { ...payload, hubId, roomName });
+        writeListingUiMetadata(existingId, payload);
         return true;
       }
       const response = await apiRequest(
@@ -1680,7 +1631,7 @@ export const hubAdminService = {
           ? response
           : response?.listingId ?? response?.id;
       if (listingId !== undefined && listingId !== null) {
-        writeListingUiMetadata(listingId, { ...payload, hubId, roomName, isClosed: false });
+        writeListingUiMetadata(listingId, payload);
       }
       return true;
     }
@@ -1745,9 +1696,11 @@ export const hubAdminService = {
       }
       const count = Math.max(1, Math.min(14, Number(daysCount) || 1));
       const places = Number(availablePlaces ?? capacity);
+      const maxCapacity = Number(capacity);
       const numericPrice = Number(price);
-      if (!Number.isFinite(places) || places <= 0) {
-        throw new Error('Available places must be greater than zero.');
+      const placesError = getPlacesFreeValidationError(places, maxCapacity);
+      if (placesError) {
+        throw new Error(placesError);
       }
       const created = [];
       for (let index = 0; index < count; index += 1) {
@@ -1771,10 +1724,6 @@ export const hubAdminService = {
               : response?.listingId ?? response?.id;
           if (listingId !== undefined && listingId !== null) {
             writeListingUiMetadata(listingId, {
-              hubId,
-              roomName,
-              date,
-              isClosed: false,
               type,
               startTime,
               endTime,
@@ -1850,7 +1799,6 @@ export const hubAdminService = {
         `/api/HubAdmin/listings/${encodeURIComponent(listingId)}/${action}`,
         { method: 'PATCH' }
       );
-      writeListingUiMetadata(listingId, { isClosed: action === 'close' });
       return true;
     }
     await delay(110);

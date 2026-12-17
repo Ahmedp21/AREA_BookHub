@@ -1,4 +1,5 @@
 import { formatHour } from '../data/catalog.js';
+import { normalizeIsoDate } from '../utils/hobbySchedule.js';
 
 function field(source, name) {
   if (!source || typeof source !== 'object') return undefined;
@@ -76,6 +77,11 @@ export function mapReadingSpacesResponse(response, fallbackSpaces = []) {
     const seatingOptions = Array.isArray(field(space, 'seatingOptions'))
       ? field(space, 'seatingOptions')
       : [];
+    const rawAvailableDates = field(space, 'availableDates');
+    const hasAvailableDatesSchedule = Array.isArray(rawAvailableDates);
+    const availableDates = hasAvailableDatesSchedule
+      ? Array.from(new Set(rawAvailableDates.map(normalizeIsoDate).filter(Boolean))).sort()
+      : [];
 
     return {
       id: Number(field(space, 'hubId')),
@@ -92,6 +98,8 @@ export function mapReadingSpacesResponse(response, fallbackSpaces = []) {
       capacity,
       hourlyPrice,
       closedWeekdays: fallback?.closedWeekdays || [],
+      hasAvailableDatesSchedule,
+      availableDates,
       accentColor: fallback?.accentColor || '#526B40',
       amenities: fallback?.amenities || [],
       spots: seatingOptions.map((option) => {

@@ -19,6 +19,7 @@ import {
 import styles from '../../components/admin/AdminTheme.module.css';
 import { useArea } from '../../context/AreaContext';
 import { canCancelBooking } from '../../utils/reservationCancellation.js';
+import { getPlacesFreeValidationError } from '../../utils/slotValidation.js';
 
 function downloadCsv(filename, headers, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -125,6 +126,12 @@ export function HubSchedulesSection({
   const [bulkForm, setBulkForm] = useState(() => createBulkForm(initialHub, rooms));
   const formIsReadingSpace = form.hubType === 'Reading Space';
   const bulkIsReadingSpace = bulkForm.hubType === 'Reading Space';
+  const singlePlacesError = formIsReadingSpace
+    ? getPlacesFreeValidationError(form.availablePlaces, form.capacity)
+    : '';
+  const bulkPlacesError = bulkIsReadingSpace
+    ? getPlacesFreeValidationError(bulkForm.availablePlaces, bulkForm.capacity)
+    : '';
   const formHubName =
     hubs.find((hub) => hub.hubId === form.hubId)?.hubName || form.hubName || '';
   const bulkHubName =
@@ -357,8 +364,13 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              disabled={formIsReadingSpace ? !form.hubId : !form.roomId}
+              disabled={
+                formIsReadingSpace
+                  ? !form.hubId || Boolean(singlePlacesError)
+                  : !form.roomId
+              }
               onClick={async () => {
+                if (singlePlacesError) return;
                 const {
                   hubId: hubId,
                   hubType: _hubType,
@@ -448,13 +460,20 @@ export function HubSchedulesSection({
                 <span className={styles.fieldLabel}>Places Free</span>
                 <input
                   type="number"
-                  min="0"
+                  min="1"
+                  max={Number(form.capacity) > 0 ? Number(form.capacity) : undefined}
                   value={form.availablePlaces}
                   onChange={(e) =>
                     setForm({ ...form, availablePlaces: e.target.value })
                   }
+                  aria-invalid={Boolean(singlePlacesError)}
                   className={styles.fieldControl}
                 />
+                {singlePlacesError && (
+                  <span className={styles.fieldError} role="alert">
+                    {singlePlacesError}
+                  </span>
+                )}
               </label>
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>Space Capacity</span>
@@ -514,8 +533,13 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              disabled={bulkIsReadingSpace ? !bulkForm.hubId : !bulkForm.roomId}
+              disabled={
+                bulkIsReadingSpace
+                  ? !bulkForm.hubId || Boolean(bulkPlacesError)
+                  : !bulkForm.roomId
+              }
               onClick={async () => {
+                if (bulkPlacesError) return;
                 const {
                   hubId: hubId,
                   hubType: _hubType,
@@ -615,13 +639,24 @@ export function HubSchedulesSection({
                 <span className={styles.fieldLabel}>Places Free</span>
                 <input
                   type="number"
-                  min="0"
+                  min="1"
+                  max={
+                    Number(bulkForm.capacity) > 0
+                      ? Number(bulkForm.capacity)
+                      : undefined
+                  }
                   value={bulkForm.availablePlaces}
                   onChange={(e) =>
                     setBulkForm({ ...bulkForm, availablePlaces: e.target.value })
                   }
+                  aria-invalid={Boolean(bulkPlacesError)}
                   className={styles.fieldControl}
                 />
+                {bulkPlacesError && (
+                  <span className={styles.fieldError} role="alert">
+                    {bulkPlacesError}
+                  </span>
+                )}
               </label>
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>Space Capacity</span>

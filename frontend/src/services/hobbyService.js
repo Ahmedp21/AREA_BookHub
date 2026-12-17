@@ -21,7 +21,6 @@ import { parseOpeningHoursRange, venueRegistry } from './venueRegistry.js';
 
 const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
 const HUB_ADMIN_DB_KEY = 'area_hub_admin_db_v1';
-const LISTING_UI_KEY = 'area_hub_admin_listing_ui_v1';
 
 let apiCatalog = null;
 
@@ -31,17 +30,6 @@ function readHubAdminDbSafe() {
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
-  }
-}
-
-function readListingScheduleOverlaySafe() {
-  try {
-    const raw = localStorage.getItem(LISTING_UI_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
   }
 }
 
@@ -341,20 +329,6 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
   const rooms = [];
   const listingsByRoom = new Map();
   const todayIso = toIsoDateString(new Date());
-  const scheduleOverlay = readListingScheduleOverlaySafe();
-  const adminDb = readHubAdminDbSafe();
-
-  const overlayEntriesForHub = Object.entries(scheduleOverlay)
-    .map(([id, meta]) => ({ id, ...(meta || {}) }))
-    .filter((entry) => String(entry.hubId ?? '') === String(hub.hubId));
-  const localDbEntriesForHub = Array.isArray(adminDb?.listedBookings)
-    ? adminDb.listedBookings.filter(
-        (entry) => String(entry.hubId ?? '') === String(hub.hubId)
-      )
-    : [];
-  const hubHasCachedSchedules =
-    overlayEntriesForHub.some((entry) => normalizeIsoDate(entry.date)) ||
-    localDbEntriesForHub.some((entry) => normalizeIsoDate(entry.date));
 
   rawRooms.forEach((rawRoom) => {
     const listingId = toPositiveInt(readField(rawRoom, 'listingId'));
@@ -372,12 +346,10 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
       readField(rawRoom, 'availablePlaces'),
       0
     );
-    const cachedMeta = scheduleOverlay[String(listingId)];
     const rawDate = normalizeIsoDate(
       readField(rawRoom, 'date') ??
         readField(rawRoom, 'listingDate') ??
-        readField(rawRoom, 'scheduledDate') ??
-        (!cachedMeta?.isClosed ? cachedMeta?.date : '')
+        readField(rawRoom, 'scheduledDate')
     );
     const extraDates = [
       ...(Array.isArray(readField(rawRoom, 'scheduledDates'))
@@ -389,11 +361,7 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
     ]
       .map(normalizeIsoDate)
       .filter(Boolean);
-    const hasRowSchedule =
-      rawDate !== '' ||
-      extraDates.length > 0 ||
-      Boolean(cachedMeta && cachedMeta.date) ||
-      hubHasCachedSchedules;
+    const hasRowSchedule = rawDate !== '' || extraDates.length > 0;
     const rowDates = Array.from(
       new Set([rawDate, ...extraDates].filter(Boolean))
     );
@@ -727,12 +695,6 @@ async function fetchApiRoomSlotPayload(listingId, dateStr) {
 
   let response;
   try {
-    response = await apiRequest(`/api/HobbyHub/rooms/available-slots?${query}`, {
-      method: 'GET',
-      auth: false,
-    });
-  } catch (error) {
-    if (error?.status !== 405) throw error;
     response = await apiRequest('/api/HobbyHub/rooms/available-slots', {
       method: 'POST',
       auth: false,
@@ -740,6 +702,12 @@ async function fetchApiRoomSlotPayload(listingId, dateStr) {
         listingId: id,
         date: isoDate,
       },
+    });
+  } catch (error) {
+    if (error?.status !== 405 && error?.status !== 415) throw error;
+    response = await apiRequest(`/api/HobbyHub/rooms/available-slots?${query}`, {
+      method: 'GET',
+      auth: false,
     });
   }
 
