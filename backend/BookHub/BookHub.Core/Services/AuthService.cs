@@ -159,5 +159,50 @@ namespace BookHub.Core.Services
             };
         }
 
+        public async Task<AuthResponseDto> ImpersonateAsync(Guid targetAdminId, string systemAdminId)
+        {
+            var targetUser = await _userManager.FindByIdAsync(targetAdminId.ToString())
+                ?? throw new KeyNotFoundException("Target admin not found.");
+
+            var targetRole = await _authRepository.GetUserRoleAsync(targetUser.Id);
+
+            if (targetRole == "Client")
+                throw new InvalidOperationException("Cannot impersonate a client account.");
+
+            var fullName = $"{targetUser.Fname} {targetUser.Lname}".Trim();
+            var expiresAt = DateTime.UtcNow.AddHours(2);
+
+            var claims = new List<Claim>
+    {
+        new(ClaimTypes.NameIdentifier, targetUser.Id.ToString()),
+        new(ClaimTypes.Email, targetUser.Email ?? string.Empty),
+        new(ClaimTypes.Name, fullName),
+        new(ClaimTypes.Role, targetRole),
+        new("ImpersonatedBy", systemAdminId)
+    };
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: _configuration["Jwt:Issuer"],
+                audience: _configuration["Jwt:Audience"],
+                claims: claims,
+                expires: expiresAt,
+                signingCredentials: creds
+            );
+
+            return new AuthResponseDto
+            {
+                UserId = targetUser.Id,
+                FullName = fullName,
+                Email = targetUser.Email ?? string.Empty,
+                UserType = targetRole,
+                Token = new JwtSecurityTokenHandler().WriteToken(token),
+                ExpiresAt = expiresAt
+            };
+        }
+
+
     }
 }
