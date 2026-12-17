@@ -104,6 +104,7 @@ namespace BookHub.Core.Services
             }
             catch
             {
+                _authRepository.ClearTracker(); 
                 await _userManager.DeleteAsync(user);
                 throw;
             }
