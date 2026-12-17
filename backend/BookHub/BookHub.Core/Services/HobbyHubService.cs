@@ -47,6 +47,7 @@ namespace BookHub.Core.Services
             return await _HobbyBookingRepository.ReserveRoomAsync(request);
         }
 
+       
         public async Task<List<EquipmentBookingDTO>> GetAvailableEqipmentsAsync(int hub_id)
         {
             return await _HobbyBookingRepository.GetAvailableEqipmentsAsync(hub_id);

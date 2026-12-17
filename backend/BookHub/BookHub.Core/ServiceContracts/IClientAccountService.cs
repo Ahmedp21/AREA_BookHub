@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.DTOs.SellBook;
 
 namespace BookHub.Core.ServiceContracts
@@ -12,7 +13,11 @@ namespace BookHub.Core.ServiceContracts
     {
 
         Task<AllClientBookingDTO> GetClientBookingsAsync(Guid clientId);
+        Task CancelRoomBookingAsync(int bookingId);
 
+        Task UpdateRoomBookingAsync(
+            int bookingId,
+            RoomBookingRequestDTO request);
         Task<ClientMyListingsDTO> GetMyListingsAsync(
     Guid clientId,
     string? status,
@@ -22,7 +27,7 @@ namespace BookHub.Core.ServiceContracts
             Guid clientId,
             int listedBookId,
             string status);
-        Task UpdateListedBookAsync(int listedBookId, SellBookRequestDTO request);
+        Task UpdateListedBookAsync(int listedBookId, EditListedBookDTO request);
         Task<bool> DeleteListingAsync(
             Guid clientId,
             int listedBookId);

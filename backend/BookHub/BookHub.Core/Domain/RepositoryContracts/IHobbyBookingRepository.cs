@@ -5,12 +5,12 @@ using System.Text;
 using System.Threading.Tasks;
 using BookHub.Core.DTOs.HobbyHub;
 
-namespace BookHub.Core.Domain.RepositoryContracts
+public interface IHobbyBookingRepository
 {
-    public interface IHobbyBookingRepository
-    {
-        Task<int> ReserveRoomAsync(RoomBookingRequestDTO request);
-        Task<List<EquipmentBookingDTO>> GetAvailableEqipmentsAsync(int hub_id);
-        Task<AvailableRoomSlotsResponseDTO> GetAvailableRoomSlotsAsync(AvailableRoomSlotsRequestDTO request);
-    }
+    Task<int> ReserveRoomAsync(RoomBookingRequestDTO request);
+
+    Task<List<EquipmentBookingDTO>> GetAvailableEqipmentsAsync(int hub_id);
+
+    Task<AvailableRoomSlotsResponseDTO> GetAvailableRoomSlotsAsync(
+        AvailableRoomSlotsRequestDTO request);
 }

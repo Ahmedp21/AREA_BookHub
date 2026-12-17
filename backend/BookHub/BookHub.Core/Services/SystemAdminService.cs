@@ -16,6 +16,10 @@ namespace BookHub.Core.Services
         {
             _systemAdminRepository = systemAdminRepository;
         }
+        public async Task<SystemAdminDashboardDTO> GetDashboardAsync()
+        {
+            return await _systemAdminRepository.GetDashboardAsync();
+        }
         public async Task<List<SystemAdminAccountDTO>> GetLibraryAdminsAsync()
         {
             return await _systemAdminRepository.GetLibraryAdminsAsync();

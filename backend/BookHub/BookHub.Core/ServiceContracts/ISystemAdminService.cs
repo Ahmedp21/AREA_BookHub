@@ -9,6 +9,7 @@ namespace BookHub.Core.ServiceContracts
 {
     public interface ISystemAdminService
     {
+        Task<SystemAdminDashboardDTO> GetDashboardAsync();
         Task<List<SystemAdminAccountDTO>> GetLibraryAdminsAsync();
 
         Task<List<SystemAdminAccountDTO>> GetHobbyHubAdminsAsync();

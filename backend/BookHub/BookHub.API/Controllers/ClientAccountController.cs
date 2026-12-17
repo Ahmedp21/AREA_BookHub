@@ -1,4 +1,5 @@
 ﻿using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.DTOs.SellBook;
 using BookHub.Core.ServiceContracts;
 using BookHub.Core.Services;
@@ -29,7 +30,93 @@ namespace BookHub.API.Controllers
 
             return Guid.Parse(userId);
         }
-         
+
+        [HttpPatch("hobby-room-bookings/{bookingId}/cancel")]
+        [Authorize(Roles = "Client")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> CancelRoomBooking(int bookingId)
+        {
+            try
+            {
+                await _clientService.CancelRoomBookingAsync(bookingId);
+
+                return Ok(new
+                {
+                    Message = "Room booking cancelled successfully."
+                });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { Message = ex.Message });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred."
+                });
+            }
+        }
+
+        [HttpPut("hobby-room-bookings/{bookingId}")]
+        [Authorize(Roles = "Client")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+        public async Task<IActionResult> UpdateRoomBooking(
+    int bookingId,
+    [FromBody] RoomBookingRequestDTO request)
+        {
+            try
+            {
+                await _clientService.UpdateRoomBookingAsync(
+                    bookingId, request);
+
+                return Ok(new
+                {
+                    Message = "Room booking updated successfully."
+                });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { Message = ex.Message });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    Message = "An unexpected error occurred."
+                });
+            }
+        }
+
         [HttpGet("my-listings")]
         [ProducesResponseType(typeof(ClientMyListingsDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -97,40 +184,40 @@ namespace BookHub.API.Controllers
                 return BadRequest(new { message = ex.Message });
             }
         }
-        [HttpPut("my-listing/{listedBookId}")]
+        [HttpPut("listed-books/{listedBookId}")]
+        [Authorize(Roles = "Client")]
         public async Task<IActionResult> UpdateListedBook(
     int listedBookId,
-    [FromBody] SellBookRequestDTO request)
+    [FromBody] EditListedBookDTO request)
         {
             try
             {
                 await _clientService.UpdateListedBookAsync(
-                    listedBookId, request);
+                    listedBookId,
+                    request);
 
                 return Ok(new
                 {
-                    Message = "Listing updated successfully."
+                    message = "Listing updated successfully."
                 });
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Unauthorized(new
-                {
-                    Message = ex.Message
-                });
+                return Unauthorized(new { message = ex.Message });
             }
             catch (KeyNotFoundException ex)
             {
-                return NotFound(new
-                {
-                    Message = ex.Message
-                });
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (Exception)
             {
                 return StatusCode(500, new
                 {
-                    Message = "An unexpected error occurred."
+                    message = "An error occurred while updating the listing."
                 });
             }
         }

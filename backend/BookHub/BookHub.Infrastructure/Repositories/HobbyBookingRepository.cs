@@ -118,6 +118,7 @@ namespace BookHub.Infrastructure.Repositories
 
             var alreadyBookedPlaces = await _context.Bookings
             .Where(b =>
+                b.status == "Confirmed" &&
                 b.ListingId == request.ListingId &&
                 b.Date == date &&
                 b.StartTime < endTime &&
@@ -240,18 +241,18 @@ namespace BookHub.Infrastructure.Repositories
             }
         }
 
-
+        
         public async Task<List<EquipmentBookingDTO>> GetAvailableEqipmentsAsync(int hub_id)
         {
-            var query = await _context.Database
-                .SqlQuery<EquipmentBookingDTO>($@"
-                select 
-                ae.Available_Equipment_ID as AvailableEquipmentId,
-                ae.Quantity as Quantity,
-                ae.Price_Per_Hour as PricePerHour
-                from hobby_hub hh join available_equipment ae on hh.hub_id = ae.hub_id
-                join Equipment e on e.Equipment_ID = ae.Available_Equipment_ID
-                ")
+            var query = await _context.AvailableEquipments
+                .Where(ae => ae.HubId == hub_id)
+                .Select(ae => new EquipmentBookingDTO
+                {
+                    AvailableEquipmentId = ae.AvailableEquipmentId,
+                    EquipmentName = ae.Equipment.Name,
+                    Quantity = ae.Quantity,
+                    PricePerHour = ae.PricePerHour
+                })
                 .ToListAsync();
 
             return query;

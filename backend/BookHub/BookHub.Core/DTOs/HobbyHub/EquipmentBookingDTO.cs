@@ -9,6 +9,8 @@ namespace BookHub.Core.DTOs.HobbyHub
     public class EquipmentBookingDTO
     {
         public int AvailableEquipmentId { get; set; }
+
+        public string EquipmentName { get; set; }
         public int Quantity { get; set; }
         public decimal PricePerHour { get; set; }
     }
