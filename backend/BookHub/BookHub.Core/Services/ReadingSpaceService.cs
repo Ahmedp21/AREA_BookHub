@@ -28,16 +28,53 @@ namespace BookHub.Core.Services
 
         public async Task<List<BookedSlotDto>> GetBookedSlotsAsync(int listingId, DateOnly date)
         {
-            var bookings = await _readingSpaceRepository.GetBookingsByListingAndDateAsync(listingId, date);
-            return bookings.Select(b => new BookedSlotDto
+            var listing = await _readingSpaceRepository.GetListingWithHubAsync(listingId);
+            if (listing == null || listing.Hub.ReadingSpaceHub == null)
+                throw new KeyNotFoundException("Selected reading space option was not found.");
+
+            var capacity = listing.Hub.ReadingSpaceHub.Capacity;
+            var bookedSlots = new List<BookedSlotDto>();
+
+            if (capacity <= 0)
             {
-                StartTime = b.StartTime,
-                EndTime = b.EndTime
-            }).ToList();
+                bookedSlots.Add(new BookedSlotDto
+                {
+                    StartTime = new TimeOnly(0, 0),
+                    EndTime = new TimeOnly(23, 59)
+                });
+                return bookedSlots;
+            }
+
+            var existingBookings = await _readingSpaceRepository.GetBookingsByListingAndDateAsync(listingId, date);
+            var activeBookings = existingBookings
+                .Where(b => b.status != "Cancelled")
+                .ToList();
+
+            for (int hour = 8; hour <= 22; hour++)
+            {
+                var slotStart = new TimeOnly(hour, 0);
+                var slotEnd = new TimeOnly(hour + 1, 0);
+
+                var usedPlaces = activeBookings
+                    .Where(b => b.StartTime < slotEnd && b.EndTime > slotStart)
+                    .Sum(b => b.BookedPlaces);
+
+                if (capacity - usedPlaces <= 0)
+                {
+                    bookedSlots.Add(new BookedSlotDto
+                    {
+                        StartTime = slotStart,
+                        EndTime = slotEnd
+                    });
+                }
+            }
+
+            return bookedSlots;
         }
 
         public async Task<BookingConfirmationDto> CreateBookingAsync(Guid  clientId, CreateReadingSpaceBookingDto dto)
         {
+
             if (dto.DurationHours <= 0)
                 throw new ArgumentException("Duration must be at least 1 hour.");
 
@@ -48,18 +85,36 @@ namespace BookHub.Core.Services
             if (listing == null || listing.Hub.ReadingSpaceHub == null)
                 throw new KeyNotFoundException("Selected reading space option was not found.");
 
-            if (dto.ReadersCount > listing.AvailablePlaces)
-                throw new InvalidOperationException($"Maximum allowed readers for {listing.Type} is {listing.AvailablePlaces}.");
+            var capacity = listing.Hub.ReadingSpaceHub.Capacity;
+
+            if (capacity <= 0)
+                throw new InvalidOperationException("No places are currently available in this reading space.");
+
 
             var endTime = dto.StartTime.AddHours(dto.DurationHours);
 
             var existingBookings = await _readingSpaceRepository.GetBookingsByListingAndDateAsync(dto.ListingId, dto.Date);
-            var hasConflict = existingBookings.Any(b =>
-                dto.StartTime < b.EndTime &&
-                endTime > b.StartTime);
+            var activeBookings = existingBookings
+                .Where(b => b.status != "Cancelled")
+                .ToList();
 
-            if (hasConflict)
-                throw new InvalidOperationException("This time slot is already booked.");
+            for (int i = 0; i < dto.DurationHours; i++)
+            {
+                var slotStart = dto.StartTime.AddHours(i);
+                var slotEnd = slotStart.AddHours(1);
+
+                var usedPlaces = activeBookings
+                    .Where(b => b.StartTime < slotEnd && b.EndTime > slotStart)
+                    .Sum(b => b.BookedPlaces);
+
+                var remaining = capacity - usedPlaces;
+
+                if (dto.ReadersCount > remaining)
+                {
+                    throw new InvalidOperationException(
+                        $"Only {Math.Max(0, remaining)} place(s) available between {slotStart:HH:mm} and {slotEnd:HH:mm}.");
+                }
+            }
 
             var pricePerHour = listing.Hub.ReadingSpaceHub.PricePerHour;
             var totalPrice = pricePerHour * dto.DurationHours * dto.ReadersCount;
@@ -72,6 +127,8 @@ namespace BookHub.Core.Services
                 StartTime = dto.StartTime,
                 EndTime = endTime,
                 TotalPrice = totalPrice,
+                BookedPlaces = dto.ReadersCount,   
+                status = "Confirmed",            
                 NormalBooking = new NormalBooking()
             };
 
