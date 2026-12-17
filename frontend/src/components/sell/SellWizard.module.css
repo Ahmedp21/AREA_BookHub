@@ -77,6 +77,24 @@
   padding-top: 6px;
 }
 
+.lockedNote {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  color: var(--area-text-medium);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.navActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .navBar {
   padding-top: 18px;
   border-top: 1px solid var(--area-border-soft);

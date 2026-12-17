@@ -7,15 +7,19 @@ import {
 } from '../components/account/AccountSkeleton';
 import EmptyState from '../components/account/EmptyState';
 import ListingCard from '../components/sell/ListingCard';
+import SellWizard from '../components/sell/SellWizard';
 import { useArea } from '../context/AreaContext';
-import { Link, useRouter } from '../context/RouterContext';
+import { Link } from '../context/RouterContext';
 import { clientService } from '../services/clientService.js';
+import { sellBookService } from '../services/sellBookService.js';
 import styles from './AccountSalesPage.module.css';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
-  { id: 'Available', label: 'Available' },
+  { id: 'Active', label: 'Active' },
+  { id: 'Out of Stock', label: 'Out of Stock' },
   { id: 'Paused', label: 'Paused' },
+  { id: 'Unlisted', label: 'Unlisted' },
 ];
 
 /**
@@ -24,10 +28,10 @@ const FILTER_TABS = [
  */
 export default function AccountSalesPage() {
   const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
-  const { navigate } = useRouter();
 
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
+  const [editingListing, setEditingListing] = useState(null);
   const [sellerListings, setSellerListings] = useState([]);
   const [derivedStats, setDerivedStats] = useState({
     activeListings: 0,
@@ -69,6 +73,33 @@ export default function AccountSalesPage() {
       return true;
     });
   }, [sellerListings, tab, query]);
+
+  if (editingListing) {
+    return (
+      <AccountLayout
+        title="Edit Listed Book"
+        subtitle={`Editing Listing #${editingListing.listingId} in the same three-step Sell Book wizard.`}
+        headerAction={
+          <button
+            type="button"
+            onClick={() => setEditingListing(null)}
+            className={styles.primaryCta}
+          >
+            <span>Back to My Listings</span>
+          </button>
+        }
+      >
+        <SellWizard
+          key={editingListing.listingId}
+          existingListing={editingListing}
+          editListingId={editingListing.listingId}
+          onSaved={() => refreshSales()}
+          onDone={() => setEditingListing(null)}
+          onCancel={() => setEditingListing(null)}
+        />
+      </AccountLayout>
+    );
+  }
 
   return (
     <AccountLayout
@@ -179,19 +210,17 @@ export default function AccountSalesPage() {
                   const editListing = sellerListings.find(
                     (item) => item.listingId === id
                   );
-                  navigate(`/sell/new?edit=${encodeURIComponent(id)}`, {
-                    state: { editListing },
-                  });
+                  if (editListing) setEditingListing(editListing);
                 }}
                 onToggleStatus={async (item) => {
-                  const nextStatus = item.status === 'Available' ? 'Paused' : 'Available';
+                  const nextStatus = item.status === 'Active' ? 'Paused' : 'Active';
                   setSalesLoading(true);
                   setSalesError('');
                   try {
-                    await clientService.updateMyListingStatus(
-                      item.listingId,
-                      nextStatus
-                    );
+                    await sellBookService.update(item.listingId, {
+                      ...item,
+                      status: nextStatus,
+                    });
                     notify(`Listing ${item.listingId} set to ${nextStatus}`);
                     await refreshSales();
                   } catch (error) {

@@ -131,9 +131,14 @@ export function mapRental(rental) {
 }
 
 export function mapRentalsOverview(response) {
+  const rawRentals = Array.isArray(response)
+    ? response
+    : field(response, 'rentals');
   return {
-    overdueCount: Number(field(response, 'overdueCount') || 0),
-    rentals: list(field(response, 'rentals'), 'rentals').map(mapRental),
+    overdueCount: Array.isArray(response)
+      ? 0
+      : Number(field(response, 'overdueCount') || 0),
+    rentals: list(rawRentals, 'rentals').map(mapRental),
   };
 }
 

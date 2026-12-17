@@ -15,11 +15,15 @@ export default function BookingCard({
   onCancel,
   compact = false,
   actionsUnavailable = false,
+  rescheduleUnavailable = false,
 }) {
   const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
   const { navigate } = useRouter();
 
   const cancelling = isPendingRemoval(`reading-booking:${booking.id}`);
+  const rescheduleDisabled = actionsUnavailable || rescheduleUnavailable;
+  const cancelBlockedByApi =
+    typeof booking.canCancel === 'boolean' && !booking.canCancel;
 
   const space = READING_SPACES.find((s) => s.id === booking.locationId);
 
@@ -97,8 +101,8 @@ export default function BookingCard({
             {!cancelling && (
               <button
                 type="button"
-                disabled={actionsUnavailable}
-                title={actionsUnavailable ? 'Not available yet' : undefined}
+                disabled={rescheduleDisabled}
+                title={rescheduleDisabled ? 'Not available yet' : undefined}
                 onClick={() => {
                   const params = new URLSearchParams({
                     reschedule: booking.id,
@@ -116,8 +120,14 @@ export default function BookingCard({
             {(onCancel || actionsUnavailable) && (
               <button
                 type="button"
-                disabled={cancelling || actionsUnavailable}
-                title={actionsUnavailable ? 'Not available yet' : undefined}
+                disabled={cancelling || actionsUnavailable || cancelBlockedByApi}
+                title={
+                  actionsUnavailable
+                    ? 'Not available yet'
+                    : cancelBlockedByApi
+                      ? 'Cancellation is not allowed for this reservation.'
+                      : undefined
+                }
                 onClick={handleUndoableCancel}
                 className={styles.cancelBtn}
               >
