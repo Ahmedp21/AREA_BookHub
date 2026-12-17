@@ -137,6 +137,8 @@ export default function TableBookingForm({
     equipment: [],
     isClosed: false,
   });
+  const [availableDays, setAvailableDays] = useState([]);
+  const [datesLoading, setDatesLoading] = useState(false);
   const [availLoading, setAvailLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -144,23 +146,76 @@ export default function TableBookingForm({
 
   const dateStr = toDateStr(selectedDate);
   const todayStr = getTodayIso();
+  const availableDateStrings = useMemo(
+    () => availableDays.map((d) => toDateStr(d)),
+    [availableDays]
+  );
+  const firstAvailableDateStr = availableDateStrings[0] || todayStr;
+  const lastAvailableDateStr =
+    availableDateStrings[availableDateStrings.length - 1] || todayStr;
   const isClosedDay =
-    Boolean(snapshot.isClosed) ||
-    (hub?.closedWeekdays || []).includes(selectedDate.getDay());
+    !datesLoading &&
+    (Boolean(snapshot.isClosed) ||
+      (hub?.closedWeekdays || []).includes(selectedDate.getDay()) ||
+      !availableDateStrings.includes(dateStr));
 
-  const upcomingDays = useMemo(() => {
-    const today = getNowDate();
-    today.setHours(0, 0, 0, 0);
-    return Array.from({ length: 14 }, (_, idx) => {
-      const d = new Date(today);
-      d.setDate(today.getDate() + idx);
-      return d;
-    });
-  }, []);
+  useEffect(() => {
+    if (!listing || !hub) {
+      setAvailableDays([]);
+      setDatesLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setDatesLoading(true);
+    hobbyService
+      .getListingAvailableDates(listing.listingId)
+      .then((days) => {
+        if (!active) return;
+        const nextDays = Array.isArray(days) ? days : [];
+        setAvailableDays(nextDays);
+        setStartHour(null);
+        setDuration(2);
+        setEquipmentQtyMap({});
+        setError('');
+        if (nextDays.length > 0) {
+          setSelectedDate((current) => {
+            const currentStr = toDateStr(current);
+            return nextDays.some((d) => toDateStr(d) === currentStr)
+              ? current
+              : nextDays[0];
+          });
+        }
+        setDatesLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAvailableDays([]);
+        setDatesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [listing, hub]);
 
   useEffect(() => {
     if (!listing || !hub) {
       setAvailLoading(false);
+      return undefined;
+    }
+    if (datesLoading) {
+      setAvailLoading(true);
+      return undefined;
+    }
+    if (availableDateStrings.length === 0) {
+      setAvailLoading(false);
+      setSnapshot({
+        listingId: listing.listingId,
+        availablePlacesTotal: listing.availablePlaces || 0,
+        remainingPlaces: 0,
+        fullHours: [],
+        equipment: [],
+        isClosed: true,
+      });
       return undefined;
     }
     let active = true;
@@ -196,7 +251,15 @@ export default function TableBookingForm({
     return () => {
       active = false;
     };
-  }, [listing, hub, dateStr, startHour, duration]);
+  }, [
+    listing,
+    hub,
+    dateStr,
+    startHour,
+    duration,
+    datesLoading,
+    availableDateStrings.length,
+  ]);
 
   const allHours = useMemo(() => {
     if (!hub) return [];
@@ -239,9 +302,15 @@ export default function TableBookingForm({
   };
 
   const handleStartFreshReservation = () => {
-    const today = getNowDate();
-    today.setHours(0, 0, 0, 0);
-    setSelectedDate(today);
+    const firstDay =
+      availableDays.length > 0
+        ? new Date(availableDays[0])
+        : (() => {
+            const today = getNowDate();
+            today.setHours(0, 0, 0, 0);
+            return today;
+          })();
+    setSelectedDate(firstDay);
     setStartHour(null);
     setDuration(2);
     setEquipmentQtyMap({});
@@ -264,7 +333,7 @@ export default function TableBookingForm({
       .filter((eq) => eq.bookedQuantity > 0);
   }, [snapshot.equipment, equipmentQtyMap]);
   const hasReservationSelection =
-    dateStr !== todayStr ||
+    dateStr !== firstAvailableDateStr ||
     startHour !== null ||
     selectedEquipmentItems.length > 0;
 
@@ -290,6 +359,18 @@ export default function TableBookingForm({
     }
     if (!listing || !room) {
       setError('Please choose an available studio room.');
+      return false;
+    }
+    if (datesLoading) {
+      setError('Loading the hub schedule. Please try again in a moment.');
+      return false;
+    }
+    if (availableDateStrings.length === 0) {
+      setError('This room has no scheduled dates available right now.');
+      return false;
+    }
+    if (!availableDateStrings.includes(dateStr)) {
+      setError('The hub has no scheduled session on this date. Please choose an available date.');
       return false;
     }
     if (isClosedDay) {
@@ -632,11 +713,20 @@ export default function TableBookingForm({
                 </h2>
             <input
               type="date"
-              min={todayStr}
+              min={firstAvailableDateStr}
+              max={lastAvailableDateStr}
               value={dateStr}
+              disabled={datesLoading || availableDateStrings.length === 0}
               onChange={(e) => {
-                if (!e.target.value) return;
-                const parsed = new Date(`${e.target.value}T00:00:00`);
+                const nextValue = e.target.value;
+                if (!nextValue) return;
+                if (!availableDateStrings.includes(nextValue)) {
+                  setError(
+                    'The hub has no scheduled session on this date. Please choose an available date.'
+                  );
+                  return;
+                }
+                const parsed = new Date(`${nextValue}T00:00:00`);
                 if (!Number.isNaN(parsed.getTime())) {
                   setSelectedDate(parsed);
                   setStartHour(null);
@@ -648,38 +738,42 @@ export default function TableBookingForm({
             />
           </div>
 
-          <div className={styles.dateStrip}>
-            {upcomingDays.map((d) => {
-              const ds = toDateStr(d);
-              const closed = (hub?.closedWeekdays || []).includes(d.getDay());
-              const selected = ds === dateStr;
-              return (
-                <button
-                  key={ds}
-                  type="button"
-                  disabled={closed}
-                  onClick={() => {
-                    setSelectedDate(d);
-                    setStartHour(null);
-                    setError('');
-                  }}
-                  className={`${styles.dateChip} ${
-                    selected ? styles.dateChipSelected : ''
-                  } ${closed ? styles.dateChipClosed : ''}`}
-                >
-                  <span className={styles.chipDay}>
-                    {d.toLocaleDateString('en-US', { weekday: 'short' })}
-                  </span>
-                  <span className={styles.chipNum}>{d.getDate()}</span>
-                  <span className={styles.chipMonth}>
-                    {closed
-                      ? 'Closed'
-                      : d.toLocaleDateString('en-US', { month: 'short' })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {datesLoading ? (
+            <p className={styles.dateHint}>Loading available dates…</p>
+          ) : availableDays.length === 0 ? (
+            <p className={styles.dateHint}>
+              No scheduled dates are available for this room right now.
+            </p>
+          ) : (
+            <div className={styles.dateStrip}>
+              {availableDays.map((d) => {
+                const ds = toDateStr(d);
+                const selected = ds === dateStr;
+                return (
+                  <button
+                    key={ds}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDate(d);
+                      setStartHour(null);
+                      setError('');
+                    }}
+                    className={`${styles.dateChip} ${
+                      selected ? styles.dateChipSelected : ''
+                    }`}
+                  >
+                    <span className={styles.chipDay}>
+                      {d.toLocaleDateString('en-US', { weekday: 'short' })}
+                    </span>
+                    <span className={styles.chipNum}>{d.getDate()}</span>
+                    <span className={styles.chipMonth}>
+                      {d.toLocaleDateString('en-US', { month: 'short' })}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <AvailabilityGrid
             allHours={allHours}
@@ -687,7 +781,7 @@ export default function TableBookingForm({
             startHour={startHour}
             duration={duration}
             isClosedDay={isClosedDay}
-            loading={availLoading}
+            loading={datesLoading || availLoading}
             onSelectHour={handleSelectHour}
           />
 

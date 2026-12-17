@@ -63,6 +63,12 @@ function timeLabel(value) {
   });
 }
 
+function timeInputValue(value) {
+  const time = timeParts(value);
+  if (!time) return '';
+  return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`;
+}
+
 function adaptBooking(booking) {
   const bookingId = String(field(booking, 'bookingId') ?? '');
   const date = dateKey(field(booking, 'date'));
@@ -86,6 +92,8 @@ function adaptBooking(booking) {
     startHour: start?.hour ?? 0,
     startTime,
     endTime,
+    startTimeValue: timeInputValue(field(booking, 'startTime')),
+    endTimeValue: timeInputValue(field(booking, 'endTime')),
     duration: Number((durationMinutes / 60).toFixed(2)),
     durationHours: Number((durationMinutes / 60).toFixed(2)),
     timeRange: startTime && endTime ? `${startTime} – ${endTime}` : '',
