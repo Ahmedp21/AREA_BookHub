@@ -29,8 +29,15 @@ import { venueRegistry } from './venueRegistry';
 
 const LIB_STORAGE_KEY = 'area_library_admin_db_v1';
 const delay = (ms = 140) => new Promise((r) => setTimeout(r, ms));
+let viewAsAdminId = '';
+
+const VIEW_AS_READ_ERROR =
+  "This admin's data requires backend support for System Admin oversight.";
+const VIEW_AS_WRITE_ERROR =
+  "Editing this admin's data requires backend support";
 
 function isLibraryAdminApiMode(account) {
+  if (viewAsAdminId) return true;
   const resolvedAccount = account || getStoredApiAccount();
   return (
     normalizeRole(resolvedAccount) === ROLES.LIBRARY_ADMIN &&
@@ -39,6 +46,12 @@ function isLibraryAdminApiMode(account) {
 }
 
 function libraryAdminRequest(path, options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
+  if (viewAsAdminId) {
+    throw new Error(
+      method === 'GET' ? VIEW_AS_READ_ERROR : VIEW_AS_WRITE_ERROR
+    );
+  }
   return apiRequest(path, { ...options, auth: true, requireToken: true });
 }
 
@@ -405,6 +418,14 @@ function datesOverlap(aStart, aEnd, bStart, bEnd) {
 }
 
 export const libraryAdminService = {
+  setViewAsAdminContext(adminId) {
+    viewAsAdminId = String(adminId || '').trim();
+  },
+
+  clearViewAsAdminContext() {
+    viewAsAdminId = '';
+  },
+
   isBackendMode(account) {
     return isLibraryAdminApiMode(account);
   },
