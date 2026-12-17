@@ -11,5 +11,8 @@ namespace BookHub.Core.Domain.RepositoryContracts
     {
         Task AddUserRoleProfileAsync(Guid userId, String normalizedRole , RegisterRequestDto dto);
         Task<String> GetUserRoleAsync(Guid userId);
+
+        void ClearTracker();
+
     }
 }
