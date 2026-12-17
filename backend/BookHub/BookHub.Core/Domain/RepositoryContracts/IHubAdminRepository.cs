@@ -46,8 +46,6 @@ namespace BookHub.Core.Domain.RepositoryContracts
 
         Task DeleteRoomAsync(int hubId, Guid userId, string roomName);
 
-
-
         Task<List<HobbyCategoryDTO>> GetAllCategoriesAsync();
 
         Task<List<HobbyCategoryDTO>> GetHubCategoriesAsync(int hubId, Guid userId);

@@ -102,6 +102,7 @@ namespace BookHub.Infrastructure.Repositories
             if (currentlySuspended)
             {
                 user.LockoutEnd = null;
+                user.AccountStatus = "Active";
             }
             else
             {

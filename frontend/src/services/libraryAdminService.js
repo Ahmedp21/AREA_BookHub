@@ -2,6 +2,7 @@ import { BOOKS } from '../data/catalog';
 import { normalizeRole, ROLES } from '../config/roles';
 import {
   apiRequest,
+  getApiToken,
   getStoredApiAccount,
   hasApiToken,
 } from './apiClient';
@@ -52,7 +53,21 @@ function libraryAdminRequest(path, options = {}) {
       method === 'GET' ? VIEW_AS_READ_ERROR : VIEW_AS_WRITE_ERROR
     );
   }
-  return apiRequest(path, { ...options, auth: true, requireToken: true });
+  const token = getApiToken();
+  if (!token) {
+    throw new Error(
+      'A backend Library Admin session is required. Sign in with a Library Admin account connected to the BookHub API.'
+    );
+  }
+  return apiRequest(path, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: `Bearer ${token}`,
+    },
+    auth: true,
+    requireToken: true,
+  });
 }
 
 async function loadApiCatalogAndCategories({ includeUnlisted = false } = {}) {
@@ -66,6 +81,155 @@ async function loadApiCatalogAndCategories({ includeUnlisted = false } = {}) {
       : mapLibraryCatalogResponse(rawBooks),
     categories: mapCategoriesResponse(rawCategories),
   };
+}
+
+async function loadApiRentals() {
+  const response = await libraryAdminRequest('/api/library-admin/rentals');
+  return mapRentalsOverview(response).rentals;
+}
+
+const ACCOUNTS_DB_KEY = 'area_accounts_db_v1';
+
+function readLocalAccountsDb() {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalAccountsDb(db) {
+  try {
+    localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(db));
+  } catch {
+    // Ignore storage errors in restricted environments.
+  }
+}
+
+function localRentReference(rentKey) {
+  return `local:${encodeURIComponent(String(rentKey || ''))}`;
+}
+
+function mapLocalBorrowRent(email, record, rent) {
+  const rentKey =
+    rent.rentKey ||
+    `${email}::${rent.listingId || ''}::${String(rent.startDate || '').slice(0, 10)}`;
+  return {
+    rentId: localRentReference(rentKey),
+    listingId: String(rent.listingId == null ? '' : rent.listingId),
+    bookTitle: rent.title || 'Catalog Book',
+    borrowerId: email,
+    borrowerName: record?.account?.name || email,
+    borrowerEmail: rent.clientEmail || email,
+    startDate: String(rent.startDate || '').slice(0, 10),
+    endDate: String(rent.endDate || '').slice(0, 10),
+    weeklyPrice: Number(rent.weeklyPrice || 0),
+    totalPrice: Number(rent.totalPrice || 0),
+    status: rent.status || 'Pending',
+    source: 'local',
+  };
+}
+
+/**
+ * Client borrow checkout still stores its Rent rows in the local accounts
+ * database because the backend has no client-facing "create rent" endpoint.
+ * Include those rows when the Library Admin views the same browser so they are
+ * visible alongside real API rentals instead of silently disappearing.
+ */
+function loadLocalBorrowRentals(libraryName) {
+  const target = String(libraryName || '').trim().toLowerCase();
+  if (!target) return [];
+  const db = readLocalAccountsDb();
+  const rows = [];
+  Object.entries(db).forEach(([emailKey, record]) => {
+    if (!record || !Array.isArray(record.rentals)) return;
+    const email = String(record.account?.email || emailKey || '').trim().toLowerCase();
+    record.rentals.forEach((rent) => {
+      if (!rent || typeof rent !== 'object') return;
+      const provider = String(rent.providerName || '').trim().toLowerCase();
+      if (provider !== target) return;
+      rows.push(mapLocalBorrowRent(email, record, rent));
+    });
+  });
+  return rows;
+}
+
+function mergeLocalBorrowRentals(apiRentals, libraryName) {
+  const rentals = Array.isArray(apiRentals) ? apiRentals : [];
+  const localRentals = loadLocalBorrowRentals(libraryName);
+  if (localRentals.length === 0) return rentals;
+
+  const existingKeys = new Set(
+    rentals.map((rent) =>
+      [
+        String(rent.listingId || ''),
+        String(rent.startDate || '').slice(0, 10),
+        String(rent.endDate || '').slice(0, 10),
+        String(rent.borrowerEmail || '').trim().toLowerCase(),
+      ].join('::')
+    )
+  );
+
+  const uniqueLocal = localRentals.filter((rent) => {
+    const key = [
+      String(rent.listingId || ''),
+      String(rent.startDate || '').slice(0, 10),
+      String(rent.endDate || '').slice(0, 10),
+      String(rent.borrowerEmail || '').trim().toLowerCase(),
+    ].join('::');
+    return !existingKeys.has(key);
+  });
+
+  return [...uniqueLocal, ...rentals];
+}
+
+function updateLocalBorrowRentStatus(rentRef, nextStatus) {
+  const db = readLocalAccountsDb();
+  let matched = false;
+
+  Object.keys(db).forEach((emailKey) => {
+    const record = db[emailKey];
+    if (!record || !Array.isArray(record.rentals)) return;
+    const email = String(record.account?.email || emailKey || '').trim().toLowerCase();
+    const targetRef = String(rentRef?.rentId || '');
+    const rent = record.rentals.find(
+      (item) => mapLocalBorrowRent(email, record, item).rentId === targetRef
+    );
+    if (!rent) return;
+    matched = true;
+
+    rent.status = nextStatus;
+    const orderStatusByRentStatus = {
+      Pending: 'Paid',
+      Active: 'Paid',
+      Overdue: 'Paid',
+      Returned: 'Returned',
+      Rejected: 'Cancelled',
+    };
+    const orderStatus = orderStatusByRentStatus[nextStatus];
+    if (orderStatus) {
+      record.orders = (record.orders || []).map((order) => {
+        const matchesOrder =
+          rent.orderId &&
+          (String(order.orderId || order.id || order.orderRef || '') ===
+            String(rent.orderId));
+        return matchesOrder ? { ...order, status: orderStatus } : order;
+      });
+    }
+  });
+
+  if (!matched) {
+    throw new Error('Rental record not found.');
+  }
+  writeLocalAccountsDb(db);
+  return { ...rentRef, status: nextStatus };
+}
+
+async function loadApiOrders() {
+  const response = await libraryAdminRequest('/api/library-admin/orders');
+  return mapOrdersResponse(response);
 }
 
 async function loadBackendDashboard(section, libraryId) {
@@ -93,15 +257,6 @@ async function loadBackendDashboard(section, libraryId) {
     const rawListings = await libraryAdminRequest('/api/library-admin/listings');
     return mapListingsResponse(rawListings, { includeUnlisted });
   };
-  const loadRentals = async () => {
-    const response = await libraryAdminRequest('/api/library-admin/rentals');
-    return mapRentalsOverview(response).rentals;
-  };
-  const loadOrders = async () => {
-    const response = await libraryAdminRequest('/api/library-admin/orders');
-    return mapOrdersResponse(response);
-  };
-
   if (section === 'profile') {
     const profileResponse = await libraryAdminRequest('/api/library-admin/profile');
     const profile = mapLibraryProfile(profileResponse);
@@ -127,20 +282,23 @@ async function loadBackendDashboard(section, libraryId) {
   } else if (section === 'listings') {
     [data.books, data.listings] = await Promise.all([loadCatalog(), loadListings()]);
   } else if (section === 'borrowing') {
-    [data.books, data.listings, data.rents] = await Promise.all([
-      loadCatalog(),
-      loadListings(),
-      loadRentals(),
-    ]);
+    data.rents = mergeLocalBorrowRentals(
+      await loadApiRentals(),
+      data.library?.name
+    );
   } else if (section === 'orders') {
-    data.orders = await loadOrders();
+    data.orders = await loadApiOrders();
   } else if (section === 'overview' || section === 'reports') {
-    [data.books, data.listings, data.rents, data.orders] = await Promise.all([
+    const [books, listings, rentals, orders] = await Promise.all([
       loadCatalog(),
       loadListings(),
-      loadRentals(),
-      loadOrders(),
+      loadApiRentals(),
+      loadApiOrders(),
     ]);
+    data.books = books;
+    data.listings = listings;
+    data.rents = mergeLocalBorrowRentals(rentals, data.library?.name);
+    data.orders = orders;
   }
 
   return data;
@@ -443,6 +601,25 @@ export const libraryAdminService = {
     }
     const response = await libraryAdminRequest('/api/library-admin/listings');
     return mapListingsResponse(response);
+  },
+
+  async loadRentals(account) {
+    if (!isLibraryAdminApiMode(account)) {
+      throw new Error('Rental data requires a backend Library Admin session.');
+    }
+    const apiRentals = await loadApiRentals();
+    const resolvedAccount = account || getStoredApiAccount();
+    return mergeLocalBorrowRentals(
+      apiRentals,
+      resolvedAccount?.assignedLibraryName
+    );
+  },
+
+  async loadOrders(account) {
+    if (!isLibraryAdminApiMode(account)) {
+      throw new Error('Orders require a backend Library Admin session.');
+    }
+    return loadApiOrders();
   },
 
   async loadDashboard(
@@ -919,6 +1096,12 @@ export const libraryAdminService = {
 
   async updateRentStatus(rentRef, nextStatus, account) {
     if (isLibraryAdminApiMode(account)) {
+      if (
+        rentRef?.source === 'local' ||
+        !/^\d+$/.test(String(rentRef?.rentId ?? ''))
+      ) {
+        return updateLocalBorrowRentStatus(rentRef, nextStatus);
+      }
       const rentId = apiId(rentRef.rentId, 'rental');
       const actionByStatus = {
         Active: 'approve',

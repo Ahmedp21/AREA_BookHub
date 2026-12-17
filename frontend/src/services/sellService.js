@@ -21,7 +21,12 @@ const SELL_DRAFT_KEY = 'area_sell_draft_erd_v1';
 
 const delay = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const LISTED_BOOK_STATUSES = ['Available', 'Paused', 'Out of Stock'];
+export const LISTED_BOOK_STATUSES = [
+  'Active',
+  'Out of Stock',
+  'Paused',
+  'Unlisted',
+];
 
 export const SELL_BOOK_CATEGORIES = BOOK_CATEGORIES.filter((c) => c !== 'All').map(
   (name, idx) => ({
@@ -72,7 +77,7 @@ function ensureUserListings(db, email) {
 export function computeDerivedListingStats(listings = []) {
   const totalListings = listings.length;
   const activeListings = listings.filter(
-    (l) => l.status === 'Available' && Number(l.quantity || 0) > 0
+    (l) => (l.status === 'Active' || l.status === 'Available') && Number(l.quantity || 0) > 0
   ).length;
   const totalCopiesListed = listings.reduce(
     (sum, l) => sum + Number(l.quantity || 0),

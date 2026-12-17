@@ -1162,10 +1162,16 @@ export const accountService = {
     if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === key) {
       const db = loadDatabase();
       const localRecord = db[key];
-      const [apiRentalsResult, apiReceiptsResult] = await Promise.allSettled([
-        clientService.getRentals(),
-        clientService.getReceipts(),
-      ]);
+      const isClientApiAccount = normalizeRole(apiAccount) === ROLES.CLIENT;
+      const [apiRentalsResult, apiReceiptsResult] = isClientApiAccount
+        ? await Promise.allSettled([
+            clientService.getRentals(),
+            clientService.getReceipts(),
+          ])
+        : [
+            { status: 'fulfilled', value: [] },
+            { status: 'fulfilled', value: [] },
+          ];
       const apiRentals =
         apiRentalsResult.status === 'fulfilled' ? apiRentalsResult.value : [];
       const apiOrders =
