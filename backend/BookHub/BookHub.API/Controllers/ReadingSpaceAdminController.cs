@@ -1,0 +1,274 @@
+﻿using BookHub.Core.DTOs.Library_Admin.Profile;
+using BookHub.Core.DTOs.Reading_Space_Admin;
+using BookHub.Core.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace BookHub.API.Controllers
+{
+    [Authorize(Roles = "ReadingSpaceAdmin,SystemAdmin")]
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ReadingSpaceAdminController : ControllerBase
+    {
+        private readonly IReadingSpaceAdminService _service;
+
+        public ReadingSpaceAdminController(IReadingSpaceAdminService service)
+        {
+            _service = service;
+        }
+
+        private Guid GetUserId()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                throw new UnauthorizedAccessException("User is not authenticated.");
+
+            return Guid.Parse(userId);
+        }
+
+        private Guid ResolveTargetAdminId(Guid? requestedAdminId)
+        {
+            var currentUserId = GetUserId();
+            return (User.IsInRole("SystemAdmin") && requestedAdminId.HasValue)
+                ? requestedAdminId.Value
+                : currentUserId;
+        }
+
+        [HttpGet("profile")]
+        [ProducesResponseType(typeof(ReadingSpaceAdminProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetProfile([FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.GetProfileAsync(targetAdminId);
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("hub-profile")]
+        [ProducesResponseType(typeof(ReadingSpaceAdminProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateReadingSpaceDetails(
+            [FromBody] UpdateReadingSpaceDetailsRequestDto dto,
+            [FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.UpdateReadingSpaceDetailsAsync(targetAdminId, dto);
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("administrator-details")]
+        [ProducesResponseType(typeof(ReadingSpaceAdminProfileResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateAdminDetails(
+            [FromBody] UpdateAdminDetailsRequestDto dto)
+        {
+            try
+            {
+                var userId = GetUserId();
+                var result = await _service.UpdateAdminDetailsAsync(userId, dto);
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("change-password")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> ChangePassword(
+            [FromBody] ChangePasswordRequestDto dto)
+        {
+            try
+            {
+                var userId = GetUserId();
+                await _service.ChangePasswordAsync(userId, dto);
+                return Ok(new { message = "Password changed successfully." });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        // reading space settings 
+
+        [HttpGet("settings")]
+        [ProducesResponseType(typeof(ReadingSpaceSettingsResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetSettings([FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.GetSettingsAsync(targetAdminId);
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("settings")]
+        [ProducesResponseType(typeof(ReadingSpaceSettingsResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateSettings(
+            [FromBody] UpdateReadingSpaceSettingsRequestDto dto,
+            [FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.UpdateSettingsAsync(targetAdminId, dto);
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        // overview 
+
+        [HttpGet("overview")]
+        [ProducesResponseType(typeof(ReadingSpaceOverviewResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetOverview([FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.GetOverviewAsync(targetAdminId);
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        // reservations
+
+        [HttpGet("reservations")]
+        [ProducesResponseType(typeof(List<ReadingSpaceReservationResponseDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetReservations([FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.GetReservationsAsync(targetAdminId);
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+        [HttpPatch("reservations/{bookingId:int}/cancel")]
+        [ProducesResponseType(typeof(ReadingSpaceReservationResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> CancelReservation(
+            [FromRoute] int bookingId,
+            [FromQuery] Guid? adminId = null)
+        {
+            try
+            {
+                var targetAdminId = ResolveTargetAdminId(adminId);
+                var result = await _service.CancelReservationAsync(targetAdminId, bookingId);
+                return Ok(new { message = "Reservation cancelled successfully.", data = result });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+        }
+
+    }
+}
