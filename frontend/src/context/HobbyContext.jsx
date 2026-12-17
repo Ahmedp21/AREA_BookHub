@@ -6,7 +6,6 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { HOBBY_CATEGORIES } from '../data/hobbyData';
 import { hobbyService } from '../services/hobbyService';
 import { useAuth } from './AuthContext';
 
@@ -14,6 +13,7 @@ const HobbyContext = createContext(null);
 
 export function HobbyProvider({ children }) {
   const { user, isAuthenticated } = useAuth();
+  const [catalog, setCatalog] = useState(() => hobbyService.getCatalogSnapshot());
   const [tableBookings, setTableBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,14 +29,12 @@ export function HobbyProvider({ children }) {
     };
   }, []);
 
-  const hubs = useMemo(() => hobbyService.getHubs(), [venueTick]);
-  const rooms = useMemo(() => hobbyService.getRooms(), [venueTick]);
-  const listedBookings = useMemo(() => hobbyService.getListedBookings(), [venueTick]);
-
   const refreshHobbyHub = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
+      const nextCatalog = await hobbyService.loadCatalog();
+      setCatalog(nextCatalog);
       const bookings =
         isAuthenticated && user?.email
           ? await hobbyService.getUserHobbyBookings(user.email)
@@ -47,7 +45,7 @@ export function HobbyProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, user?.email]);
+  }, [isAuthenticated, user?.email, venueTick]);
 
   useEffect(() => {
     refreshHobbyHub();
@@ -60,6 +58,12 @@ export function HobbyProvider({ children }) {
       }
       const record = await hobbyService.createHobbyBooking(user.email, payload);
       setTableBookings((prev) => [record, ...prev]);
+      hobbyService
+        .loadCatalog()
+        .then((nextCatalog) => setCatalog(nextCatalog))
+        .catch(() => {
+          // Keep the current catalog if the background availability refresh fails.
+        });
       return record;
     },
     [user?.email]
@@ -78,10 +82,10 @@ export function HobbyProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      categories: HOBBY_CATEGORIES,
-      hubs,
-      rooms,
-      listedBookings,
+      categories: catalog.categories,
+      hubs: catalog.hubs,
+      rooms: catalog.rooms,
+      listedBookings: catalog.listedBookings,
       tableBookings,
       loading,
       error,
@@ -90,9 +94,7 @@ export function HobbyProvider({ children }) {
       cancelTableBooking,
     }),
     [
-      hubs,
-      rooms,
-      listedBookings,
+      catalog,
       tableBookings,
       loading,
       error,

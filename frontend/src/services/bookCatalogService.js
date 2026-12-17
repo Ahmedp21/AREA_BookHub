@@ -199,13 +199,24 @@ export function getCatalogBooks() {
 
   // Include user-created books that don't match an existing catalog Book_ID
   userListings.forEach((ul) => {
-    if (!catalog.some((b) => b.bookId === ul.bookId)) {
+    if (!ul || typeof ul !== 'object') return;
+    const bookId = ul.bookId ?? ul.id;
+    const title = String(ul.title ?? ul.bookName ?? '').trim();
+    const author = String(ul.author ?? ul.authorName ?? '').trim();
+    if (bookId == null || !title) return;
+
+    if (!catalog.some((b) => String(b.bookId) === String(bookId))) {
+      const categories = Array.isArray(ul.categories) ? ul.categories : [];
       catalog.push({
-        bookId: ul.bookId,
-        title: ul.title,
-        author: ul.author,
+        bookId,
+        title,
+        author,
         description: ul.description,
-        categoryName: ul.categoryName || 'Fiction',
+        categoryName:
+          ul.categoryName ??
+          ul.category ??
+          categories.find((category) => String(category ?? '').trim()) ??
+          'Fiction',
         digitalOrPhysical: ul.digitalOrPhysical || 'Physical',
         hasSoftCopy: (ul.digitalOrPhysical || 'Physical') !== 'Physical',
         excerpt: ul.description,
@@ -233,6 +244,8 @@ export function getPublicBookById(bookId) {
 export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   const book = getPublicBookById(bookId);
   if (!book) return [];
+  const bookTitle = String(book.title ?? book.bookName ?? '').trim();
+  const bookAuthor = String(book.author ?? book.authorName ?? '').trim();
 
   const allLibraries = getLibraries();
   const libSources = LIBRARY_LISTINGS.filter((l) => l.bookId === bookId).map((l) => {
@@ -247,8 +260,8 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
     return {
       listingId: l.listingId,
       bookId: l.bookId,
-      bookTitle: book.title,
-      bookAuthor: book.author,
+      bookTitle,
+      bookAuthor,
       digitalOrPhysical: book.digitalOrPhysical,
       coverTone: book.coverTone,
       coverAccent: book.coverAccent,
@@ -270,8 +283,21 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
   });
 
   const userSources = getAllPublicUserListedBooks()
-    .filter((ul) => ul.bookId === bookId || ul.title.toLowerCase() === book.title.toLowerCase())
+    .filter((ul) => {
+      if (!ul || typeof ul !== 'object') return false;
+      const userBookId = ul.bookId ?? ul.id;
+      const userBookTitle = String(ul.title ?? ul.bookName ?? '').trim();
+      const sameBookId =
+        userBookId != null && bookId != null && String(userBookId) === String(bookId);
+      const sameTitle =
+        bookTitle &&
+        userBookTitle &&
+        userBookTitle.toLowerCase() === bookTitle.toLowerCase();
+      return Boolean(sameBookId || sameTitle);
+    })
     .map((ul) => {
+      const userTitle = String(ul.title ?? ul.bookName ?? bookTitle).trim();
+      const userAuthor = String(ul.author ?? ul.authorName ?? bookAuthor).trim();
       const outOfStock = ul.status !== 'Available' || Number(ul.quantity || 0) <= 0;
       const disabledReason =
         ul.status === 'Paused'
@@ -282,8 +308,8 @@ export function getSourcesForBook(bookId, { sortBy = 'price' } = {}) {
       return {
         listingId: ul.listingId,
         bookId: book.bookId,
-        bookTitle: book.title,
-        bookAuthor: book.author,
+        bookTitle: userTitle || bookTitle,
+        bookAuthor: userAuthor || bookAuthor,
         digitalOrPhysical: ul.digitalOrPhysical || book.digitalOrPhysical,
         coverTone: ul.coverTone || book.coverTone,
         coverAccent: ul.coverAccent || book.coverAccent,
@@ -352,10 +378,15 @@ export function resolveProtectedSoftCopy({
 }) {
   const listing = getPublicListingById(listingId);
   const matchingRental = rentals.find((r) => r.listingId === listingId);
-  const targetBookId = listing?.bookId || matchingRental?.bookId;
+  const matchingOrderItem = orders
+    .filter((ord) => ord.transaction && ord.status !== 'Cancelled')
+    .flatMap((ord) => ord.items || [])
+    .find((item) => item.listingId === listingId);
+  const targetBookId =
+    listing?.bookId || matchingRental?.bookId || matchingOrderItem?.bookId;
   const book = targetBookId ? getPublicBookById(targetBookId) : null;
 
-  if (!book && !listing) {
+  if (!book && !listing && !matchingRental && !matchingOrderItem) {
     return {
       allowed: false,
       reason: 'not-found',
@@ -366,9 +397,14 @@ export function resolveProtectedSoftCopy({
 
   const effectiveBook = book || {
     bookId: targetBookId,
-    title: matchingRental?.title || 'AREA Soft Copy',
-    author: matchingRental?.author || 'AREA Author',
-    digitalOrPhysical: 'Digital',
+    title:
+      matchingRental?.title || matchingOrderItem?.title || 'AREA Soft Copy',
+    author:
+      matchingRental?.author || matchingOrderItem?.author || 'AREA Author',
+    digitalOrPhysical:
+      matchingOrderItem?.softCopyUrl || matchingRental
+        ? 'Digital'
+        : matchingOrderItem?.digitalOrPhysical || 'Digital',
     excerpt: 'Full digital text hosted in AREA Reader.',
   };
 
@@ -403,13 +439,17 @@ export function resolveProtectedSoftCopy({
   };
 
   if (paidPurchase) {
+    const purchasedItem = (paidPurchase.items || []).find(
+      (item) =>
+        item.listingId === listingId && item.digitalOrPhysical !== 'Physical'
+    );
     return {
       allowed: true,
       accessType: 'purchased',
       book: effectiveBook,
       listing,
       order: paidPurchase,
-      url: vault.url,
+      url: purchasedItem?.softCopyUrl || vault.url,
       chapters: vault.chapters,
     };
   }
@@ -422,7 +462,11 @@ export function resolveProtectedSoftCopy({
   );
 
   const activeRent = matchingRentals.find(
-    (r) => r.transaction && isDateWithinInclusive(todayIso, r.startDate, r.endDate)
+    (r) =>
+      (r.transaction || r.source === 'api') &&
+      (r.displayStatus || r.status || '') !== 'Cancelled' &&
+      (r.source !== 'api' || r.canOpenSoftCopy !== false) &&
+      isDateWithinInclusive(todayIso, r.startDate, r.endDate)
   );
 
   if (activeRent) {
@@ -439,7 +483,12 @@ export function resolveProtectedSoftCopy({
 
   // 3) Check if previously rented but now past End_Date
   const expiredRent = [...matchingRentals]
-    .filter((r) => r.transaction && todayIso > String(r.endDate).slice(0, 10))
+    .filter(
+      (r) =>
+        (r.transaction || r.source === 'api') &&
+        (r.displayStatus || r.status || '') !== 'Cancelled' &&
+        todayIso > String(r.endDate).slice(0, 10)
+    )
     .sort((a, b) => (a.endDate < b.endDate ? 1 : -1))[0];
 
   if (expiredRent) {
@@ -580,6 +629,7 @@ export function computeRentalNotices(rentals = [], todayIso = getTodayIso()) {
   // base notices only on the latest End_Date per Listing_ID.
   const latestByListing = new Map();
   rentals.forEach((rent) => {
+    if ((rent.displayStatus || rent.status || '') === 'Cancelled') return;
     const existing = latestByListing.get(rent.listingId);
     if (!existing || rent.endDate > existing.endDate) {
       latestByListing.set(rent.listingId, rent);

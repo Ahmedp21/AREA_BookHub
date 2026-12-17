@@ -107,6 +107,7 @@ namespace BookHub.Infrastructure.Repositories
             {
                 user.LockoutEnabled = true;
                 user.LockoutEnd = DateTimeOffset.MaxValue;
+                user.AccountStatus = "Suspended";
             }
 
             await _userManager.UpdateAsync(user);

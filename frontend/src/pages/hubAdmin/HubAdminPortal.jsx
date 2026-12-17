@@ -21,6 +21,7 @@ import { useRouter } from '../../context/RouterContext';
 import { useAdminApprovalNotice } from '../../hooks/useAdminApprovalNotice';
 import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { hubAdminService } from '../../services/hubAdminService';
+import { systemAdminDirectoryService } from '../../services/systemAdminDirectoryService';
 import {
   HubCategoriesSection,
   HubEquipmentSection,
@@ -40,14 +41,22 @@ export default function HubAdminPortal({
 }) {
   const { user, updateProfile, changePassword, refreshDashboard } = useAuth();
   const { notify } = useArea();
-  const { pathname, searchParams, navigate } = useRouter();
+  const { pathname, searchParams, navigate, state } = useRouter();
   const venueIdParam = searchParams.get('venueId');
   const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
   const isReadingSpace = hubType === HUB_TYPES.READING_SPACE;
+  const viewAsAdminId = searchParams.get('adminId');
+  const isViewingAsAdmin = isReadOnlyOversight && Boolean(viewAsAdminId);
   const defaultHubId = isReadingSpace ? 'hub-riverside' : 'hub-willow';
 
   const [section, setSection] = useState(() => getAdminSectionFromPath(pathname, basePath));
   const [data, setData] = useState(null);
+  const [viewAsAdmin, setViewAsAdmin] = useState(() =>
+    state?.viewAsAdmin &&
+    String(state.viewAsAdmin.id) === String(viewAsAdminId)
+      ? state.viewAsAdmin
+      : null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const { approvalNotice, dismissApprovalNotice } = useAdminApprovalNotice(
@@ -75,6 +84,24 @@ export default function HubAdminPortal({
     setLoading(true);
     setError('');
     try {
+      if (isViewingAsAdmin) {
+        setData(null);
+        const admins = isReadingSpace
+          ? await systemAdminDirectoryService.getReadingSpaceAdmins()
+          : await systemAdminDirectoryService.getHobbyHubAdmins();
+        const selectedAdmin = admins.find(
+          (admin) => String(admin.id) === String(viewAsAdminId)
+        );
+        setViewAsAdmin(selectedAdmin || null);
+        setError(
+          selectedAdmin
+            ? 'The backend does not provide a dashboard endpoint for this admin ID yet.'
+            : `The selected ${isReadingSpace ? 'Reading Space' : 'Hobby Hub'} Admin was not found.`
+        );
+        return;
+      }
+
+      setViewAsAdmin(null);
       const assignedHubIds = Array.isArray(user?.assignedHubIds)
         ? user.assignedHubIds
         : [];
@@ -95,7 +122,16 @@ export default function HubAdminPortal({
     } finally {
       setLoading(false);
     }
-  }, [defaultHubId, hubType, venueIdParam, user?.assignedHubIds]);
+  }, [
+    defaultHubId,
+    hubType,
+    isReadingSpace,
+    isViewingAsAdmin,
+    state,
+    venueIdParam,
+    viewAsAdminId,
+    user?.assignedHubIds,
+  ]);
 
   const loadEquipmentCatalog = useCallback(
     () => hubAdminService.getEquipmentCatalog(),
@@ -116,7 +152,7 @@ export default function HubAdminPortal({
 
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
-    notify('Read-only oversight mode: changes are disabled.', 'error');
+    notify('Oversight mode: changes are disabled.', 'error');
     return true;
   };
 
@@ -131,12 +167,34 @@ export default function HubAdminPortal({
   if (error || !data) {
     return (
       <div style={{ padding: '2rem', maxWidth: '40rem', margin: '0 auto' }}>
+        {isViewingAsAdmin && viewAsAdmin && (
+          <div className={styles.card} role="status" style={{ marginBottom: '1rem' }}>
+            Viewing as <strong>{viewAsAdmin.name}</strong>
+          </div>
+        )}
         <EmptyState
           icon={Building2}
-          title="Could not load Hub Console"
+          title={
+            isViewingAsAdmin
+              ? viewAsAdmin
+                ? 'Admin dashboard unavailable'
+                : 'Admin not found'
+              : 'Could not load Hub Console'
+          }
           description={error}
-          actionLabel="Retry"
-          onAction={loadData}
+          actionLabel={
+            isViewingAsAdmin ? 'Return to System Admin' : 'Retry'
+          }
+          onAction={
+            isViewingAsAdmin
+              ? () =>
+                  navigate(
+                    isReadingSpace
+                      ? '/admin/reading-space-admins'
+                      : '/admin/hobby-hub-admins'
+                  )
+              : loadData
+          }
         />
       </div>
     );
@@ -174,6 +232,7 @@ export default function HubAdminPortal({
     <AdminLayout
       roleBadge={isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'}
       roleTitle={isReadingSpace ? 'Reading Space Administrator' : 'Hobby Hub Administrator'}
+      oversightSubject={isViewingAsAdmin ? viewAsAdmin?.name : undefined}
       scopeLabel={data.hub.hubName}
       pageTitle={activeNav.label}
       breadcrumb={`${isReadingSpace ? 'Reading Space Admin' : 'Hobby Hub Admin'} / ${data.hub.hubName} / ${activeNav.label}`}

@@ -587,6 +587,7 @@ export function DirectorySection({
   const { navigate } = useRouter();
   const [inFlightByEmail, setInFlightByEmail] = useState({});
   const [deactivateTarget, setDeactivateTarget] = useState(null);
+  const [suspendClientTarget, setSuspendClientTarget] = useState(null);
   const [deleteClientTarget, setDeleteClientTarget] = useState(null);
 
   const isAdminMode =
@@ -598,19 +599,19 @@ export function DirectorySection({
     const adminMetaByMode = {
       'library-admins': {
         title: 'Library Admins',
-        subtitle: 'Open Library Administrator read-only oversight views and manage their status.',
+        subtitle: 'Open Library Administrator oversight views and manage their status.',
         match: (u) => normalizeRole(u) === ROLES.LIBRARY_ADMIN,
       },
       'hobby-admins': {
         title: 'Hobby Hub Admins',
-        subtitle: 'Open Hobby Hub Administrator read-only oversight views and manage their status.',
+        subtitle: 'Open Hobby Hub Administrator oversight views and manage their status.',
         match: (u) =>
           normalizeRole(u) === ROLES.HUB_ADMIN &&
           normalizeHubType(u.hubAdminType) !== HUB_TYPES.READING_SPACE,
       },
       'reading-admins': {
         title: 'Reading Space Admins',
-        subtitle: 'Open Reading Space Administrator read-only oversight views and manage their status.',
+        subtitle: 'Open Reading Space Administrator oversight views and manage their status.',
         match: (u) =>
           normalizeRole(u) === ROLES.HUB_ADMIN &&
           normalizeHubType(u.hubAdminType) === HUB_TYPES.READING_SPACE,
@@ -627,13 +628,15 @@ export function DirectorySection({
           : normalizeHubType(adminUser?.hubAdminType) === HUB_TYPES.READING_SPACE
             ? '/reading-space-admin'
             : '/hobby-hub-admin';
+      const adminId = String(adminUser?.id || '').trim();
+      if (!adminId) return;
       const params = new URLSearchParams({
         oversight: 'readonly',
       });
-      if (adminUser?.id) {
-        params.set('adminId', adminUser.id);
-      }
-      navigate(`${baseRoute}?${params.toString()}`);
+      params.set('adminId', adminId);
+      navigate(`${baseRoute}?${params.toString()}`, {
+        state: { viewAsAdmin: { ...adminUser, id: adminId } },
+      });
     };
 
     const handleStatusAction = async (adminUser) => {
@@ -821,6 +824,40 @@ export function DirectorySection({
     return normalizeRole(u) === ROLES.CLIENT;
   });
 
+  const clientRequestKey = (client) => String(client?.id || client?.email || '');
+  const suspendClientIsBusy = Boolean(
+    suspendClientTarget &&
+      inFlightByEmail[clientRequestKey(suspendClientTarget)]
+  );
+  const deleteClientIsBusy = Boolean(
+    deleteClientTarget &&
+      inFlightByEmail[clientRequestKey(deleteClientTarget)]
+  );
+
+  const runClientStatusAction = async (target, closeOnSuccess = false) => {
+    const key = clientRequestKey(target);
+    setInFlightByEmail((prev) => ({ ...prev, [key]: true }));
+    try {
+      const succeeded = await onToggleStatus?.(target);
+      if (succeeded && closeOnSuccess) setSuspendClientTarget(null);
+    } finally {
+      setInFlightByEmail((prev) => ({ ...prev, [key]: false }));
+    }
+  };
+
+  const confirmDeleteClient = async () => {
+    if (!deleteClientTarget) return;
+    const target = deleteClientTarget;
+    const key = clientRequestKey(target);
+    setInFlightByEmail((prev) => ({ ...prev, [key]: true }));
+    try {
+      const deleted = await onDeleteUser?.(target);
+      if (deleted) setDeleteClientTarget(null);
+    } finally {
+      setInFlightByEmail((prev) => ({ ...prev, [key]: false }));
+    }
+  };
+
   return (
     <div className={styles.stackMd}>
       <SectionHeading
@@ -863,7 +900,7 @@ export function DirectorySection({
           {list.map((u) => {
             const status = u.readerCard?.status || '—';
             const joinDate = u.readerCard?.joinDate || u.joinDate || '—';
-            const isRowBusy = Boolean(inFlightByEmail[u.email]);
+            const isRowBusy = Boolean(inFlightByEmail[clientRequestKey(u)]);
             return (
               <div key={u.email} className={styles.card}>
                 <div className={styles.cardHead}>
@@ -899,20 +936,26 @@ export function DirectorySection({
                     <button
                       type="button"
                       disabled={isRowBusy}
-                      onClick={async () => {
-                        setInFlightByEmail((prev) => ({ ...prev, [u.email]: true }));
-                        try {
-                          await onToggleStatus?.(u);
-                        } finally {
-                          setInFlightByEmail((prev) => ({ ...prev, [u.email]: false }));
+                      onClick={() => {
+                        if (status === 'Active') {
+                          setSuspendClientTarget(u);
+                          return;
                         }
+                        runClientStatusAction(u);
                       }}
                       className={styles.outlineBtn}
                     >
-                      {isRowBusy ? 'Updating...' : status === 'Active' ? 'Suspend' : 'Activate'}
+                      {isRowBusy
+                        ? status === 'Active'
+                          ? 'Suspending...'
+                          : 'Activating...'
+                        : status === 'Active'
+                          ? 'Suspend'
+                          : 'Activate'}
                     </button>
                     <button
                       type="button"
+                      disabled={isRowBusy}
                       onClick={() => setDeleteClientTarget(u)}
                       title="Delete client"
                       aria-label="Delete client"
@@ -928,18 +971,79 @@ export function DirectorySection({
         </div>
       )}
 
+      {suspendClientTarget && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-busy={suspendClientIsBusy}
+          onClick={() => {
+            if (!suspendClientIsBusy) setSuspendClientTarget(null);
+          }}
+        >
+          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.cardHead}>
+              <h3 className={styles.cardTitle}>
+                Suspend {suspendClientTarget.name}?
+              </h3>
+              <button
+                type="button"
+                disabled={suspendClientIsBusy}
+                onClick={() => setSuspendClientTarget(null)}
+                className={styles.outlineBtn}
+                aria-label="Close confirmation"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p style={{ marginTop: '0.75rem', fontSize: '0.84rem', color: 'var(--adm-muted-fg)' }}>
+              Suspend this client account?
+            </p>
+            <div
+              style={{
+                marginTop: '1.25rem',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '0.5rem',
+              }}
+            >
+              <button
+                type="button"
+                disabled={suspendClientIsBusy}
+                onClick={() => setSuspendClientTarget(null)}
+                className={styles.outlineBtn}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={suspendClientIsBusy}
+                onClick={() => runClientStatusAction(suspendClientTarget, true)}
+                className={styles.dangerOutlineBtn}
+              >
+                {suspendClientIsBusy ? 'Suspending...' : 'Suspend'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {deleteClientTarget && (
         <div
           className={styles.modalOverlay}
           role="dialog"
           aria-modal="true"
-          onClick={() => setDeleteClientTarget(null)}
+          aria-busy={deleteClientIsBusy}
+          onClick={() => {
+            if (!deleteClientIsBusy) setDeleteClientTarget(null);
+          }}
         >
           <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
             <div className={styles.cardHead}>
               <h3 className={styles.cardTitle}>Delete Client</h3>
               <button
                 type="button"
+                disabled={deleteClientIsBusy}
                 onClick={() => setDeleteClientTarget(null)}
                 className={styles.outlineBtn}
                 aria-label="Close confirmation"
@@ -960,6 +1064,7 @@ export function DirectorySection({
             >
               <button
                 type="button"
+                disabled={deleteClientIsBusy}
                 onClick={() => setDeleteClientTarget(null)}
                 className={styles.outlineBtn}
               >
@@ -967,14 +1072,11 @@ export function DirectorySection({
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  const target = deleteClientTarget;
-                  setDeleteClientTarget(null);
-                  await onDeleteUser?.(target);
-                }}
+                disabled={deleteClientIsBusy}
+                onClick={confirmDeleteClient}
                 className={styles.dangerOutlineBtn}
               >
-                Delete
+                {deleteClientIsBusy ? 'Deleting...' : 'Delete'}
               </button>
             </div>
           </div>

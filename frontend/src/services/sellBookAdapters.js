@@ -7,19 +7,36 @@ function field(source, name) {
 }
 
 export function adaptSellBookCatalog(response) {
-  if (!Array.isArray(response)) {
+  const booksResponse = Array.isArray(response)
+    ? response
+    : field(response, 'bookCatalogs');
+  if (!Array.isArray(booksResponse)) {
     throw new Error('The BookHub server returned an invalid book catalog response.');
   }
 
-  return response.map((book) => {
+  const books = booksResponse.map((book) => {
     const title = String(field(book, 'bookName') || '');
     const author = String(field(book, 'authorName') || '');
+    const categories = field(book, 'categories');
     return {
       id: `${title}::${author}`,
       title,
       author,
+      categories: Array.isArray(categories)
+        ? categories.map((category) => String(category ?? '').trim())
+        : [],
     };
   });
+
+  const allCategories = field(response, 'allCategories');
+  const categories = Array.isArray(allCategories)
+    ? allCategories.map((category) => String(category ?? '').trim()).filter(Boolean)
+    : books.flatMap((book) => book.categories).filter(Boolean);
+
+  return {
+    books,
+    categories: [...new Set(categories)],
+  };
 }
 
 export function adaptPublicSellBooks(response) {

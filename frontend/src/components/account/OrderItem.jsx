@@ -24,14 +24,19 @@ export default function OrderItem({ item, onCancelOrder, compact = false }) {
   const cancelling = isPendingRemoval(`order:${orderId}`);
 
   const canCancel =
-    item.kind === 'Purchase' &&
-    (item.status === 'Pending Payment' || item.status === 'Processing');
+    typeof item.canCancel === 'boolean'
+      ? item.canCancel
+      : item.kind === 'Purchase' &&
+        (item.status === 'Pending Payment' || item.status === 'Processing');
 
   const digitalItems = (item.items || []).filter(
     (oi) => oi.digitalOrPhysical !== 'Physical' && oi.listingId
   );
 
-  const isPaid = Boolean(item.transaction) && item.status !== 'Cancelled';
+  const isPaid =
+    Boolean(item.transaction) &&
+    item.status !== 'Cancelled' &&
+    item.canOpenSoftCopy !== false;
 
   return (
     <article

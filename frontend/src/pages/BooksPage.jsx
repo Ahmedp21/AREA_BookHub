@@ -13,11 +13,7 @@ import {
 import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
-import { BOOK_CATEGORIES } from '../data/catalog';
-import {
-  getCatalogBooks,
-  getSourcesForBook,
-} from '../services/bookCatalogService';
+import { booksService } from '../services/booksService';
 import { daysBetween, getTodayIso, offsetIso } from '../utils/clock';
 import styles from './BooksPage.module.css';
 
@@ -44,9 +40,20 @@ export default function BooksPage() {
   const [query, setQuery] = useState(queryParam);
   const [category, setCategory] = useState('All');
 
+  // Catalog loaded from GET /api/books with local/mock fallback.
+  const [catalogBooks, setCatalogBooks] = useState(() =>
+    booksService.getCatalogSnapshot()
+  );
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
+  const [catalogReload, setCatalogReload] = useState(0);
+
   // Right-side "Where to get it" Sidebar state (shown only in Borrow & Reserve mode)
   const [sourcesBook, setSourcesBook] = useState(null);
   const [sourcesSort, setSourcesSort] = useState('price');
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [sourcesError, setSourcesError] = useState('');
+  const [detailTick, setDetailTick] = useState(0);
 
   // Borrow & Reserve duration modal targeting a specific Listing_ID
   const [borrowTarget, setBorrowTarget] = useState(null);
@@ -91,49 +98,121 @@ export default function BooksPage() {
     navigate(`/books?tab=${nextMode}`, { replace: true, scrollToTop: false });
   };
 
-  const catalogBooks = useMemo(() => getCatalogBooks(), []);
+  useEffect(() => {
+    let cancelled = false;
+    setCatalogLoading(true);
+    setCatalogError('');
+    booksService
+      .loadCatalog()
+      .then((books) => {
+        if (cancelled) return;
+        setCatalogBooks(books);
+        setDetailTick((t) => t + 1);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCatalogError(err?.message || 'Unable to load books from the server.');
+        setCatalogBooks(booksService.getCatalogSnapshot());
+      })
+      .finally(() => {
+        if (!cancelled) setCatalogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogReload]);
+
+  const openSourcesBook = (book) => {
+    dismissCartFeedback();
+    setSourcesBook(book);
+    setSourcesSort('price');
+    setSourcesError('');
+    setSourcesLoading(true);
+    booksService
+      .loadBookById(book.bookId)
+      .then((detail) => {
+        if (!detail?.book) return;
+        setSourcesBook((current) =>
+          current && String(current.bookId) === String(book.bookId)
+            ? detail.book
+            : current
+        );
+        setDetailTick((t) => t + 1);
+      })
+      .catch((err) => {
+        setSourcesError(err?.message || 'Unable to load the latest book details.');
+      })
+      .finally(() => {
+        setSourcesLoading(false);
+      });
+  };
 
   useEffect(() => {
     if (!listingParam) return;
     const sourceBook = catalogBooks.find((book) =>
-      getSourcesForBook(book.bookId).some(
-        (source) => source.listingId === listingParam
-      )
+      booksService
+        .getSourcesForBook(book.bookId)
+        .some((source) => String(source.listingId) === String(listingParam))
     );
     if (!sourceBook) return;
 
     setMode('borrow');
     setQuery(sourceBook.title);
-    setSourcesBook(sourceBook);
-    setSourcesSort('price');
+    openSourcesBook(sourceBook);
   }, [catalogBooks, listingParam]);
+
+  const categoryOptions = useMemo(
+    () => booksService.getCategoryOptions(catalogBooks),
+    [catalogBooks]
+  );
 
   const filteredBooks = useMemo(() => {
     return catalogBooks.filter((book) => {
-      const sources = getSourcesForBook(book.bookId, { sortBy: 'price' });
+      if (!book || typeof book !== 'object') return false;
+      const title = String(book.title ?? book.bookName ?? '').trim();
+      const author = String(book.author ?? book.authorName ?? '').trim();
+      const categories = Array.isArray(book.categories) ? book.categories : [];
+      const categoryName = String(
+        book.categoryName ?? book.category ?? categories[0] ?? ''
+      ).trim();
+      if (!title) return false;
+
+      const sources = booksService.getSourcesForBook(book.bookId ?? book.id, {
+        sortBy: 'price',
+      });
       const hasRent = sources.some((s) => s.rentCapability);
 
       if (mode === 'read' && book.digitalOrPhysical === 'Physical') return false;
       if (mode === 'buy' && sources.length === 0) return false;
       if (mode === 'borrow' && !hasRent) return false;
 
-      if (category !== 'All' && book.categoryName !== category) return false;
+      if (category !== 'All') {
+        const bookCategories = categories.length ? categories : [categoryName];
+        const matchesCategory = bookCategories.some(
+          (item) => String(item).trim().toLowerCase() === category.toLowerCase()
+        );
+        if (!matchesCategory) return false;
+      }
       if (query.trim()) {
         const q = query.trim().toLowerCase();
         return (
-          book.title.toLowerCase().includes(q) ||
-          book.author.toLowerCase().includes(q) ||
-          book.categoryName.toLowerCase().includes(q)
+          title.toLowerCase().includes(q) ||
+          author.toLowerCase().includes(q) ||
+          (categories.length ? categories.join(' ') : categoryName)
+            .toLowerCase()
+            .includes(q)
         );
       }
       return true;
     });
-  }, [catalogBooks, mode, category, query]);
+  }, [catalogBooks, mode, category, query, detailTick]);
 
   const activeSourcesList = useMemo(() => {
     if (!sourcesBook) return [];
-    return getSourcesForBook(sourcesBook.bookId, { sortBy: sourcesSort });
-  }, [sourcesBook, sourcesSort]);
+    return booksService.getSourcesForBook(sourcesBook.bookId, {
+      sortBy: sourcesSort,
+    });
+  }, [sourcesBook, sourcesSort, detailTick]);
   const softCopyRentalSource = activeSourcesList.find(
     (source) =>
       source.availableForRent && source.digitalOrPhysical !== 'Physical'
@@ -321,7 +400,7 @@ export default function BooksPage() {
       </div>
 
       <div className={styles.categoryRow} role="group" aria-label="Book categories">
-        {BOOK_CATEGORIES.map((cat) => (
+        {categoryOptions.map((cat) => (
           <button
             key={cat}
             type="button"
@@ -334,6 +413,27 @@ export default function BooksPage() {
           </button>
         ))}
       </div>
+
+      {catalogError && (
+        <div className={styles.catalogError} role="alert">
+          <span>
+            Could not load the live Books catalog: {catalogError} Showing local books instead.
+          </span>
+          <button
+            type="button"
+            className={styles.retryBtn}
+            onClick={() => setCatalogReload((value) => value + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {catalogLoading && (
+        <p className={styles.catalogStatus} role="status">
+          Syncing books with the BookHub server…
+        </p>
+      )}
 
       {filteredBooks.length === 0 ? (
         <div className={styles.emptyState}>
@@ -357,7 +457,9 @@ export default function BooksPage() {
       ) : (
         <div className={styles.grid}>
           {filteredBooks.map((book) => {
-            const sources = getSourcesForBook(book.bookId, { sortBy: 'price' });
+            const sources = booksService.getSourcesForBook(book.bookId, {
+              sortBy: 'price',
+            });
             const firstAvailable = sources.find((s) => s.availableForBuy) || sources[0];
             const firstRentable = sources.find((s) => s.availableForRent);
             const isDigitalOnly = book.digitalOrPhysical === 'Digital';
@@ -455,11 +557,7 @@ export default function BooksPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => {
-                          dismissCartFeedback();
-                          setSourcesBook(book);
-                          setSourcesSort('price');
-                        }}
+                        onClick={() => openSourcesBook(book)}
                         className={styles.actionBtn}
                       >
                         <MapPin size={14} aria-hidden="true" />
@@ -513,6 +611,17 @@ export default function BooksPage() {
                 <X size={18} />
               </button>
             </div>
+
+            {sourcesLoading && (
+              <p className={styles.catalogStatus} role="status">
+                Loading the latest book details…
+              </p>
+            )}
+            {sourcesError && (
+              <p className={styles.inlineError} role="alert">
+                {sourcesError}
+              </p>
+            )}
 
             {sourcesBook.digitalOrPhysical === 'Both' && softCopyRentalSource && (
               <button

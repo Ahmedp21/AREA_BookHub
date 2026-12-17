@@ -703,13 +703,22 @@ export function BookCatalogSection({
   const [listingForm, setListingForm] = useState({
     price: '',
     quantity: '',
+    status: 'Active',
     rentCapability: false,
     rentPricePerWeek: '',
   });
 
-  const getListingStatus = (book) =>
-    listings.find((listing) => String(listing.bookId) === String(book.bookId))?.status ||
-    'Not listed';
+  const getListingStatus = (book) => {
+    const status =
+      listings.find((listing) => String(listing.bookId) === String(book.bookId))?.status ||
+      'Not listed';
+    const normalized = String(status).trim().toLowerCase();
+    if (normalized === 'active' || normalized === 'available') return 'Available';
+    if (normalized === 'out of stock' || normalized === 'outofstock') {
+      return 'Out of Stock';
+    }
+    return status;
+  };
 
   const getCategoryNames = (ids = [], names = []) =>
     names.length
@@ -762,6 +771,7 @@ export function BookCatalogSection({
     setListingForm({
       price: '',
       quantity: '',
+      status: 'Active',
       rentCapability: false,
       rentPricePerWeek: '',
     });
@@ -841,6 +851,7 @@ export function BookCatalogSection({
       const listingPayload = {
         price: Number(listingForm.price),
         quantity: isDigitalOnly ? null : Number(listingForm.quantity),
+        status: listingForm.status,
         rentCapability: Boolean(listingForm.rentCapability),
         rentPricePerWeek: listingForm.rentCapability
           ? Number(listingForm.rentPricePerWeek)
@@ -919,10 +930,8 @@ export function BookCatalogSection({
             onChange: setStatusFilter,
             options: [
               { value: 'All', label: 'All Statuses' },
-              { value: 'Active', label: 'Active' },
-              { value: 'Paused', label: 'Paused' },
+              { value: 'Available', label: 'Available' },
               { value: 'Out of Stock', label: 'Out of Stock' },
-              { value: 'Not listed', label: 'Not listed' },
             ],
           },
           {
@@ -1150,6 +1159,20 @@ export function BookCatalogSection({
                 />
               </label>
             )}
+
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>Status</span>
+              <select
+                value={listingForm.status}
+                onChange={(e) =>
+                  setListingForm((prev) => ({ ...prev, status: e.target.value }))
+                }
+                className={styles.fieldControl}
+              >
+                <option value="Active">Available</option>
+                <option value="Out of Stock">Out of stock</option>
+              </select>
+            </label>
 
             <label
               style={{
@@ -1412,11 +1435,7 @@ export function ListingsSection({
             header: 'Status',
             render: (r) => (
               <StatusBadge
-                label={
-                  r.digitalOrPhysical === 'Digital' && r.status === 'Out of Stock'
-                    ? 'Active'
-                    : r.status
-                }
+                label={Number(r.quantity) > 0 ? 'Available' : 'Out of Stock'}
               />
             ),
           },
@@ -1508,9 +1527,8 @@ export function ListingsSection({
             onChange={(e) => setForm({ ...form, status: e.target.value })}
             className={styles.fieldControl}
           >
-            <option value="Active">Active</option>
-            <option value="Paused">Paused</option>
-            <option value="Out of Stock">Out of Stock</option>
+            <option value="Active">Available</option>
+            <option value="Out of Stock">Out of stock</option>
           </select>
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '44px' }}>

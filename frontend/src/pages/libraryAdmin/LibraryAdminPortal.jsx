@@ -21,6 +21,7 @@ import { useRouter } from '../../context/RouterContext';
 import { useAdminApprovalNotice } from '../../hooks/useAdminApprovalNotice';
 import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { libraryAdminService } from '../../services/libraryAdminService';
+import { systemAdminDirectoryService } from '../../services/systemAdminDirectoryService';
 import {
   BookCatalogSection,
   BookCategoriesSection,
@@ -65,14 +66,22 @@ function storeCreatedCatalogBookIds(libraryId, ids) {
 function LibraryAdminPortalContent() {
   const { user, updateProfile, changePassword } = useAuth();
   const { notify } = useArea();
-  const { pathname, searchParams, navigate } = useRouter();
+  const { pathname, searchParams, navigate, state } = useRouter();
   const venueIdParam = searchParams.get('venueId');
   const isReadOnlyOversight = normalizeRole(user) === ROLES.SYSTEM_ADMIN;
+  const viewAsAdminId = searchParams.get('adminId');
+  const isViewingAsAdmin = isReadOnlyOversight && Boolean(viewAsAdminId);
 
   const [section, setSection] = useState(() =>
     getAdminSectionFromPath(pathname, '/library-admin')
   );
   const [data, setData] = useState(null);
+  const [viewAsAdmin, setViewAsAdmin] = useState(() =>
+    state?.viewAsAdmin &&
+    String(state.viewAsAdmin.id) === String(viewAsAdminId)
+      ? state.viewAsAdmin
+      : null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [createdCatalogBookIds, setCreatedCatalogBookIds] = useState([]);
@@ -102,6 +111,22 @@ function LibraryAdminPortalContent() {
     setLoading(true);
     setError('');
     try {
+      if (isViewingAsAdmin) {
+        setData(null);
+        const admins = await systemAdminDirectoryService.getLibraryAdmins();
+        const selectedAdmin = admins.find(
+          (admin) => String(admin.id) === String(viewAsAdminId)
+        );
+        setViewAsAdmin(selectedAdmin || null);
+        setError(
+          selectedAdmin
+            ? 'The backend does not provide a dashboard endpoint for this admin ID yet.'
+            : 'The selected Library Admin was not found.'
+        );
+        return;
+      }
+
+      setViewAsAdmin(null);
       const res = await libraryAdminService.loadDashboard(
         venueIdParam || user?.assignedLibraryId || 'lib-oakwood',
         { section, account: user }
@@ -124,11 +149,18 @@ function LibraryAdminPortalContent() {
     } finally {
       setLoading(false);
     }
-  }, [section, venueIdParam, user]);
+  }, [
+    isViewingAsAdmin,
+    section,
+    state,
+    user,
+    venueIdParam,
+    viewAsAdminId,
+  ]);
 
   const blockIfReadOnly = () => {
     if (!isReadOnlyOversight) return false;
-    notify('Read-only oversight mode: changes are disabled.', 'error');
+    notify('Oversight mode: changes are disabled.', 'error');
     return true;
   };
 
@@ -168,12 +200,27 @@ function LibraryAdminPortalContent() {
   if (error || !data) {
     return (
       <div style={{ padding: '2rem', maxWidth: '40rem', margin: '0 auto' }}>
+        {isViewingAsAdmin && viewAsAdmin && (
+          <div className={styles.card} role="status" style={{ marginBottom: '1rem' }}>
+            Viewing as <strong>{viewAsAdmin.name}</strong>
+          </div>
+        )}
         <EmptyState
           icon={BookOpen}
-          title="Could not load Library Console"
+          title={
+            isViewingAsAdmin
+              ? viewAsAdmin
+                ? 'Admin dashboard unavailable'
+                : 'Admin not found'
+              : 'Could not load Library Console'
+          }
           description={error}
-          actionLabel="Retry"
-          onAction={loadData}
+          actionLabel={isViewingAsAdmin ? 'Return to System Admin' : 'Retry'}
+          onAction={
+            isViewingAsAdmin
+              ? () => navigate('/admin/library-admins')
+              : loadData
+          }
         />
       </div>
     );
@@ -207,6 +254,7 @@ function LibraryAdminPortalContent() {
     <AdminLayout
       roleBadge="Library Admin"
       roleTitle="Library Administrator"
+      oversightSubject={isViewingAsAdmin ? viewAsAdmin?.name : undefined}
       scopeLabel={data.library.name}
       pageTitle={activeNav.label}
       breadcrumb={`Library Admin / ${data.library.name} / ${activeNav.label}`}
@@ -436,6 +484,7 @@ function LibraryAdminPortalContent() {
             notify('Rental created');
             await loadData();
           }}
+          onLoadListings={() => libraryAdminService.loadRentalListings(user)}
         />
       )}
 

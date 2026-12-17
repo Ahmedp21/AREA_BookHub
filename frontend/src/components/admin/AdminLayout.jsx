@@ -27,6 +27,7 @@ export default function AdminLayout({
   onSelectProfile,
   onSelectSettings,
   readOnlyOversight,
+  oversightSubject,
   children,
 }) {
   const { user } = useAuth();
@@ -98,7 +99,11 @@ export default function AdminLayout({
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
               <Eye size={15} />
-              <span>Read-only oversight view · You are viewing as System Admin</span>
+              <span>
+                {oversightSubject
+                  ? `Viewing as ${oversightSubject}`
+                  : 'System Admin oversight view'}
+              </span>
             </span>
             <button
               type="button"

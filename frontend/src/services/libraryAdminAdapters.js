@@ -24,6 +24,40 @@ function stringId(value) {
   return value == null ? '' : String(value);
 }
 
+function normalizeListingStatus(status) {
+  const value = String(status || '').trim();
+  const normalized = value.toLowerCase();
+  if (normalized === 'available' || normalized === 'active') return 'Active';
+  if (normalized === 'out of stock' || normalized === 'outofstock') {
+    return 'Out of Stock';
+  }
+  if (normalized === 'paused') return 'Paused';
+  if (normalized === 'unlisted' || normalized === 'not listed') return 'Not listed';
+  return value || 'Not listed';
+}
+
+function toApiListingStatus(status) {
+  const normalized = String(status || '').trim().toLowerCase();
+  if (normalized === 'available' || normalized === 'active') return 'Active';
+  if (normalized === 'out of stock' || normalized === 'outofstock') {
+    return 'Out of Stock';
+  }
+  if (normalized === 'paused') return 'Paused';
+  if (normalized === 'unlisted' || normalized === 'not listed') return 'Unlisted';
+  throw new Error('Unsupported listing status.');
+}
+
+function toCreateBookStatus(status, quantity) {
+  const normalized = String(status || '').trim().toLowerCase();
+  if (!normalized) return quantity > 0 ? 'Active' : 'Out of Stock';
+  if (normalized === 'available' || normalized === 'active') return 'Active';
+  if (normalized === 'out of stock' || normalized === 'outofstock') {
+    return 'Out of Stock';
+  }
+  if (normalized === 'unlisted') return 'Unlisted';
+  throw new Error('Unsupported book listing status.');
+}
+
 function apiDate(value) {
   if (!value) return '';
   return String(value).slice(0, 10);
@@ -46,7 +80,7 @@ export function mapCatalogBook(book) {
     categoryIds: list(field(book, 'categories'), 'book categories')
       .map((category) => stringId(field(category, 'categoryId'))),
     coverTone: '#526B40',
-    listingStatus: field(book, 'listingStatus') || 'Unlisted',
+    listingStatus: normalizeListingStatus(field(book, 'listingStatus')),
   };
 }
 
@@ -65,7 +99,8 @@ export function mapCatalogResponse(response) {
 
 export function mapLibraryCatalogResponse(response) {
   return mapCatalogResponse(response).filter(
-    (book) => book.listingStatus.trim().toLowerCase() !== 'unlisted'
+    (book) =>
+      !['unlisted', 'not listed'].includes(book.listingStatus.trim().toLowerCase())
   );
 }
 
@@ -82,7 +117,7 @@ export function mapListing(listing) {
     quantity: Number(field(listing, 'quantity') || 0),
     rentCapability: Boolean(field(listing, 'rentCapability')),
     rentPricePerWeek: Number(field(listing, 'rentPricePerWeek') || 0),
-    status: field(listing, 'status') || 'Unlisted',
+    status: normalizeListingStatus(field(listing, 'status')),
   };
 }
 
@@ -90,7 +125,7 @@ export function mapListingsResponse(response, { includeUnlisted = false } = {}) 
   const listings = list(response, 'listings').map(mapListing);
   return includeUnlisted
     ? listings
-    : listings.filter((listing) => listing.status.trim().toLowerCase() !== 'unlisted');
+    : listings.filter((listing) => listing.status.trim().toLowerCase() !== 'not listed');
 }
 
 export function mapRental(rental) {
@@ -273,7 +308,7 @@ export function toCreateBookRequest(book, listing) {
     categoryIds: (book.categoryIds || []).map((id) => apiId(id, 'category')),
     price: Number(listing?.price || 0),
     quantity,
-    status: quantity > 0 ? 'Active' : 'Out of Stock',
+    status: toCreateBookStatus(listing?.status, quantity),
     rentCapability,
     rentPricePerWeek: rentCapability ? Number(listing?.rentPricePerWeek || 0) : 0,
   };
@@ -318,7 +353,7 @@ export function toUpdateListingRequest(listingId, listing) {
     listingId: apiId(listingId, 'listing'),
     price,
     quantity,
-    status: listing.status,
+    status: toApiListingStatus(listing.status),
     rentCapability: Boolean(listing.rentCapability),
     rentPricePerWeek: listing.rentCapability ? Number(listing.rentPricePerWeek || 0) : 0,
   };
