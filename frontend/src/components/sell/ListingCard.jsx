@@ -13,7 +13,7 @@ function getInitials(title) {
 
 /**
  * Seller Listed_Book card for /account/sales with ERD-aligned actions:
- * Edit, Toggle Status (Available <-> Paused), and deferred-commit Remove with Undo.
+ * Edit, Toggle Status (Active <-> Paused), and deferred-commit Remove with Undo.
  */
 export default function ListingCard({
   listing,
@@ -87,7 +87,7 @@ export default function ListingCard({
           onClick={() => onToggleStatus?.(listing)}
           className={styles.actionBtn}
         >
-          {listing.status === 'Available' ? (
+          {listing.status === 'Active' ? (
             <>
               <PauseCircle size={14} aria-hidden="true" />
               <span>Pause</span>

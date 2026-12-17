@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
   BookOpen,
+  Calendar,
   CalendarCheck,
+  Clock,
   LayoutGrid,
+  MapPin,
   MessageSquareWarning,
   Plus,
   Sparkles,
   Tag,
+  Users,
   X,
 } from 'lucide-react';
 import AccountLayout from '../components/account/AccountLayout';
@@ -38,6 +42,7 @@ import {
   mapClientProfileResponse,
 } from '../services/clientAdapters';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation';
+import hobbyStyles from './AccountHobbyPages.module.css';
 import secondaryStyles from './SecondaryPages.module.css';
 import styles from './AccountPages.module.css';
 
@@ -299,6 +304,36 @@ export function AccountOverviewPage() {
   const [clientOverview, setClientOverview] = useState(null);
   const [clientOverviewLoading, setClientOverviewLoading] = useState(false);
   const [clientOverviewError, setClientOverviewError] = useState('');
+  const [bookingResponse, setBookingResponse] = useState(null);
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+
+  const loadBookings = useCallback(async () => {
+    setBookingsLoading(true);
+    try {
+      setBookingResponse(await clientService.getMyBookings());
+    } catch {
+      // No backend Client session or endpoint unavailable: keep local fallback data.
+      setBookingResponse(null);
+    } finally {
+      setBookingsLoading(false);
+    }
+  }, []);
+
+  const cancelApiReadingBooking = useCallback(
+    async (bookingId) => {
+      try {
+        await clientService.cancelReadingSpaceBooking(bookingId);
+        notify('Reading space booking cancelled.', 'success');
+        await loadBookings();
+      } catch (err) {
+        notify(
+          err?.message || 'Unable to cancel this reading space booking.',
+          'error'
+        );
+      }
+    },
+    [loadBookings, notify]
+  );
 
   const loadClientOverview = useCallback(async () => {
     setClientOverviewLoading(true);
@@ -321,11 +356,13 @@ export function AccountOverviewPage() {
   useEffect(() => {
     if (authReady && isAuthenticated) {
       loadClientOverview();
+      loadBookings();
     } else {
       setClientOverview(null);
       setClientOverviewError('');
+      setBookingResponse(null);
     }
-  }, [authReady, isAuthenticated, loadClientOverview]);
+  }, [authReady, isAuthenticated, loadClientOverview, loadBookings]);
 
   const activeNotices = useMemo(
     () => expiryNotices.filter((n) => !n.dismissed),
@@ -369,10 +406,19 @@ export function AccountOverviewPage() {
     return <SignedOutAccountView />;
   }
 
+  const apiReadingSpaces = bookingResponse?.readingSpaces ?? null;
+  const readingSpaceBookings = apiReadingSpaces ?? bookings;
+  const hobbyRoomBookingsFromApi = bookingResponse?.hobbyRooms ?? null;
+  const hobbyRoomBookings = hobbyRoomBookingsFromApi ?? tableBookings;
   const hasNoActivity =
-    bookings.length === 0 && orders.length === 0 && rentals.length === 0;
+    !dashboardLoading &&
+    !bookingsLoading &&
+    readingSpaceBookings.length === 0 &&
+    hobbyRoomBookings.length === 0 &&
+    orders.length === 0 &&
+    rentals.length === 0;
   const reservedRoomsCount =
-    clientOverview?.reservedHobbyRoomsCount ?? tableBookings.length;
+    clientOverview?.reservedHobbyRoomsCount ?? hobbyRoomBookings.length;
   const activeListingsCount =
     clientOverview?.activeListingsCount ?? sellerSummary?.activeListings ?? 0;
 
@@ -507,7 +553,7 @@ export function AccountOverviewPage() {
                 {reservedRoomsCount} reserved
               </strong>
               <span className={styles.hobbyStatHint}>
-                {tableBookings[0]?.roomName || 'Reserve rooms & equipment'}
+                {hobbyRoomBookings[0]?.roomName || 'Reserve rooms & equipment'}
               </span>
             </Link>
 
@@ -552,7 +598,7 @@ export function AccountOverviewPage() {
           </div>
           <div className={styles.sectionActions}>
             <Link to="/account/bookings" className={styles.textLink}>
-              View all ({bookings.length})
+              View all ({readingSpaceBookings.length})
             </Link>
             <Link to="/reading-spaces" className={styles.secondaryCta}>
               Book a space
@@ -560,9 +606,9 @@ export function AccountOverviewPage() {
           </div>
         </div>
 
-        {dashboardLoading ? (
+        {dashboardLoading || bookingsLoading ? (
           <AccountSkeleton rows={2} />
-        ) : bookings.length === 0 ? (
+        ) : readingSpaceBookings.length === 0 ? (
           <EmptyState
             icon={CalendarCheck}
             title="No reading space reservations yet"
@@ -572,15 +618,101 @@ export function AccountOverviewPage() {
           />
         ) : (
           <div className={styles.listStack}>
-            {bookings.slice(0, 3).map((booking) => (
+            {readingSpaceBookings.slice(0, 3).map((booking) => (
               <BookingCard
                 key={booking.id}
                 booking={booking}
                 compact
-                onCancel={async (id) => {
-                  await cancelBooking(id);
-                }}
+                rescheduleUnavailable={apiReadingSpaces != null}
+                onCancel={
+                  apiReadingSpaces != null
+                    ? cancelApiReadingBooking
+                    : async (id) => {
+                        await cancelBooking(id);
+                      }
+                }
               />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Row 2b: Hobby Hub Bookings */}
+      <section className={styles.sectionCard} aria-label="Hobby hub bookings">
+        <div className={styles.sectionHeader}>
+          <div>
+            <h2 className={styles.sectionTitle}>
+              <LayoutGrid size={19} aria-hidden="true" />
+              <span>Hobby Hub Bookings</span>
+            </h2>
+            <p className={styles.sectionSub}>
+              Reserved hobby rooms, studios, and maker spaces.
+            </p>
+          </div>
+          <div className={styles.sectionActions}>
+            <Link to="/account/bookings?tab=rooms" className={styles.textLink}>
+              View all ({hobbyRoomBookings.length})
+            </Link>
+            <Link to="/hobby-hub" className={styles.secondaryCta}>
+              Reserve a Room
+            </Link>
+          </div>
+        </div>
+
+        {dashboardLoading || bookingsLoading ? (
+          <AccountSkeleton rows={2} />
+        ) : hobbyRoomBookings.length === 0 ? (
+          <EmptyState
+            icon={LayoutGrid}
+            title="No hobby room bookings yet"
+            description="Reserve an easel studio, craft room, or community maker hall by the hour."
+            actionLabel="Reserve a Hobby Room"
+            actionTo="/hobby-hub"
+          />
+        ) : (
+          <div className={hobbyStyles.listStack}>
+            {hobbyRoomBookings.slice(0, 3).map((booking) => (
+              <article
+                key={booking.bookingId || booking.id}
+                className={hobbyStyles.itemCard}
+              >
+                <div className={hobbyStyles.itemMain}>
+                  <div className={hobbyStyles.badges}>
+                    <span className={hobbyStyles.catPill}>
+                      {booking.status || 'Confirmed'}
+                    </span>
+                    <span className={hobbyStyles.refPill}>
+                      {booking.bookingId || booking.id}
+                    </span>
+                  </div>
+                  <h3 className={hobbyStyles.itemTitle}>
+                    {booking.listingType || 'Hobby room'} · {booking.hubName}
+                  </h3>
+                  <p className={hobbyStyles.itemMeta}>
+                    <span>
+                      <MapPin size={13} aria-hidden="true" />{' '}
+                      {booking.roomName}
+                    </span>
+                    <span>
+                      <Calendar size={13} aria-hidden="true" />{' '}
+                      {booking.dateLabel || booking.date}
+                    </span>
+                    <span>
+                      <Clock size={13} aria-hidden="true" />{' '}
+                      {booking.startTime} – {booking.endTime}
+                    </span>
+                    <span>
+                      <Users size={13} aria-hidden="true" />{' '}
+                      {booking.bookedPlaces} place(s)
+                    </span>
+                  </p>
+                </div>
+                <div className={hobbyStyles.itemActions}>
+                  <strong className={hobbyStyles.price}>
+                    ${Number(booking.totalPrice ?? booking.total ?? 0).toFixed(2)}
+                  </strong>
+                </div>
+              </article>
             ))}
           </div>
         )}
@@ -671,6 +803,7 @@ export function AccountOverviewPage() {
  */
 export function AccountBookingsPage() {
   const { tableBookings: localTableBookings } = useHobby();
+  const { notify } = useArea();
   const { searchParams, navigate } = useRouter();
   const [bookingResponse, setBookingResponse] = useState(null);
   const [bookingsLoading, setBookingsLoading] = useState(true);
@@ -694,6 +827,22 @@ export function AccountBookingsPage() {
   useEffect(() => {
     loadBookings();
   }, [loadBookings]);
+
+  const cancelReadingSpaceBooking = useCallback(
+    async (bookingId) => {
+      try {
+        await clientService.cancelReadingSpaceBooking(bookingId);
+        notify('Reading space booking cancelled.', 'success');
+        await loadBookings();
+      } catch (err) {
+        notify(
+          err?.message || 'Unable to cancel this reading space booking.',
+          'error'
+        );
+      }
+    },
+    [loadBookings, notify]
+  );
 
   useEffect(() => {
     setTab(searchParams.get('tab') === 'rooms' ? 'rooms' : 'spaces');
@@ -791,7 +940,8 @@ export function AccountBookingsPage() {
                   <BookingCard
                     key={booking.id}
                     booking={booking}
-                    actionsUnavailable
+                    rescheduleUnavailable
+                    onCancel={cancelReadingSpaceBooking}
                   />
                 ))}
               </div>

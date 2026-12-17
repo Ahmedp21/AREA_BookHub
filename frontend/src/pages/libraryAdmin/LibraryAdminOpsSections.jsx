@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   CalendarClock,
-  Check,
+  ChevronDown,
   Download,
   Eye,
   Plus,
-  RotateCcw,
   ShoppingBag,
-  X,
 } from 'lucide-react';
 import {
   ConfirmDialog,
@@ -65,6 +64,16 @@ export function BorrowingRentalsSection({
   const [listingsError, setListingsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [updatingRentId, setUpdatingRentId] = useState(null);
+  const [statusMenu, setStatusMenu] = useState(null);
+  const actionsByStatus = {
+    Pending: [
+      { label: 'Approve', nextStatus: 'Active' },
+      { label: 'Reject', nextStatus: 'Rejected', danger: true },
+      { label: 'Return', nextStatus: 'Returned' },
+    ],
+    Active: [{ label: 'Mark Returned', nextStatus: 'Returned' }],
+    Overdue: [{ label: 'Mark Returned', nextStatus: 'Returned' }],
+  };
   const [rentalListings, setRentalListings] = useState(
     Array.isArray(listings) ? listings : []
   );
@@ -93,6 +102,7 @@ export function BorrowingRentalsSection({
   ).length;
 
   const handleUpdateStatus = async (rent, nextStatus) => {
+    setStatusMenu(null);
     setUpdatingRentId(rent.rentId);
     try {
       await onUpdateRentStatus(rent, nextStatus);
@@ -220,7 +230,7 @@ export function BorrowingRentalsSection({
       />
 
       <DataTable
-        rowKey={(r) => r.rentId || `${r.borrowerEmail || r.borrowerName}::${r.listingId}::${r.startDate}`}
+        rowKey={(r) => r.rentId}
         rows={filtered}
         emptyIcon={CalendarClock}
         emptyTitle="No rental records match"
@@ -260,44 +270,97 @@ export function BorrowingRentalsSection({
             render: (r) => <StatusBadge label={r.status} />,
           },
         ]}
-        renderActions={(r) => (
-          <>
-            {r.status === 'Pending' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleUpdateStatus(r, 'Active')}
-                  disabled={updatingRentId === r.rentId}
-                  className={`${styles.btnPrimary} ${styles.btnSm}`}
-                >
-                  <Check size={13} aria-hidden="true" />
-                  <span>Approve</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleUpdateStatus(r, 'Rejected')}
-                  disabled={updatingRentId === r.rentId}
-                  className={`${styles.btnDanger} ${styles.btnSm}`}
-                >
-                  <X size={13} aria-hidden="true" />
-                  <span>Reject</span>
-                </button>
-              </>
-            )}
-            {(r.status === 'Active' || r.status === 'Overdue') && (
-              <button
-                type="button"
-                onClick={() => handleUpdateStatus(r, 'Returned')}
-                disabled={updatingRentId === r.rentId}
-                className={`${styles.btnSecondary} ${styles.btnSm}`}
-              >
-                <RotateCcw size={13} aria-hidden="true" />
-                <span>Mark Returned</span>
-              </button>
-            )}
-          </>
-        )}
+        renderActions={(r) => {
+          const menuOpen =
+            statusMenu?.rentId === r.rentId;
+          const isBusy = updatingRentId === r.rentId;
+          const actions = actionsByStatus[r.status] || [];
+          if (actions.length === 0) {
+            return <span style={{ color: 'var(--text-muted)' }}>—</span>;
+          }
+          return (
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              disabled={isBusy}
+              onClick={(event) => {
+                if (menuOpen) {
+                  setStatusMenu(null);
+                  return;
+                }
+                const rect = event.currentTarget.getBoundingClientRect();
+                setStatusMenu({
+                  rentId: r.rentId,
+                  top: rect.bottom + 6,
+                  right: Math.max(12, window.innerWidth - rect.right),
+                });
+              }}
+              className={`${styles.btnSecondary} ${styles.btnSm}`}
+            >
+              <span>{isBusy ? 'Updating...' : 'Change Status'}</span>
+              <ChevronDown size={13} aria-hidden="true" />
+            </button>
+          );
+        }}
       />
+
+      {statusMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setStatusMenu(null)}
+            style={{ position: 'fixed', inset: 0, zIndex: 90 }}
+          >
+            <div
+              role="menu"
+              aria-label="Rental actions"
+              onClick={(event) => event.stopPropagation()}
+              style={{
+                position: 'fixed',
+                top: statusMenu.top,
+                right: statusMenu.right,
+                minWidth: '10rem',
+                padding: '0.35rem',
+                borderRadius: '14px',
+                border: '1px solid var(--border)',
+                background: 'var(--surface)',
+                boxShadow: 'var(--area-shadow-card-hover)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.15rem',
+              }}
+            >
+              {(() => {
+                const openRent = (Array.isArray(rents) ? rents : []).find(
+                  (rent) =>
+                    String(rent.rentId) === String(statusMenu.rentId)
+                );
+                if (!openRent) return null;
+                const actions = actionsByStatus[openRent.status] || [];
+                if (actions.length === 0) {
+                  return <span className={styles.menuItem}>No actions</span>;
+                }
+                return actions.map((action) => (
+                  <button
+                    key={action.nextStatus}
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
+                      handleUpdateStatus(openRent, action.nextStatus)
+                    }
+                    className={`${styles.menuItem} ${
+                      action.danger ? styles.menuItemDanger : ''
+                    }`}
+                  >
+                    {action.label}
+                  </button>
+                ));
+              })()}
+            </div>
+          </div>,
+          document.body
+        )}
 
       <FormDrawer
         open={drawerOpen}
