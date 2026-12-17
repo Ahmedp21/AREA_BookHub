@@ -103,7 +103,7 @@ namespace BookHub.Infrastructure.Repositories
             if (listing == null)
                 throw new KeyNotFoundException("Listing not found in your library.");
 
-            if (!listing.RentCapability || listing.RentPricePerWeek != 0)
+            if (!listing.RentCapability || listing.RentPricePerWeek <= 0)
                 throw new InvalidOperationException("This listing is not enabled for rentals.");
 
             if (listing.Status == "Unlisted" || listing.Status == "Paused")

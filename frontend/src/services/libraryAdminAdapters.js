@@ -1,3 +1,8 @@
+import {
+  LISTING_STATUSES,
+  normalizeListingStatus,
+} from '../utils/listingStatuses.js';
+
 function field(record, name) {
   if (!record) return undefined;
   const pascalName = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -24,37 +29,18 @@ function stringId(value) {
   return value == null ? '' : String(value);
 }
 
-function normalizeListingStatus(status) {
-  const value = String(status || '').trim();
-  const normalized = value.toLowerCase();
-  if (normalized === 'available' || normalized === 'active') return 'Active';
-  if (normalized === 'out of stock' || normalized === 'outofstock') {
-    return 'Out of Stock';
-  }
-  if (normalized === 'paused') return 'Paused';
-  if (normalized === 'unlisted' || normalized === 'not listed') return 'Not listed';
-  return value || 'Not listed';
-}
-
 function toApiListingStatus(status) {
-  const normalized = String(status || '').trim().toLowerCase();
-  if (normalized === 'available' || normalized === 'active') return 'Active';
-  if (normalized === 'out of stock' || normalized === 'outofstock') {
-    return 'Out of Stock';
-  }
-  if (normalized === 'paused') return 'Paused';
-  if (normalized === 'unlisted' || normalized === 'not listed') return 'Unlisted';
+  const normalized = normalizeListingStatus(status);
+  if (LISTING_STATUSES.includes(normalized)) return normalized;
   throw new Error('Unsupported listing status.');
 }
 
 function toCreateBookStatus(status, quantity) {
-  const normalized = String(status || '').trim().toLowerCase();
-  if (!normalized) return quantity > 0 ? 'Active' : 'Out of Stock';
-  if (normalized === 'available' || normalized === 'active') return 'Active';
-  if (normalized === 'out of stock' || normalized === 'outofstock') {
-    return 'Out of Stock';
+  if (!String(status || '').trim()) {
+    return quantity > 0 ? 'Active' : 'Out of Stock';
   }
-  if (normalized === 'unlisted') return 'Unlisted';
+  const normalized = normalizeListingStatus(status);
+  if (LISTING_STATUSES.includes(normalized)) return normalized;
   throw new Error('Unsupported book listing status.');
 }
 

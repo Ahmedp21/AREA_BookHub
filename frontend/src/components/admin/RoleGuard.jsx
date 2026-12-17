@@ -60,6 +60,8 @@ export default function RoleGuard({
   const { pathname, search, navigate } = useRouter();
 
   const currentRole = normalizeRole(user);
+  const hasLibraryAdminViewAs =
+    new URLSearchParams(search || '').get('viewAs')?.trim();
 
   useEffect(() => {
     if (!authReady) return;
@@ -85,9 +87,14 @@ export default function RoleGuard({
     return null;
   }
 
-  const isSystemAdminOversight =
+  const isLibraryAdminSystemAdminOversight =
     currentRole === ROLES.SYSTEM_ADMIN &&
-    (allowedRole === ROLES.LIBRARY_ADMIN || allowedRole === ROLES.HUB_ADMIN);
+    allowedRole === ROLES.LIBRARY_ADMIN &&
+    Boolean(hasLibraryAdminViewAs);
+  const isHubAdminSystemAdminOversight =
+    currentRole === ROLES.SYSTEM_ADMIN && allowedRole === ROLES.HUB_ADMIN;
+  const isSystemAdminOversight =
+    isLibraryAdminSystemAdminOversight || isHubAdminSystemAdminOversight;
 
   const hasRequiredHubType =
     !requiredHubType || getHubAdminType(user) === requiredHubType;
