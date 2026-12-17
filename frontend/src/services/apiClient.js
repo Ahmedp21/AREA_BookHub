@@ -6,6 +6,7 @@ import {
 } from '../config/roles.js';
 
 const API_SESSION_KEY = 'area_api_session_v1';
+const IMPERSONATOR_SESSION_KEY = 'area_impersonator_session_v1';
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const ENV_API_TOKEN = import.meta.env?.VITE_API_TOKEN || '';
 
@@ -32,8 +33,36 @@ function writeSession(session) {
   }
 }
 
+export function clearImpersonatorSession() {
+  try {
+    localStorage.removeItem(IMPERSONATOR_SESSION_KEY);
+  } catch {
+    // Ignore storage errors in restricted environments.
+  }
+}
+
+export function getImpersonatorSession() {
+  try {
+    const raw = localStorage.getItem(IMPERSONATOR_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.token) return null;
+    if (parsed.expiresAt) {
+      const expiresAt = new Date(parsed.expiresAt).getTime();
+      if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
+        clearImpersonatorSession();
+        return null;
+      }
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function clearApiSession() {
   writeSession(null);
+  clearImpersonatorSession();
 }
 
 export function getApiSession() {
@@ -366,4 +395,103 @@ export async function tryBackendRegister(
 
   const auth = await postAuth('/api/Auth/register', body, signal);
   return storeAuthSession(auth, { phone, hubAdminType });
+}
+
+export async function viewAsAdmin(
+  targetAdminId,
+  { returnPath = '/admin/library-admins', hubAdminType, signal } = {}
+) {
+  const id = String(targetAdminId || '').trim();
+  if (!id) {
+    throw new Error('The selected administrator record is missing its ID.');
+  }
+
+  const currentSession = getApiSession();
+  if (!currentSession?.token) {
+    throw new Error(
+      'A backend System Admin session is required. Sign in again to view as another admin.'
+    );
+  }
+
+  let auth;
+  try {
+    auth = await apiRequest(
+      `/api/Auth/view-as-admin/${encodeURIComponent(id)}`,
+      {
+        method: 'POST',
+        requireToken: true,
+        signal,
+      }
+    );
+  } catch (err) {
+    if (err?.status === 403) {
+      const forbidden = new Error(
+        'You are not authorized to view as another administrator.'
+      );
+      forbidden.status = 403;
+      forbidden.payload = err.payload;
+      throw forbidden;
+    }
+    if (err?.status === 404) {
+      const notFound = new Error('Target administrator was not found.');
+      notFound.status = 404;
+      notFound.payload = err.payload;
+      throw notFound;
+    }
+    throw err;
+  }
+
+  if (!auth?.token) {
+    throw new Error('The server returned an invalid authentication response.');
+  }
+
+  const targetName = auth.fullName || auth.email || 'Admin';
+  try {
+    localStorage.setItem(
+      IMPERSONATOR_SESSION_KEY,
+      JSON.stringify({
+        token: currentSession.token,
+        expiresAt: currentSession.expiresAt,
+        account: currentSession.account,
+        returnPath,
+        targetName,
+      })
+    );
+  } catch {
+    throw new Error('Could not save your System Admin session before switching.');
+  }
+
+  let account = storeAuthSession(auth, { hubAdminType });
+  if (account.role === ROLES.HUB_ADMIN && !hubAdminType) {
+    const resolvedHubType = await resolveHubAdminTypeFromBackend(signal);
+    if (resolvedHubType) {
+      account =
+        updateStoredApiAccount({ hubAdminType: resolvedHubType }) || {
+          ...account,
+          hubAdminType: resolvedHubType,
+        };
+    }
+  }
+
+  return { account, returnPath };
+}
+
+export function restoreImpersonatorSession() {
+  const saved = getImpersonatorSession();
+  if (!saved?.token || !saved?.account) {
+    clearApiSession();
+    return null;
+  }
+
+  writeSession({
+    token: saved.token,
+    expiresAt: saved.expiresAt,
+    account: saved.account,
+  });
+  clearImpersonatorSession();
+
+  return {
+    account: saved.account,
+    returnPath: saved.returnPath || '/admin/library-admins',
+  };
 }

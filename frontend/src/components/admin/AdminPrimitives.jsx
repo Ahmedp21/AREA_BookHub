@@ -115,6 +115,15 @@ export function Skeleton({ count = 4 }) {
   );
 }
 
+function buildYAxisTicks(maxVal) {
+  const top = Math.max(1, Math.ceil(Number(maxVal) || 0));
+  if (top === 1) {
+    return { top, ticks: [1, 0] };
+  }
+  const mid = Math.round(top / 2);
+  return { top, ticks: [...new Set([top, mid, 0])] };
+}
+
 export function ChartCard({
   title,
   subtitle,
@@ -127,7 +136,37 @@ export function ChartCard({
   const [hovered, setHovered] = useState(null);
   const rawId = useId();
   const safeId = rawId.replace(/:/g, '');
-  const maxVal = Math.max(1, ...data.map((d) => Number(d[dataKey] || 0)));
+  const rawMax = Math.max(0, ...data.map((d) => Number(d[dataKey] || 0)));
+  const { top: maxVal, ticks: yTicks } = buildYAxisTicks(rawMax);
+
+  if (!data || data.length === 0) {
+    return (
+      <section className={styles.card} aria-label={title}>
+        <div>
+          <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem', fontWeight: 700, color: 'var(--text)' }}>
+            {title}
+          </h3>
+          {subtitle && (
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              {subtitle}
+            </p>
+          )}
+        </div>
+        <div
+          className={styles.chartBox}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--text-muted)',
+            fontSize: '0.84rem',
+          }}
+        >
+          No data recorded for this period.
+        </div>
+      </section>
+    );
+  }
 
   if (variant === 'line') {
     const svgW = 600;
@@ -200,9 +239,9 @@ export function ChartCard({
               pointerEvents: 'none',
             }}
           >
-            {[1, 0.5, 0].map((ratio) => (
+            {yTicks.map((tickVal) => (
               <div
-                key={ratio}
+                key={tickVal}
                 style={{
                   borderBottom: '1px dashed var(--border)',
                   position: 'relative',
@@ -218,7 +257,7 @@ export function ChartCard({
                   }}
                 >
                   {prefix}
-                  {Math.round(maxVal * ratio)}
+                  {tickVal}
                 </span>
               </div>
             ))}
@@ -394,9 +433,9 @@ export function ChartCard({
             pointerEvents: 'none',
           }}
         >
-          {[1, 0.5, 0].map((ratio) => (
+          {yTicks.map((tickVal) => (
             <div
-              key={ratio}
+              key={tickVal}
               style={{
                 borderBottom: '1px dashed var(--border)',
                 position: 'relative',
@@ -412,7 +451,7 @@ export function ChartCard({
                 }}
               >
                 {prefix}
-                {Math.round(maxVal * ratio)}
+                {tickVal}
               </span>
             </div>
           ))}
