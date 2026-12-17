@@ -68,8 +68,11 @@ export const clientService = {
   },
 
   async getMyListings() {
-    const response = await clientRequest('/api/ClientAccount/my-listings');
-    return adaptClientListingsResponse(response);
+    const [response, publicBooks] = await Promise.all([
+      clientRequest('/api/ClientAccount/my-listings'),
+      apiRequest('/api/books', { auth: false }).catch(() => null),
+    ]);
+    return adaptClientListingsResponse(response, publicBooks);
   },
 
   async getMyBookings() {
@@ -80,6 +83,13 @@ export const clientService = {
   cancelHobbyBooking(bookingId) {
     const id = encodeURIComponent(bookingId);
     return clientRequest(`/api/ClientAccount/hobby-room-bookings/${id}/cancel`, {
+      method: 'PATCH',
+    });
+  },
+
+  cancelReadingSpaceBooking(bookingId) {
+    const id = encodeURIComponent(bookingId);
+    return clientRequest(`/api/ReadingSpaceAdmin/reservations/${id}/cancel`, {
       method: 'PATCH',
     });
   },

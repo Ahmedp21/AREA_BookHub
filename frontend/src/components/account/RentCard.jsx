@@ -180,27 +180,6 @@ export default function RentCard({ rent, compact = false }) {
               </Link>
             )}
 
-            {canRenewRent && !cancelling && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!isExpired) {
-                    navigate(
-                      `/books?tab=borrow&search=${encodeURIComponent(rent.title)}&listing=${encodeURIComponent(rent.listingId)}`
-                    );
-                    return;
-                  }
-                  setRenewError('');
-                  setWeeks(1);
-                  setRenewOpen(true);
-                }}
-                className={styles.secondaryBtn}
-              >
-                <RotateCw size={13} aria-hidden="true" />
-                <span>Renew</span>
-              </button>
-            )}
-
             {canCancelRent && (
               <button
                 type="button"
