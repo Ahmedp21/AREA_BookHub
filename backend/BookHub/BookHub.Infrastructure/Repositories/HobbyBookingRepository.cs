@@ -311,14 +311,15 @@ namespace BookHub.Infrastructure.Repositories
                     TimeOnly slotEnd = current.AddHours(1);
 
                     var alreadyBookedPlaces = await _context.Bookings
-                    .Where(b =>
-                        b.ListingId == request.ListingId &&
-                        b.Date == date &&
-                        b.StartTime < slotEnd &&
-                        b.EndTime > slotStart)
-                    .SumAsync(b => (int?)b.BookedPlaces) ?? 0;
+                     .Where(b =>
+                         b.ListingId == request.ListingId &&
+                         b.Date == date &&
+                         b.status == "Confirmed" &&
+                         b.StartTime < slotEnd &&
+                         b.EndTime > slotStart)
+                     .SumAsync(b => (int?)b.BookedPlaces) ?? 0;
 
-                    int availablePlaces = capacity - alreadyBookedPlaces;
+                    int availablePlaces = Math.Max(0, capacity - alreadyBookedPlaces);
 
                     AvailableRoomSlotDTO slot = new AvailableRoomSlotDTO();
                     slot.StartTime = slotStart;
