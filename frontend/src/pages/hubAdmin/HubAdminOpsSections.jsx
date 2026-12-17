@@ -62,6 +62,7 @@ function createSlotForm(hub, rooms, slot = null) {
   return {
     hubType: hubType,
     hubId: hub?.hubId || slot?.hubId || '',
+    hubName: hub?.hubName || slot?.hubName || '',
     roomId: roomId,
     type: slot?.type || defaultSlotType(hubType),
     date: slot?.date || new Date().toISOString().slice(0, 10),
@@ -89,6 +90,7 @@ function createBulkForm(hub, rooms) {
   return {
     hubType: hubType,
     hubId: hub?.hubId || '',
+    hubName: hub?.hubName || '',
     roomId: roomId,
     type: defaultSlotType(hubType),
     startDate: new Date().toISOString().slice(0, 10),
@@ -123,10 +125,20 @@ export function HubSchedulesSection({
   const [bulkForm, setBulkForm] = useState(() => createBulkForm(initialHub, rooms));
   const formIsReadingSpace = form.hubType === 'Reading Space';
   const bulkIsReadingSpace = bulkForm.hubType === 'Reading Space';
+  const formHubName =
+    hubs.find((hub) => hub.hubId === form.hubId)?.hubName || form.hubName || '';
+  const bulkHubName =
+    hubs.find((hub) => hub.hubId === bulkForm.hubId)?.hubName || bulkForm.hubName || '';
   const formRooms = rooms.filter((room) => room.hubId === form.hubId);
   const bulkRooms = rooms.filter((room) => room.hubId === bulkForm.hubId);
 
   const getRoomName = (id) => rooms.find((r) => r.roomId === id)?.name || 'Studio Desk';
+  const getSlotSpaceOrRoomName = (slot) =>
+    isReadingSpace
+      ? slot.hubName ||
+        hubs.find((hub) => hub.hubId === slot.hubId)?.hubName ||
+        getRoomName(slot.roomId)
+      : getRoomName(slot.roomId);
   const getHubTypeName = (hubType) =>
     HUB_TYPE_OPTIONS.find((type) => type.value === hubType)?.label || 'Hub';
   const priceOptions = useMemo(
@@ -158,7 +170,11 @@ export function HubSchedulesSection({
       const countValue = isReadingSpace ? slot.availablePlaces : slot.capacity;
       const values = [
         HUB_TYPE_OPTIONS.find((type) => type.value === slot.hubType)?.label || 'Hub',
-        resolveRoomName(slot.roomId),
+        slot.hubType === 'Reading Space'
+          ? slot.hubName ||
+            hubs.find((hub) => hub.hubId === slot.hubId)?.hubName ||
+            resolveRoomName(slot.roomId)
+          : resolveRoomName(slot.roomId),
         slot.type,
         slot.listingId,
         slot.date,
@@ -178,7 +194,7 @@ export function HubSchedulesSection({
             placesFilter)
       );
     });
-  }, [dateFilter, isReadingSpace, listedBookings, placesFilter, priceFilter, rooms, scheduleSearch]);
+  }, [dateFilter, hubs, isReadingSpace, listedBookings, placesFilter, priceFilter, rooms, scheduleSearch]);
 
   return (
     <div className={styles.pageStack}>
@@ -274,7 +290,7 @@ export function HubSchedulesSection({
             header: isReadingSpace ? 'Space' : 'Room',
             render: (s) => (
               <div>
-                <strong>{getRoomName(s.roomId)}</strong>
+                <strong>{getSlotSpaceOrRoomName(s)}</strong>
                 {isReadingSpace && (
                   <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     {s.type} · <code>{s.listingId}</code>
@@ -341,17 +357,21 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              disabled={!form.roomId}
+              disabled={formIsReadingSpace ? !form.hubId : !form.roomId}
               onClick={async () => {
                 const {
                   hubId: hubId,
                   hubType: _hubType,
+                  hubName: _hubName,
                   ...slotData
                 } = form;
                 await onSaveSlot(
                   hubId,
                   {
                     ...slotData,
+                    ...(formIsReadingSpace && !slotData.roomId && formHubName
+                      ? { roomName: formHubName }
+                      : {}),
                     availablePlaces: Number(
                       formIsReadingSpace
                         ? slotData.availablePlaces
@@ -371,38 +391,47 @@ export function HubSchedulesSection({
           </>
         }
       >
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>{formIsReadingSpace ? 'Space' : 'Room'}</span>
-          <select
-            value={form.roomId}
-            onChange={(e) => {
-              const roomId = e.target.value;
-              const selectedRoom = formRooms.find((room) => room.roomId === roomId);
-              setForm((current) => ({
-                ...current,
-                roomId,
-                ...(formIsReadingSpace
-                  ? {}
-                  : {
-                      availablePlaces: selectedRoom?.capacity ?? current.availablePlaces,
-                      capacity: selectedRoom?.capacity ?? current.capacity,
-                      price: selectedRoom?.pricePerHour ?? current.price,
-                    }),
-              }));
-            }}
-            className={styles.fieldControl}
-            required
-          >
-            <option value="" disabled>
-              Select a {formIsReadingSpace ? 'space' : 'room'} first
-            </option>
-            {formRooms.map((r) => (
-              <option key={r.roomId} value={r.roomId}>
-                {r.name}
+        {formIsReadingSpace ? (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Space</span>
+            <input
+              type="text"
+              value={formHubName}
+              readOnly
+              aria-readonly="true"
+              className={styles.fieldControl}
+            />
+          </label>
+        ) : (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Room</span>
+            <select
+              value={form.roomId}
+              onChange={(e) => {
+                const roomId = e.target.value;
+                const selectedRoom = formRooms.find((room) => room.roomId === roomId);
+                setForm((current) => ({
+                  ...current,
+                  roomId,
+                  availablePlaces: selectedRoom?.capacity ?? current.availablePlaces,
+                  capacity: selectedRoom?.capacity ?? current.capacity,
+                  price: selectedRoom?.pricePerHour ?? current.price,
+                }));
+              }}
+              className={styles.fieldControl}
+              required
+            >
+              <option value="" disabled>
+                Select a room first
               </option>
-            ))}
-          </select>
-        </label>
+              {formRooms.map((r) => (
+                <option key={r.roomId} value={r.roomId}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Date</span>
           <input
@@ -485,15 +514,19 @@ export function HubSchedulesSection({
             </button>
             <button
               type="button"
-              disabled={!bulkForm.roomId}
+              disabled={bulkIsReadingSpace ? !bulkForm.hubId : !bulkForm.roomId}
               onClick={async () => {
                 const {
                   hubId: hubId,
                   hubType: _hubType,
+                  hubName: _hubName,
                   ...slotData
                 } = bulkForm;
                 await onBulkCreate(hubId, {
                   ...slotData,
+                  ...(bulkIsReadingSpace && !slotData.roomId && bulkHubName
+                    ? { roomName: bulkHubName }
+                    : {}),
                   daysCount: Math.max(1, Math.min(14, Number(bulkForm.daysCount))),
                   availablePlaces: Number(
                     bulkIsReadingSpace
@@ -512,38 +545,47 @@ export function HubSchedulesSection({
           </>
         }
       >
-        <label className={styles.field}>
-          <span className={styles.fieldLabel}>{bulkIsReadingSpace ? 'Space' : 'Room'}</span>
-          <select
-            value={bulkForm.roomId}
-            onChange={(e) => {
-              const roomId = e.target.value;
-              const selectedRoom = bulkRooms.find((room) => room.roomId === roomId);
-              setBulkForm((current) => ({
-                ...current,
-                roomId,
-                ...(bulkIsReadingSpace
-                  ? {}
-                  : {
-                      availablePlaces: selectedRoom?.capacity ?? current.availablePlaces,
-                      capacity: selectedRoom?.capacity ?? current.capacity,
-                      price: selectedRoom?.pricePerHour ?? current.price,
-                    }),
-              }));
-            }}
-            className={styles.fieldControl}
-            required
-          >
-            <option value="" disabled>
-              Select a {bulkIsReadingSpace ? 'space' : 'room'} first
-            </option>
-            {bulkRooms.map((r) => (
-              <option key={r.roomId} value={r.roomId}>
-                {r.name}
+        {bulkIsReadingSpace ? (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Space</span>
+            <input
+              type="text"
+              value={bulkHubName}
+              readOnly
+              aria-readonly="true"
+              className={styles.fieldControl}
+            />
+          </label>
+        ) : (
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>Room</span>
+            <select
+              value={bulkForm.roomId}
+              onChange={(e) => {
+                const roomId = e.target.value;
+                const selectedRoom = bulkRooms.find((room) => room.roomId === roomId);
+                setBulkForm((current) => ({
+                  ...current,
+                  roomId,
+                  availablePlaces: selectedRoom?.capacity ?? current.availablePlaces,
+                  capacity: selectedRoom?.capacity ?? current.capacity,
+                  price: selectedRoom?.pricePerHour ?? current.price,
+                }));
+              }}
+              className={styles.fieldControl}
+              required
+            >
+              <option value="" disabled>
+                Select a room first
               </option>
-            ))}
-          </select>
-        </label>
+              {bulkRooms.map((r) => (
+                <option key={r.roomId} value={r.roomId}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className={styles.twoCol}>
           <label className={styles.field}>
             <span className={styles.fieldLabel}>Starting Date</span>
