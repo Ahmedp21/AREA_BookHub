@@ -11,5 +11,8 @@ namespace BookHub.Core.ServiceContracts
     {
         Task<AuthResponseDto> RegisterAsync(RegisterRequestDto dto);
         Task<AuthResponseDto> LoginAsync(LoginRequestDto dto);
+
+        Task<AuthResponseDto> ImpersonateAsync(Guid targetAdminId, string systemAdminId);
+
     }
 }

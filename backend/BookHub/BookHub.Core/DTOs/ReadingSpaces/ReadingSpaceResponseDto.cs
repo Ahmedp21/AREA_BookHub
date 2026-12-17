@@ -16,5 +16,6 @@ namespace BookHub.Core.DTOs.ReadingSpaces
         public int Capacity { get; set; }
         public List<string> Locations { get; set; } = new();
         public List<SeatingOptionDto> SeatingOptions { get; set; } = new();
+        public List<DateOnly> AvailableDates { get; set; } = new();
     }
 }

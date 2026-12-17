@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace BookHub.API.Controllers
 {
-    [Authorize(Roles = "ReadingSpaceAdmin,SystemAdmin")]
+    [Authorize(Roles = "HubAdmin,SystemAdmin")]
     [Route("api/[controller]")]
     [ApiController]
     public class ReadingSpaceAdminController : ControllerBase
@@ -146,7 +146,7 @@ namespace BookHub.API.Controllers
 
         // reading space settings 
 
-        [HttpGet("settings")]
+        [HttpGet("reading-space-settings")]
         [ProducesResponseType(typeof(ReadingSpaceSettingsResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -168,7 +168,7 @@ namespace BookHub.API.Controllers
             }
         }
 
-        [HttpPut("settings")]
+        [HttpPut("reading-space-settings/update")]
         [ProducesResponseType(typeof(ReadingSpaceSettingsResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
