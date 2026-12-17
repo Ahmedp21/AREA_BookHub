@@ -30,8 +30,7 @@ namespace BookHub.Core.DTOs.Auth
 
         public string? Phone { get; set; } 
         public string? VenueName { get; set; }
-        public string? Address { get; set; }
-        public string? OpeningHours { get; set; }
+        public List<string>? Locations { get; set; } = new(); public string? OpeningHours { get; set; }
         public string? VenueType { get; set; }
         public string? VerificationNotes { get; set; }
 

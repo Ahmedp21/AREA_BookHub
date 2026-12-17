@@ -21,6 +21,11 @@ namespace BookHub.Infrastructure.Repositories
         }
         async Task IAuthRepository.AddUserRoleProfileAsync(Guid userId, string normalizedRole, RegisterRequestDto dto)
         {
+            var cleanedLocations = dto.Locations?
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .Select(l => l.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? new List<string>();
 
             if (normalizedRole == "Client")
             {
@@ -45,23 +50,25 @@ namespace BookHub.Infrastructure.Repositories
                     {
                         HubAdminId = userId
                     },
-                    HubLocations = new List<HubLocation>
+                    HubLocations = cleanedLocations.Select(loc => new HubLocation
                     {
-                        new HubLocation
-                        {
-                            Location = dto.Address!.Trim()
-                        }
-                    }
+                        Location = loc
+                    }).ToList()
                 };
 
-                if (!string.IsNullOrWhiteSpace(dto.VenueType) &&
-                    dto.VenueType.Trim().ToLower() == "reading space")
+                var venueType = dto.VenueType?.Trim().ToLower() ?? string.Empty;
+
+                if (venueType is "reading_space")
                 {
                     hub.ReadingSpaceHub = new ReadingSpaceHub();
                 }
-                else
+                else if (venueType is "hobby_hub")
                 {
                     hub.HobbyHub = new HobbyHub();
+                }
+                else
+                {
+                    throw new InvalidOperationException("Invalid venue type. Allowed values: 'Reading Space Admin' or 'Hobby Hub Admin'.");
                 }
 
                 _context.Hubs.Add(hub);
@@ -82,13 +89,10 @@ namespace BookHub.Infrastructure.Repositories
                     {
                         LibraryAdminId = userId
                     },
-                    LibraryLocations = new List<LibraryLocation>
+                    LibraryLocations = cleanedLocations.Select(loc => new LibraryLocation
                     {
-                        new LibraryLocation
-                        {
-                            LibraryLocation1 = dto.Address!.Trim()
-                        }
-                    }
+                        LibraryLocation1 = loc
+                    }).ToList()
                 });
             }
 

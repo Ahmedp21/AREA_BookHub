@@ -1,0 +1,34 @@
+﻿using BookHub.Core.DTOs.Library_Admin.Profile;
+using BookHub.Core.DTOs.Reading_Space_Admin;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace BookHub.Core.Domain.RepositoryContracts
+{
+    public interface IReadingSpaceAdminRepository
+    {     
+            Task<ReadingSpaceAdminProfileResponseDto> GetProfileAsync(Guid readingSpaceAdminId);
+            Task<ReadingSpaceAdminProfileResponseDto> UpdateReadingSpaceDetailsAsync(Guid readingSpaceAdminId, UpdateReadingSpaceDetailsRequestDto dto);
+            Task<ReadingSpaceAdminProfileResponseDto> UpdateAdminDetailsAsync(Guid readingSpaceAdminId, UpdateAdminDetailsRequestDto dto);
+
+        // reading space settings
+
+            Task<ReadingSpaceSettingsResponseDto> GetSettingsAsync(Guid readingSpaceAdminId);
+            Task<ReadingSpaceSettingsResponseDto> UpdateSettingsAsync(Guid readingSpaceAdminId, UpdateReadingSpaceSettingsRequestDto dto);
+
+        // overview 
+
+        Task<ReadingSpaceOverviewResponseDto> GetOverviewAsync(Guid readingSpaceAdminId);
+
+
+        // reservations 
+
+        // جوه IReadingSpaceAdminRepository
+        Task<List<ReadingSpaceReservationResponseDto>> GetReservationsAsync(Guid readingSpaceAdminId);
+        Task<ReadingSpaceReservationResponseDto> CancelReservationAsync(Guid readingSpaceAdminId, int bookingId);
+
+    }
+}
