@@ -65,13 +65,64 @@ function writeListingUiMetadata(listingId, payload) {
   if (listingId === undefined || listingId === null) return;
   try {
     const overlay = readListingUiOverlay();
-    const previous = overlay[String(listingId)] || {};
-    overlay[String(listingId)] = {
+    const key = String(listingId);
+    const previous = overlay[key] || {};
+    const normalizedDate =
+      payload.date !== undefined ? toDateString(payload.date) : previous.date;
+    overlay[key] = {
       ...previous,
+      hubId:
+        payload.hubId !== undefined && payload.hubId !== null
+          ? String(payload.hubId)
+          : previous.hubId,
+      roomName:
+        payload.roomName !== undefined
+          ? String(payload.roomName || '').trim()
+          : payload.roomId !== undefined
+            ? String(payload.roomId || '').trim()
+            : previous.roomName,
+      date: normalizedDate,
+      isClosed:
+        payload.isClosed !== undefined
+          ? Boolean(payload.isClosed)
+          : payload.status !== undefined
+            ? payload.status === 'Closed'
+            : previous.isClosed ?? false,
       type: payload.type ?? previous.type,
       startTime: payload.startTime ?? previous.startTime,
       endTime: payload.endTime ?? previous.endTime,
     };
+    localStorage.setItem(LISTING_UI_KEY, JSON.stringify(overlay));
+  } catch {
+    // Optional GUI-only metadata; ignore storage errors.
+  }
+}
+
+function syncHubListingSchedulesToOverlay(hubId, listings) {
+  if (hubId === undefined || hubId === null || !Array.isArray(listings)) return;
+  try {
+    const overlay = readListingUiOverlay();
+    const targetHubId = String(hubId);
+    // Replace prior cached schedule rows for this hub with the authoritative API list.
+    Object.keys(overlay).forEach((key) => {
+      if (String(overlay[key]?.hubId ?? '') === targetHubId) {
+        delete overlay[key];
+      }
+    });
+    listings.forEach((listing) => {
+      const id = String(listing.listingId);
+      const prev = overlay[id] || {};
+      overlay[id] = {
+        ...prev,
+        hubId: String(listing.hubId ?? targetHubId),
+        roomName: String(listing.roomName ?? listing.roomId ?? prev.roomName ?? '').trim(),
+        date: toDateString(listing.date),
+        isClosed: Boolean(listing.isClosed),
+        type: listing.type ?? prev.type,
+        startTime: listing.startTime ?? prev.startTime,
+        endTime: listing.endTime ?? prev.endTime,
+      };
+    });
     localStorage.setItem(LISTING_UI_KEY, JSON.stringify(overlay));
   } catch {
     // Optional GUI-only metadata; ignore storage errors.
@@ -546,6 +597,7 @@ async function loadApiDashboard(activeHubId, requiredHubType) {
       isClosed,
     };
   });
+  syncHubListingSchedulesToOverlay(hub.hubId, listedBookings);
 
   const cancelledBookingIds = readCancelledBookingIds();
   const overviewCalendar = Array.isArray(overviewRaw?.upcomingCalendarBookings)
@@ -1608,7 +1660,7 @@ export const hubAdminService = {
             },
           }
         );
-        writeListingUiMetadata(existingId, payload);
+        writeListingUiMetadata(existingId, { ...payload, hubId, roomName });
         return true;
       }
       const response = await apiRequest(
@@ -1628,7 +1680,7 @@ export const hubAdminService = {
           ? response
           : response?.listingId ?? response?.id;
       if (listingId !== undefined && listingId !== null) {
-        writeListingUiMetadata(listingId, payload);
+        writeListingUiMetadata(listingId, { ...payload, hubId, roomName, isClosed: false });
       }
       return true;
     }
@@ -1718,7 +1770,15 @@ export const hubAdminService = {
               ? response
               : response?.listingId ?? response?.id;
           if (listingId !== undefined && listingId !== null) {
-            writeListingUiMetadata(listingId, { type, startTime, endTime });
+            writeListingUiMetadata(listingId, {
+              hubId,
+              roomName,
+              date,
+              isClosed: false,
+              type,
+              startTime,
+              endTime,
+            });
           }
           created.push({
             listingId: String(listingId ?? ''),
@@ -1790,6 +1850,7 @@ export const hubAdminService = {
         `/api/HubAdmin/listings/${encodeURIComponent(listingId)}/${action}`,
         { method: 'PATCH' }
       );
+      writeListingUiMetadata(listingId, { isClosed: action === 'close' });
       return true;
     }
     await delay(110);

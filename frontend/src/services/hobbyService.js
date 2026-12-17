@@ -9,10 +9,18 @@ import {
 import { formatDateShort } from '../utils/clock.js';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation.js';
 import { apiRequest, getApiToken } from './apiClient.js';
+import {
+  collectScheduledDateStrings,
+  getOpenDatesForListing,
+  normalizeIsoDate,
+  resolveListingIdForDate,
+  toIsoDateString,
+} from '../utils/hobbySchedule.js';
 import { parseOpeningHoursRange, venueRegistry } from './venueRegistry.js';
 
 const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
 const HUB_ADMIN_DB_KEY = 'area_hub_admin_db_v1';
+const LISTING_UI_KEY = 'area_hub_admin_listing_ui_v1';
 
 let apiCatalog = null;
 
@@ -25,24 +33,15 @@ function readHubAdminDbSafe() {
   }
 }
 
-function toIsoDateString(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function normalizeIsoDate(value) {
-  if (!value) return '';
-  const text = String(value).trim();
-  const match = text.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (match) {
-    // SQL Server DateOnly defaults (0001-01-01) mean "no scheduled date".
-    return Number(match[1].slice(0, 4)) >= 1900 ? match[1] : '';
+function readListingScheduleOverlaySafe() {
+  try {
+    const raw = localStorage.getItem(LISTING_UI_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
   }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime()) || parsed.getFullYear() < 1900) return '';
-  return toIsoDateString(parsed);
 }
 
 const delay = (ms = 140) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -166,26 +165,6 @@ function parseClosedWeekdays(openingHours, fallback = []) {
     if (!isOpen) closed.push(day);
   }
   return closed;
-}
-
-function collectScheduledDateStrings(listing) {
-  const dates = new Set();
-  const addDate = (value) => {
-    if (Array.isArray(value)) {
-      value.forEach(addDate);
-      return;
-    }
-    const iso = normalizeIsoDate(value);
-    if (iso) dates.add(iso);
-  };
-  if (!listing) return dates;
-
-  addDate(listing.date);
-  addDate(listing.listingDate);
-  addDate(listing.scheduledDates);
-  addDate(listing.availableDates);
-  addDate(listing.dates);
-  return dates;
 }
 
 function categoryIconForName(name) {
@@ -359,7 +338,22 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
   };
 
   const rooms = [];
-  const listings = [];
+  const listingsByRoom = new Map();
+  const todayIso = toIsoDateString(new Date());
+  const scheduleOverlay = readListingScheduleOverlaySafe();
+  const adminDb = readHubAdminDbSafe();
+
+  const overlayEntriesForHub = Object.entries(scheduleOverlay)
+    .map(([id, meta]) => ({ id, ...(meta || {}) }))
+    .filter((entry) => String(entry.hubId ?? '') === String(hub.hubId));
+  const localDbEntriesForHub = Array.isArray(adminDb?.listedBookings)
+    ? adminDb.listedBookings.filter(
+        (entry) => String(entry.hubId ?? '') === String(hub.hubId)
+      )
+    : [];
+  const hubHasCachedSchedules =
+    overlayEntriesForHub.some((entry) => normalizeIsoDate(entry.date)) ||
+    localDbEntriesForHub.some((entry) => normalizeIsoDate(entry.date));
 
   rawRooms.forEach((rawRoom) => {
     const listingId = toPositiveInt(readField(rawRoom, 'listingId'));
@@ -377,55 +371,114 @@ function mapApiRooms(rawRooms, hub, localSnapshot) {
       readField(rawRoom, 'availablePlaces'),
       0
     );
-    const localListing = findLocalListing(roomName);
-    const roomId = String(listingId);
+    const cachedMeta = scheduleOverlay[String(listingId)];
+    const rawDate = normalizeIsoDate(
+      readField(rawRoom, 'date') ??
+        readField(rawRoom, 'listingDate') ??
+        readField(rawRoom, 'scheduledDate') ??
+        (!cachedMeta?.isClosed ? cachedMeta?.date : '')
+    );
+    const extraDates = [
+      ...(Array.isArray(readField(rawRoom, 'scheduledDates'))
+        ? readField(rawRoom, 'scheduledDates')
+        : []),
+      ...(Array.isArray(readField(rawRoom, 'availableDates'))
+        ? readField(rawRoom, 'availableDates')
+        : []),
+    ]
+      .map(normalizeIsoDate)
+      .filter(Boolean);
+    const hasRowSchedule =
+      rawDate !== '' ||
+      extraDates.length > 0 ||
+      Boolean(cachedMeta && cachedMeta.date) ||
+      hubHasCachedSchedules;
+    const rowDates = Array.from(
+      new Set([rawDate, ...extraDates].filter(Boolean))
+    );
+
+    const roomKey = normalized(roomName) || String(listingId);
+    const existing = listingsByRoom.get(roomKey);
+    if (!existing) {
+      const localListing = findLocalListing(roomName);
+      const listingIdByDate = {};
+      rowDates.forEach((iso) => {
+        listingIdByDate[iso] = String(listingId);
+      });
+      listingsByRoom.set(roomKey, {
+        listingId: String(listingId),
+        roomId: String(listingId),
+        hubId: hub.hubId,
+        roomName,
+        capacity,
+        pricePerHour,
+        availablePlaces,
+        localListing,
+        hasScheduleMetadata: hasRowSchedule,
+        scheduledDates: [...rowDates],
+        listingIdByDate,
+      });
+      return;
+    }
+
+    existing.capacity = Math.max(existing.capacity, capacity);
+    existing.availablePlaces = Math.max(existing.availablePlaces, availablePlaces);
+    if (pricePerHour > 0) existing.pricePerHour = pricePerHour;
+    if (hasRowSchedule) existing.hasScheduleMetadata = true;
+    rowDates.forEach((iso) => {
+      if (!existing.scheduledDates.includes(iso)) {
+        existing.scheduledDates.push(iso);
+      }
+      if (!existing.listingIdByDate[iso]) {
+        existing.listingIdByDate[iso] = String(listingId);
+      }
+    });
+  });
+
+  const listings = [];
+  listingsByRoom.forEach((entry) => {
+    const sortedDates = entry.scheduledDates.slice().sort();
+    const firstUpcomingDate =
+      sortedDates.find((iso) => iso >= todayIso) || sortedDates[0] || '';
+    const primaryId =
+      (firstUpcomingDate && entry.listingIdByDate[firstUpcomingDate]) ||
+      entry.listingId;
 
     rooms.push({
-      roomId,
-      listingId: roomId,
+      roomId: entry.roomId,
+      listingId: primaryId,
       hubId: hub.hubId,
-      name: roomName,
-      capacity,
-      pricePerHour,
-      availablePlaces,
+      name: entry.roomName,
+      capacity: entry.capacity,
+      pricePerHour: entry.pricePerHour,
+      availablePlaces: entry.availablePlaces,
       hubName: hub.hubName,
     });
 
     listings.push({
-      listingId: roomId,
+      listingId: primaryId,
       hubId: hub.hubId,
-      roomId,
-      type: localListing?.type || 'Studio Room',
-      availablePlaces,
-      pricePerHour,
+      roomId: entry.roomId,
+      source: 'api',
+      hasScheduleMetadata: entry.hasScheduleMetadata,
+      type: entry.localListing?.type || 'Studio Room',
+      availablePlaces: entry.availablePlaces,
+      pricePerHour: entry.pricePerHour,
       description:
-        localListing?.description ||
-        `Bookable studio room (${roomName}) at ${hub.hubName}.`,
-      hobbyCategoryIds: localListing?.hobbyCategoryIds?.length
-        ? localListing.hobbyCategoryIds
+        entry.localListing?.description ||
+        `Bookable studio room (${entry.roomName}) at ${hub.hubName}.`,
+      hobbyCategoryIds: entry.localListing?.hobbyCategoryIds?.length
+        ? entry.localListing.hobbyCategoryIds
         : hub.hobbyCategoryIds,
-      roomName,
-      roomCapacity: capacity,
+      roomName: entry.roomName,
+      roomCapacity: entry.capacity,
       hubName: hub.hubName,
       hubLocation: hub.location,
       hubPhone: hub.phone,
       openingHours: hub.openingHours,
-      date:
-        normalizeIsoDate(
-          readField(rawRoom, 'date') ??
-            readField(rawRoom, 'listingDate') ??
-            readField(rawRoom, 'scheduledDate')
-        ) || undefined,
-      scheduledDates: [
-        ...(Array.isArray(readField(rawRoom, 'scheduledDates'))
-          ? readField(rawRoom, 'scheduledDates')
-          : []),
-        ...(Array.isArray(readField(rawRoom, 'availableDates'))
-          ? readField(rawRoom, 'availableDates')
-          : []),
-      ]
-        .map(normalizeIsoDate)
-        .filter(Boolean),
+      date: firstUpcomingDate || undefined,
+      scheduledDates: sortedDates,
+      listingIdByDate: entry.listingIdByDate,
     });
   });
 
@@ -685,11 +738,11 @@ async function fetchApiAvailabilitySnapshot({
   startHour = 10,
   durationHours = 2,
 }) {
-  const rawSlots = await fetchApiRoomSlots(listingId, dateStr);
-
   const listing = hobbyService
     .getListedBookings()
     .find((item) => String(item.listingId) === String(listingId));
+  const resolvedListingId = resolveListingIdForDate(listing, dateStr) ?? listingId;
+  const rawSlots = await fetchApiRoomSlots(resolvedListingId, dateStr);
   const totalPlaces = toFiniteNumber(
     listing?.roomCapacity ?? listing?.availablePlaces,
     toFiniteNumber(listing?.availablePlaces, 0)
@@ -891,7 +944,8 @@ async function createApiHobbyBooking(
   },
   { listing, hub, room }
 ) {
-  const apiListingId = toPositiveInt(listingId);
+  const effectiveListingId = resolveListingIdForDate(listing, dateStr) ?? listingId;
+  const apiListingId = toPositiveInt(effectiveListingId);
   const apiHubId = toPositiveInt(hub?.apiHubId ?? hub?.hubId ?? listing?.hubId);
   if (!apiListingId || !apiHubId) {
     throw new Error('The selected room listing does not have valid backend identifiers.');
@@ -1135,27 +1189,34 @@ export const hobbyService = {
       (item) => String(item.hubId) === String(listing.hubId)
     );
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayIso = toIsoDateString(today);
-
-    const explicitDates = Array.from(collectScheduledDateStrings(listing));
-    if (explicitDates.length > 0) {
-      return explicitDates
-        .filter((iso) => iso >= todayIso)
-        .sort()
-        .slice(0, 60)
-        .map((iso) => new Date(`${iso}T00:00:00`));
+    const candidateDays = getOpenDatesForListing(listing, hub, { days });
+    const explicitDates = collectScheduledDateStrings(listing);
+    if (
+      !apiCatalog ||
+      listing.hasScheduleMetadata ||
+      explicitDates.size > 0 ||
+      candidateDays.length === 0
+    ) {
+      return candidateDays;
     }
 
-    const closedWeekdays = hub?.closedWeekdays || [];
-    const openDays = [];
-    for (let offset = 0; offset < days; offset += 1) {
-      const d = new Date(today);
-      d.setDate(today.getDate() + offset);
-      if (!closedWeekdays.includes(d.getDay())) openDays.push(d);
-    }
-    return openDays;
+    // Check existing /api/HobbyHub/rooms/available-slots endpoint across upcoming
+    // dates so days with no returned slots (e.g. closed weekdays) are closed.
+    const slotChecks = await Promise.all(
+      candidateDays.map(async (day) => {
+        const iso = toIsoDateString(day);
+        try {
+          const slots = await fetchApiRoomSlots(
+            resolveListingIdForDate(listing, iso) ?? listing.listingId,
+            iso
+          );
+          return slots.length > 0 ? day : null;
+        } catch {
+          return day;
+        }
+      })
+    );
+    return slotChecks.filter(Boolean);
   },
 
   /**
