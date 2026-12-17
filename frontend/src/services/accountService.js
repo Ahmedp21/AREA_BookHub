@@ -20,8 +20,10 @@ import {
   clearApiSession,
   getStoredApiAccount,
   isApiSessionActive,
+  restoreImpersonatorSession,
   tryBackendLogin,
   tryBackendRegister,
+  viewAsAdmin as apiViewAsAdmin,
 } from './apiClient.js';
 import { clientService } from './clientService.js';
 
@@ -1150,6 +1152,24 @@ export const accountService = {
     await delay(100);
     clearApiSession();
     saveSessionEmail('');
+  },
+
+  async impersonateAdmin(targetAdminId, options = {}) {
+    const result = await apiViewAsAdmin(targetAdminId, options);
+    if (result?.account?.email) {
+      saveSessionEmail(result.account.email.trim().toLowerCase());
+    }
+    return result;
+  },
+
+  restoreSystemAdminSession() {
+    const restored = restoreImpersonatorSession();
+    if (!restored?.account?.email) {
+      saveSessionEmail('');
+      return null;
+    }
+    saveSessionEmail(restored.account.email.trim().toLowerCase());
+    return restored;
   },
 
   async getAccountDashboard(email, { simulateError = false } = {}) {

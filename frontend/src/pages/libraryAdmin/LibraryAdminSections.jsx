@@ -50,12 +50,25 @@ export function LibraryOverviewSection({ data, onNavigate }) {
       .filter((r) => r.status !== 'Rejected')
       .reduce((s, r) => s + Number(r.totalPrice || 0), 0);
 
-  const lowStock = listings
-    .filter((l) => l.quantity <= 2)
-    .map((l) => ({
-      ...l,
-      title: books.find((b) => b.bookId === l.bookId)?.title || l.bookId,
-    }));
+  const hasApiStockAlerts = Array.isArray(data.stockAlerts);
+  const lowStock = hasApiStockAlerts
+    ? data.stockAlerts.map((alert) => ({
+        listingId: alert.listedBookId,
+        title: alert.title || alert.bookTitle || alert.listedBookId,
+        quantity: Number(alert.quantity || 0),
+        status: alert.status,
+      }))
+    : listings
+        .filter((l) => l.quantity <= 2)
+        .map((l) => ({
+          ...l,
+          title: books.find((b) => b.bookId === l.bookId)?.title || l.bookId,
+        }));
+  const hasNoListingsAtAll =
+    overview !== undefined
+      ? Number(overview?.activeListingsCount || 0) === 0 &&
+        Number(overview?.totalTitles || 0) === 0
+      : listings.length === 0;
 
   return (
     <div className={styles.pageStack}>
@@ -112,7 +125,7 @@ export function LibraryOverviewSection({ data, onNavigate }) {
               Manage Listings
             </button>
           </div>
-          {listings.length === 0 ? (
+          {hasNoListingsAtAll ? (
             <p className={styles.pageSub}>
               No branch listings published yet — open <strong>Listings</strong> or <strong>Book Catalog</strong> to add your first title.
             </p>
@@ -140,7 +153,7 @@ export function LibraryOverviewSection({ data, onNavigate }) {
                       {item.listingId} · {item.quantity} left
                     </p>
                   </div>
-                  <StatusBadge label={item.quantity === 0 ? 'Out of Stock' : 'Low Stock'} />
+                  <StatusBadge label={item.status || (item.quantity === 0 ? 'Out of Stock' : 'Low Stock')} />
                 </div>
               ))}
             </div>
