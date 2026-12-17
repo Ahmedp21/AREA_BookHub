@@ -293,6 +293,44 @@ export async function tryBackendLogin(email, password, { signal } = {}) {
   return account;
 }
 
+export function buildRegisterPayload({
+  name,
+  email,
+  phone = '',
+  password,
+  confirmPassword = password,
+  userType = ROLES.CLIENT,
+  venueName,
+  address,
+  locations,
+  openingHours,
+  venueType,
+  verificationNotes,
+} = {}) {
+  const body = {
+    userType,
+    fullName: name,
+    email,
+    password,
+    confirmPassword,
+  };
+
+  const resolvedLocations = Array.isArray(locations)
+    ? locations.map((loc) => String(loc || '').trim()).filter(Boolean)
+    : typeof address === 'string' && address.trim()
+      ? [address.trim()]
+      : undefined;
+
+  if (phone) body.phone = phone;
+  if (venueName !== undefined) body.venueName = venueName;
+  if (resolvedLocations !== undefined) body.locations = resolvedLocations;
+  if (openingHours !== undefined) body.openingHours = openingHours;
+  if (venueType !== undefined) body.venueType = venueType;
+  if (verificationNotes !== undefined) body.verificationNotes = verificationNotes;
+
+  return body;
+}
+
 export async function tryBackendRegister(
   {
     name,
@@ -303,6 +341,7 @@ export async function tryBackendRegister(
     userType = ROLES.CLIENT,
     venueName,
     address,
+    locations,
     openingHours,
     venueType,
     verificationNotes,
@@ -310,20 +349,20 @@ export async function tryBackendRegister(
   } = {},
   { signal } = {}
 ) {
-  const body = {
-    userType,
-    fullName: name,
+  const body = buildRegisterPayload({
+    name,
     email,
+    phone,
     password,
     confirmPassword,
-  };
-
-  if (phone) body.phone = phone;
-  if (venueName !== undefined) body.venueName = venueName;
-  if (address !== undefined) body.address = address;
-  if (openingHours !== undefined) body.openingHours = openingHours;
-  if (venueType !== undefined) body.venueType = venueType;
-  if (verificationNotes !== undefined) body.verificationNotes = verificationNotes;
+    userType,
+    venueName,
+    address,
+    locations,
+    openingHours,
+    venueType,
+    verificationNotes,
+  });
 
   const auth = await postAuth('/api/Auth/register', body, signal);
   return storeAuthSession(auth, { phone, hubAdminType });

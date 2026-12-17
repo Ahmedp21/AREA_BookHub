@@ -179,6 +179,7 @@ export default function AdminPortalAuthSection({
     setVenueName('');
     setVenueLocations(['', '']);
     setApplyErrors({});
+    setApplyStatusErr('');
   };
 
   return (
