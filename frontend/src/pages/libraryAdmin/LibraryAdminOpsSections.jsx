@@ -17,6 +17,14 @@ import {
   StatusBadge,
 } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import {
+  DetailedReport,
+  ManagerialReport,
+  formatMoney,
+  formatNumber,
+  groupRows,
+  summarize,
+} from '../../components/admin/ReportsKit';
 
 function downloadCsv(filename, headers, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -724,12 +732,194 @@ export function OrdersTransactionsSection({
 export function LibraryReportsSection({ data }) {
   const { books, listings, rents, orders } = data;
 
+  const report = useMemo(() => {
+    const listingPrice = (l) => Number(l.price ?? 0);
+    const listingQty = (l) => Number(l.quantity ?? 0);
+    const orderValue = (o) => Number(o.transaction?.totalPrice ?? o.totalPrice ?? 0);
+    const rentValue = (r) => Number(r.totalPrice ?? 0);
+    const bookById = new Map(books.map((b) => [b.bookId, b]));
+    const listingType = (l) =>
+      bookById.get(l.bookId)?.digitalOrPhysical || l.digitalOrPhysical || 'Physical';
+
+    const priceStats = summarize(listings.map(listingPrice));
+    const qtyStats = summarize(listings.map(listingQty));
+    const salesStats = summarize(orders.map(orderValue));
+    const rentStats = summarize(rents.map(rentValue));
+    const totalCopies = listings.reduce((sum, l) => sum + listingQty(l), 0);
+    const digitalCount = listings.filter((l) => listingType(l) === 'Digital').length;
+
+    const listingRows = (keyFn) =>
+      [...groupRows(listings, keyFn).entries()].map(([dimension, rows]) => {
+        const price = summarize(rows.map(listingPrice));
+        return {
+          dimension,
+          count: rows.length,
+          copies: rows.reduce((s, l) => s + listingQty(l), 0),
+          avgPrice: price.avg,
+          minPrice: price.min,
+          maxPrice: price.max,
+        };
+      });
+
+    const amountRows = (rows, valueFn, keyFn) =>
+      [...groupRows(rows, keyFn).entries()].map(([dimension, group]) => {
+        const v = summarize(group.map(valueFn));
+        return { dimension, count: group.length, revenue: v.sum, avgValue: v.avg };
+      });
+
+    const listingColumns = (dimensionHeader) => [
+      { key: 'dimension', header: dimensionHeader, sortValue: (r) => r.dimension },
+      { key: 'count', header: 'Listings', align: 'right', sortValue: (r) => r.count },
+      { key: 'copies', header: 'Copies', align: 'right', sortValue: (r) => r.copies },
+      {
+        key: 'avgPrice',
+        header: 'Avg Price',
+        align: 'right',
+        render: (r) => formatMoney(r.avgPrice),
+        sortValue: (r) => r.avgPrice,
+      },
+      {
+        key: 'minPrice',
+        header: 'Min',
+        align: 'right',
+        render: (r) => formatMoney(r.minPrice),
+        sortValue: (r) => r.minPrice,
+      },
+      {
+        key: 'maxPrice',
+        header: 'Max',
+        align: 'right',
+        render: (r) => formatMoney(r.maxPrice),
+        sortValue: (r) => r.maxPrice,
+      },
+    ];
+
+    const amountColumns = (dimensionHeader, unitLabel) => [
+      { key: 'dimension', header: dimensionHeader, sortValue: (r) => r.dimension },
+      { key: 'count', header: unitLabel, align: 'right', sortValue: (r) => r.count },
+      {
+        key: 'revenue',
+        header: 'Revenue',
+        align: 'right',
+        render: (r) => formatMoney(r.revenue),
+        sortValue: (r) => r.revenue,
+      },
+      {
+        key: 'avgValue',
+        header: 'Avg Value',
+        align: 'right',
+        render: (r) => formatMoney(r.avgValue),
+        sortValue: (r) => r.avgValue,
+      },
+    ];
+
+    return {
+      managerial: [
+        {
+          title: 'Catalog Statistics',
+          subtitle: 'Numeric overview of the catalog and listings (min / max / avg).',
+          items: [
+            { label: 'Catalog Titles', value: formatNumber(books.length) },
+            { label: 'Listings', value: formatNumber(listings.length) },
+            { label: 'Avg Listing Price', value: formatMoney(priceStats.avg) },
+            { label: 'Min Listing Price', value: formatMoney(priceStats.min) },
+            { label: 'Max Listing Price', value: formatMoney(priceStats.max) },
+            { label: 'Total Copies', value: formatNumber(totalCopies) },
+          ],
+        },
+        {
+          title: 'Inventory Statistics',
+          subtitle: 'Physical copies and stock distribution per listing.',
+          items: [
+            { label: 'Total Copies', value: formatNumber(totalCopies) },
+            { label: 'Avg Copies / Listing', value: formatNumber(qtyStats.avg, 1) },
+            { label: 'Min Copies', value: formatNumber(qtyStats.min) },
+            { label: 'Max Copies', value: formatNumber(qtyStats.max) },
+            { label: 'Digital Listings', value: formatNumber(digitalCount) },
+            {
+              label: 'Physical Listings',
+              value: formatNumber(listings.length - digitalCount),
+            },
+          ],
+        },
+        {
+          title: 'Sales Statistics',
+          subtitle: 'Order value aggregates across all sales transactions.',
+          items: [
+            { label: 'Orders', value: formatNumber(orders.length) },
+            { label: 'Revenue', value: formatMoney(salesStats.sum) },
+            { label: 'Avg Order Value', value: formatMoney(salesStats.avg) },
+            { label: 'Min Order Value', value: formatMoney(salesStats.min) },
+            { label: 'Max Order Value', value: formatMoney(salesStats.max) },
+          ],
+        },
+        {
+          title: 'Rentals Statistics',
+          subtitle: 'Rental fee aggregates and overdue count.',
+          items: [
+            { label: 'Rent Records', value: formatNumber(rents.length) },
+            { label: 'Rental Revenue', value: formatMoney(rentStats.sum) },
+            { label: 'Avg Rent Value', value: formatMoney(rentStats.avg) },
+            { label: 'Min Rent Value', value: formatMoney(rentStats.min) },
+            { label: 'Max Rent Value', value: formatMoney(rentStats.max) },
+            {
+              label: 'Overdue',
+              value: formatNumber(rents.filter((r) => r.status === 'Overdue').length),
+            },
+          ],
+        },
+      ],
+      detailed: [
+        {
+          title: 'Listings Report',
+          groups: [
+            {
+              id: 'status',
+              label: 'Status',
+              caption: 'Listings grouped by status — choose “Sort by” to order rows.',
+              columns: listingColumns('Status'),
+              rows: listingRows((l) => l.status || 'Unknown'),
+              rowKey: (r) => r.dimension,
+            },
+          ],
+        },
+        {
+          title: 'Sales Report',
+          groups: [
+            {
+              id: 'status',
+              label: 'Order Status',
+              caption: 'Orders grouped by status with revenue totals.',
+              columns: amountColumns('Status', 'Orders'),
+              rows: amountRows(orders, orderValue, (o) => o.status || 'Unknown'),
+              rowKey: (r) => r.dimension,
+            },
+          ],
+        },
+        {
+          title: 'Rentals Report',
+          groups: [
+            {
+              id: 'status',
+              label: 'Rental Status',
+              caption: 'Rental records grouped by status with fee totals.',
+              columns: amountColumns('Status', 'Rentals'),
+              rows: amountRows(rents, rentValue, (r) => r.status || 'Unknown'),
+              rowKey: (r) => r.dimension,
+            },
+          ],
+        },
+      ],
+    };
+  }, [books, listings, rents, orders]);
+
   return (
     <div className={styles.pageStack}>
       <div>
-        <h1 className={styles.pageTitle}>Library Reports (CSV)</h1>
+        <h1 className={styles.pageTitle}>Library Reports &amp; Statistics</h1>
         <p className={styles.pageSub}>
-          Export live inventory, rental records, and sales transactions for your library.
+          Managerial and detailed statistical reports for inventory, rentals, and sales
+          — plus CSV exports.
         </p>
       </div>
 
@@ -832,6 +1022,19 @@ export function LibraryReportsSection({ data }) {
           </button>
         </article>
       </div>
+
+      {report.managerial.map((m) => (
+        <ManagerialReport
+          key={m.title}
+          title={m.title}
+          subtitle={m.subtitle}
+          items={m.items}
+        />
+      ))}
+
+      {report.detailed.map((d) => (
+        <DetailedReport key={d.title} title={d.title} groups={d.groups} />
+      ))}
     </div>
   );
 }
