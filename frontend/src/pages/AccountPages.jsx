@@ -34,6 +34,7 @@ import { Link, useRouter } from '../context/RouterContext';
 import {
   canRoleAccessPath,
   getDashboardPathForRole,
+  isAdminRole,
 } from '../config/roles';
 import { systemAdminService } from '../services/systemAdminService';
 import { clientService } from '../services/clientService';
@@ -62,17 +63,23 @@ function sanitizeRedirect(raw) {
  * to the navigation bar's /auth sign-in page and returns them afterward.
  */
 export function ProtectedAccountRoute({ children }) {
-  const { authReady, isAuthenticated } = useAuth();
+  const { authReady, isAuthenticated, user } = useAuth();
   const { pathname, search, navigate } = useRouter();
+  const isAdmin = isAdminRole(user);
 
   useEffect(() => {
-    if (authReady && !isAuthenticated) {
+    if (!authReady) return;
+    if (!isAuthenticated) {
       const target = `${pathname}${search || ''}`;
       navigate(`/auth?mode=signin&redirect=${encodeURIComponent(target)}`, {
         replace: true,
       });
+      return;
     }
-  }, [authReady, isAuthenticated, pathname, search, navigate]);
+    if (isAdmin) {
+      navigate(getDashboardPathForRole(user), { replace: true });
+    }
+  }, [authReady, isAuthenticated, isAdmin, user, pathname, search, navigate]);
 
   if (!authReady) {
     return (
@@ -82,7 +89,7 @@ export function ProtectedAccountRoute({ children }) {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || isAdmin) {
     return null;
   }
 
@@ -300,20 +307,24 @@ export function AccountOverviewPage() {
   } = useAuth();
   const { tableBookings } = useHobby();
   const { notify } = useArea();
+  const { navigate } = useRouter();
+  const isAdmin = isAdminRole(user);
   const [orderTab, setOrderTab] = useState('rentals');
   const [clientOverview, setClientOverview] = useState(null);
   const [clientOverviewLoading, setClientOverviewLoading] = useState(false);
   const [clientOverviewError, setClientOverviewError] = useState('');
   const [bookingResponse, setBookingResponse] = useState(null);
   const [bookingsLoading, setBookingsLoading] = useState(true);
+  const [bookingsError, setBookingsError] = useState('');
 
   const loadBookings = useCallback(async () => {
     setBookingsLoading(true);
+    setBookingsError('');
     try {
       setBookingResponse(await clientService.getMyBookings());
-    } catch {
-      // No backend Client session or endpoint unavailable: keep local fallback data.
+    } catch (error) {
       setBookingResponse(null);
+      setBookingsError(error?.message || 'Unable to load your bookings.');
     } finally {
       setBookingsLoading(false);
     }
@@ -325,12 +336,23 @@ export function AccountOverviewPage() {
         await clientService.cancelReadingSpaceBooking(bookingId);
         notify('Reading space booking cancelled.', 'success');
         await loadBookings();
+        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
       } catch (err) {
         notify(
           err?.message || 'Unable to cancel this reading space booking.',
           'error'
         );
       }
+    },
+    [loadBookings, notify]
+  );
+
+  const rescheduleApiReadingBooking = useCallback(
+    async (bookingId, payload) => {
+      await clientService.rescheduleReadingSpaceBooking(bookingId, payload);
+      notify('Reading space booking rescheduled.', 'success');
+      await loadBookings();
+      window.dispatchEvent(new CustomEvent('area:bookings-updated'));
     },
     [loadBookings, notify]
   );
@@ -354,15 +376,26 @@ export function AccountOverviewPage() {
   }, []);
 
   useEffect(() => {
-    if (authReady && isAuthenticated) {
+    if (authReady && isAuthenticated && isAdmin) {
+      navigate(getDashboardPathForRole(user), { replace: true });
+    }
+  }, [authReady, isAuthenticated, isAdmin, user, navigate]);
+
+  useEffect(() => {
+    if (authReady && isAuthenticated && !isAdmin) {
       loadClientOverview();
       loadBookings();
-    } else {
-      setClientOverview(null);
-      setClientOverviewError('');
-      setBookingResponse(null);
+      const onBookingsUpdated = () => loadBookings();
+      window.addEventListener('area:bookings-updated', onBookingsUpdated);
+      return () => {
+        window.removeEventListener('area:bookings-updated', onBookingsUpdated);
+      };
     }
-  }, [authReady, isAuthenticated, loadClientOverview, loadBookings]);
+    setClientOverview(null);
+    setClientOverviewError('');
+    setBookingResponse(null);
+    return undefined;
+  }, [authReady, isAuthenticated, isAdmin, loadClientOverview, loadBookings]);
 
   const activeNotices = useMemo(
     () => expiryNotices.filter((n) => !n.dismissed),
@@ -404,6 +437,14 @@ export function AccountOverviewPage() {
 
   if (!isAuthenticated) {
     return <SignedOutAccountView />;
+  }
+
+  if (isAdmin) {
+    return (
+      <div className={styles.authPage}>
+        <AccountSkeleton rows={3} />
+      </div>
+    );
   }
 
   const apiReadingSpaces = bookingResponse?.readingSpaces ?? null;
@@ -623,7 +664,11 @@ export function AccountOverviewPage() {
                 key={booking.id}
                 booking={booking}
                 compact
-                rescheduleUnavailable={apiReadingSpaces != null}
+                onReschedule={
+                  apiReadingSpaces != null
+                    ? rescheduleApiReadingBooking
+                    : undefined
+                }
                 onCancel={
                   apiReadingSpaces != null
                     ? cancelApiReadingBooking
@@ -826,6 +871,11 @@ export function AccountBookingsPage() {
 
   useEffect(() => {
     loadBookings();
+    const onBookingsUpdated = () => loadBookings();
+    window.addEventListener('area:bookings-updated', onBookingsUpdated);
+    return () => {
+      window.removeEventListener('area:bookings-updated', onBookingsUpdated);
+    };
   }, [loadBookings]);
 
   const cancelReadingSpaceBooking = useCallback(
@@ -834,6 +884,7 @@ export function AccountBookingsPage() {
         await clientService.cancelReadingSpaceBooking(bookingId);
         notify('Reading space booking cancelled.', 'success');
         await loadBookings();
+        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
       } catch (err) {
         notify(
           err?.message || 'Unable to cancel this reading space booking.',
@@ -844,15 +895,22 @@ export function AccountBookingsPage() {
     [loadBookings, notify]
   );
 
+  const rescheduleReadingSpaceBooking = useCallback(
+    async (bookingId, payload) => {
+      await clientService.rescheduleReadingSpaceBooking(bookingId, payload);
+      notify('Reading space booking rescheduled.', 'success');
+      await loadBookings();
+      window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+    },
+    [loadBookings, notify]
+  );
+
   useEffect(() => {
     setTab(searchParams.get('tab') === 'rooms' ? 'rooms' : 'spaces');
   }, [searchParams]);
 
   const readingSpaceBookings = bookingResponse?.readingSpaces || [];
-  const hobbyRoomBookings =
-    bookingResponse == null
-      ? localTableBookings
-      : bookingResponse.hobbyRooms ?? localTableBookings;
+  const hobbyRoomBookings = bookingResponse?.hobbyRooms || [];
   const hobbyRoomBookingsFromApi = bookingResponse?.hobbyRooms;
 
   const handleTabChange = (nextTab) => {
@@ -909,15 +967,15 @@ export function AccountBookingsPage() {
 
       {tab === 'rooms' ? (
         <HobbyRoomsBookingsTab
-          bookings={hobbyRoomBookingsFromApi ?? undefined}
-          loading={hobbyRoomBookingsFromApi == null ? undefined : false}
-          error={
-            bookingsError ||
-            (hobbyRoomBookingsFromApi != null ? '' : undefined)
-          }
-          source={hobbyRoomBookingsFromApi != null ? 'api' : 'local'}
+          bookings={hobbyRoomBookingsFromApi ?? []}
+          loading={bookingsLoading}
+          error={bookingsError}
+          source="api"
           onRetry={loadBookings}
-          onRefresh={loadBookings}
+          onRefresh={async () => {
+            await loadBookings();
+            window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+          }}
         />
       ) : (
         bookingsError ? (
@@ -940,8 +998,8 @@ export function AccountBookingsPage() {
                   <BookingCard
                     key={booking.id}
                     booking={booking}
-                    rescheduleUnavailable
                     onCancel={cancelReadingSpaceBooking}
+                    onReschedule={rescheduleReadingSpaceBooking}
                   />
                 ))}
               </div>

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { isAdminRole } from '../../config/roles';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { useRouter } from '../../context/RouterContext';
+import { hasApiToken } from '../../services/apiClient';
+import { clientService } from '../../services/clientService';
 import { systemAdminService } from '../../services/systemAdminService';
 import AccountSidebar from './AccountSidebar';
 import styles from './AccountLayout.module.css';
@@ -28,6 +31,35 @@ export default function AccountLayout({
   const { notify } = useArea();
   const { navigate } = useRouter();
   const [complaintCount, setComplaintCount] = useState(0);
+  const [apiCounts, setApiCounts] = useState(null);
+
+  useEffect(() => {
+    if (!user?.email || isAdminRole(user) || !hasApiToken()) {
+      setApiCounts(null);
+      return undefined;
+    }
+    let active = true;
+    const syncBookings = () => {
+      clientService
+        .getMyBookings()
+        .then((res) => {
+          if (!active) return;
+          setApiCounts({
+            reading: res?.readingSpaces?.length ?? 0,
+            hobby: res?.hobbyRooms?.length ?? 0,
+          });
+        })
+        .catch(() => {
+          // Keep existing count if background badge refresh fails.
+        });
+    };
+    syncBookings();
+    window.addEventListener('area:bookings-updated', syncBookings);
+    return () => {
+      active = false;
+      window.removeEventListener('area:bookings-updated', syncBookings);
+    };
+  }, [user]);
 
   useEffect(() => {
     const sync = () => {
@@ -49,8 +81,8 @@ export default function AccountLayout({
     };
   }, [user?.email]);
 
-  const activeBookingCount = bookings.length;
-  const tableCount = tableBookings.length;
+  const activeBookingCount = apiCounts ? apiCounts.reading : bookings.length;
+  const tableCount = apiCounts ? apiCounts.hobby : tableBookings.length;
   const overdueCount = expiryNotices.filter((n) => !n.dismissed).length;
   const listingCount = sellerSummary?.activeListings || 0;
 

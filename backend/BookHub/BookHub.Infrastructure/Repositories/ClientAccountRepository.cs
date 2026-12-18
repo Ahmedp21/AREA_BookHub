@@ -1,26 +1,27 @@
-﻿using System;
+﻿using BookHub.Core.Domain.Entities;
+using BookHub.Core.Domain.RepositoryContracts;
+using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
+using BookHub.Core.DTOs.SellBook;
+using BookHub.Core.DTOs.Transaction;
+using BookHub.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
-using BookHub.Core.Domain.Entities;
-using BookHub.Core.Domain.RepositoryContracts;
-using BookHub.Core.DTOs.Client_settings;
-using BookHub.Core.DTOs.HobbyHub;
-using BookHub.Core.DTOs.SellBook;
-using BookHub.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 
 namespace BookHub.Infrastructure.Repositories
 {
-    public class ClientAccountRepository: IClientAccountRepository
+    public class ClientAccountRepository : IClientAccountRepository
     {
         private readonly BookHubDbContext _context;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public ClientAccountRepository(BookHubDbContext context,IHttpContextAccessor httpContextAccessor)
+        public ClientAccountRepository(BookHubDbContext context, IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
             _httpContextAccessor = httpContextAccessor;
@@ -695,5 +696,267 @@ namespace BookHub.Infrastructure.Repositories
         }
 
 
+        // cancel reading space room 
+
+        public async Task<bool> CancelBookingAsync(Guid clientId, int bookingId)
+        {
+            var booking = await _context.Bookings
+                .Include(b => b.Listing)
+                .FirstOrDefaultAsync(b => b.BookingId == bookingId && b.ClientId == clientId)
+                ?? throw new KeyNotFoundException("Booking not found.");
+
+            if (string.Equals(booking.status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Booking is already cancelled.");
+
+            var startDateTime = booking.Date.ToDateTime(booking.StartTime);
+
+            if ((startDateTime - DateTime.Now).TotalHours < 72)
+                throw new InvalidOperationException("Bookings can only be cancelled at least 72 hours before the start time.");
+
+            booking.status = "Cancelled";
+
+            if (booking.Listing != null)
+            {
+                booking.Listing.AvailablePlaces += booking.BookedPlaces;
+            }
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        // reschedule reading space room
+
+        public async Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
+    Guid clientId,
+    int bookingId,
+    RescheduleBookingRequestDto dto)
+        {
+            var booking = await _context.Bookings
+                .Include(b => b.Listing)
+                    .ThenInclude(l => l.Hub)
+                        .ThenInclude(h => h.ReadingSpaceHub)
+                .FirstOrDefaultAsync(b => b.BookingId == bookingId && b.ClientId == clientId)
+                ?? throw new KeyNotFoundException("Booking not found.");
+
+            if (booking.Listing.Hub.ReadingSpaceHub == null)
+                throw new InvalidOperationException("This booking does not belong to a reading space.");
+
+            if (!string.Equals(booking.status, "Confirmed", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Only confirmed bookings can be rescheduled.");
+
+            var now = DateTime.Now;
+            var oldStartDateTime = booking.Date.ToDateTime(booking.StartTime);
+
+            if ((oldStartDateTime - now).TotalHours < 72)
+                throw new InvalidOperationException("Bookings can only be rescheduled at least 72 hours before the start time.");
+
+            var newStartDateTime = dto.NewDate.ToDateTime(dto.NewStartTime);
+            if (newStartDateTime <= now)
+                throw new InvalidOperationException("The new booking time must be in the future.");
+
+            var newEndTime = dto.NewStartTime.AddHours(dto.DurationHours);
+            if (newEndTime <= dto.NewStartTime)
+                throw new InvalidOperationException("Duration exceeds the same day.");
+
+            var targetListingId = dto.NewListingId ?? booking.ListingId;
+            var newReadersCount = dto.ReadersCount ?? booking.BookedPlaces;
+            var oldListing = booking.Listing;
+
+            BookingListed targetListing;
+
+            if (targetListingId == oldListing.ListingId)
+            {
+                var diff = newReadersCount - booking.BookedPlaces;
+                if (diff > 0 && oldListing.AvailablePlaces < diff)
+                    throw new InvalidOperationException("Not enough available places for the updated readers count.");
+
+                oldListing.AvailablePlaces -= diff;
+                targetListing = oldListing;
+            }
+            else
+            {
+                targetListing = await _context.BookingListeds
+                    .Include(bl => bl.Hub)
+                        .ThenInclude(h => h.ReadingSpaceHub)
+                    .FirstOrDefaultAsync(bl => bl.ListingId == targetListingId && bl.Hub.ReadingSpaceHub != null)
+                    ?? throw new KeyNotFoundException("Selected reading space option was not found.");
+
+                if (targetListing.IsClosed)
+                    throw new InvalidOperationException("Selected slot is closed.");
+
+                if (targetListing.AvailablePlaces < newReadersCount)
+                    throw new InvalidOperationException("Not enough available places in the selected slot.");
+
+                oldListing.AvailablePlaces += booking.BookedPlaces;
+                targetListing.AvailablePlaces -= newReadersCount;
+            }
+
+            var pricePerHour = targetListing.Hub.ReadingSpaceHub!.PricePerHour;
+
+            booking.ListingId = targetListing.ListingId;
+            booking.Date = dto.NewDate;
+            booking.StartTime = dto.NewStartTime;
+            booking.EndTime = newEndTime;
+            booking.BookedPlaces = newReadersCount;
+            booking.TotalPrice = pricePerHour * dto.DurationHours * newReadersCount;
+
+            await _context.SaveChangesAsync();
+
+            return new RescheduleBookingResponseDto
+            {
+                BookingId = booking.BookingId,
+                HubName = targetListing.Hub.HubName,
+                Date = booking.Date,
+                StartTime = booking.StartTime,
+                EndTime = booking.EndTime,
+                TotalPrice = booking.TotalPrice
+            };
+        }
+
+
+        // complete transaction 
+
+        public async Task<CheckoutResponseDto> CheckoutCartAsync(Guid clientId, CheckoutRequestDto dto)
+        {
+            var purchaseItems = dto.Items
+                .Where(i => string.Equals(i.Type, "Purchase", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            var rentItems = dto.Items
+                .Where(i => string.Equals(i.Type, "Rent", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (purchaseItems.Count + rentItems.Count != dto.Items.Count)
+                throw new InvalidOperationException("Each item type must be either 'Purchase' or 'Rent'.");
+
+            var listedBookIds = dto.Items.Select(i => i.ListedBookId).Distinct().ToList();
+            var listedBooks = await _context.ListedBooks
+                .Where(lb => listedBookIds.Contains(lb.ListedBookId))
+                .ToDictionaryAsync(lb => lb.ListedBookId);
+
+            foreach (var id in listedBookIds)
+            {
+                if (!listedBooks.ContainsKey(id))
+                    throw new KeyNotFoundException($"Listed book with ID {id} was not found.");
+            }
+
+            await using var dbTransaction = await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                int? createdOrderId = null;
+                var createdRentIds = new List<int>();
+                decimal grandTotalPrice = 0m;
+                int totalItemsCount = 0;
+
+                // Handle Purchase items : Order + OrderItems + Transaction
+                if (purchaseItems.Count > 0)
+                {
+                    var order = new Order
+                    {
+                        ClientId = clientId,
+                        ItemCount = purchaseItems.Sum(i => i.Quantity),
+                        Status = "Completed"
+                    };
+
+                    _context.Orders.Add(order);
+                    await _context.SaveChangesAsync(); // Generate OrderId
+
+                    decimal purchaseTotal = 0m;
+                    int totalQuantity = 0;
+
+                    foreach (var item in purchaseItems)
+                    {
+                        if (item.Quantity < 1)
+                            throw new InvalidOperationException($"Quantity for listed book {item.ListedBookId} must be at least 1.");
+
+                        var listedBook = listedBooks[item.ListedBookId];
+
+                        var orderItem = new OrderItem
+                        {
+                            OrderId = order.OrderId,
+                            ListedBookId = listedBook.ListedBookId,
+                            Quantity = item.Quantity
+                        };
+
+                        _context.OrderItems.Add(orderItem);
+
+                        purchaseTotal += listedBook.Price * item.Quantity;
+                        totalQuantity += item.Quantity;
+                    }
+
+                    var transaction = new Transaction
+                    {
+                        OrderId = order.OrderId,
+                        Datetime = DateTime.Now,
+                        PaymentMethod = dto.PaymentMethod,
+                        TotalQuantity = totalQuantity,
+                        TotalPrice = purchaseTotal
+                    };
+
+                    _context.Transactions.Add(transaction);
+
+                    createdOrderId = order.OrderId;
+                    grandTotalPrice += purchaseTotal;
+                    totalItemsCount += totalQuantity;
+                }
+
+                // Handle Rent items : Rent table only
+                if (rentItems.Count > 0)
+                {
+                    foreach (var item in rentItems)
+                    {
+                        if (!item.StartDate.HasValue || !item.EndDate.HasValue)
+                            throw new InvalidOperationException($"StartDate and EndDate are required for rental item {item.ListedBookId}.");
+
+                        if (item.EndDate.Value <= item.StartDate.Value)
+                            throw new InvalidOperationException($"EndDate must be after StartDate for rental item {item.ListedBookId}.");
+
+                        var listedBook = listedBooks[item.ListedBookId];
+                        var days = item.EndDate.Value.DayNumber - item.StartDate.Value.DayNumber;
+                        var weeks = (int)Math.Ceiling(days / 7.0);
+
+                        var weeklyPrice = listedBook.Price;
+                        var rentTotal = weeklyPrice * weeks;
+
+                        var rent = new Rent
+                        {
+                            ClientId = clientId,
+                            ListedBookId = listedBook.ListedBookId,
+                            StartDate = item.StartDate.Value,
+                            EndDate = item.EndDate.Value,
+                            WeeklyPrice = weeklyPrice,
+                            TotalPrice = rentTotal,
+                            Status = "Pending",
+                            PaymentMethod = dto.PaymentMethod
+                        };
+
+                        _context.Rents.Add(rent);
+                        await _context.SaveChangesAsync(); // Generate RentId
+
+                        createdRentIds.Add(rent.RentId);
+                        grandTotalPrice += rentTotal;
+                        totalItemsCount += 1;
+                    }
+                }
+
+                await _context.SaveChangesAsync();
+                await dbTransaction.CommitAsync();
+
+                return new CheckoutResponseDto
+                {
+                    OrderId = createdOrderId,
+                    RentIds = createdRentIds,
+                    PaymentMethod = dto.PaymentMethod,
+                    TotalItems = totalItemsCount,
+                    TotalPrice = grandTotalPrice
+                };
+            }
+            catch
+            {
+                await dbTransaction.RollbackAsync();
+                throw;
+            }
+        }
     }
 }

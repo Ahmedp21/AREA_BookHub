@@ -114,16 +114,36 @@ function mapBookingList(source, name, missingValue) {
   return raw.map(adaptBooking);
 }
 
+function sortBookingsNewestFirst(items) {
+  return [...items].sort((a, b) => {
+    const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+    if (dateCmp !== 0) return dateCmp;
+    const timeCmp = String(b.startTimeValue || '').localeCompare(
+      String(a.startTimeValue || '')
+    );
+    if (timeCmp !== 0) return timeCmp;
+    return Number(b.bookingId || 0) - Number(a.bookingId || 0);
+  });
+}
+
 export function adaptClientBookingsResponse(response) {
   const payload = parseResponse(response);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('The BookHub server returned an invalid bookings response.');
   }
 
-  const readingSpaces = mapBookingList(payload, 'readingSpaces', []);
+  const readingSpaces = sortBookingsNewestFirst(
+    mapBookingList(payload, 'readingSpaces', [])
+  );
   const hobbyRoomBookings = mapBookingList(payload, 'hobbyRooms', null);
+  const sortedHobbyRooms =
+    hobbyRoomBookings == null
+      ? null
+      : sortBookingsNewestFirst(hobbyRoomBookings);
 
   return {
+    readingSpacesCount: readingSpaces.length,
+    hobbyRoomsCount: sortedHobbyRooms ? sortedHobbyRooms.length : 0,
     readingSpaces: readingSpaces.map((booking) => ({
       ...booking,
       locationId: '',
@@ -131,9 +151,9 @@ export function adaptClientBookingsResponse(response) {
       spotName: booking.roomName,
     })),
     hobbyRooms:
-      hobbyRoomBookings == null
+      sortedHobbyRooms == null
         ? null
-        : hobbyRoomBookings.map((booking) => ({
+        : sortedHobbyRooms.map((booking) => ({
             ...booking,
             hubId: '',
             listingId: '',

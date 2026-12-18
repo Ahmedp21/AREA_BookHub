@@ -1,11 +1,12 @@
-﻿using System;
+﻿using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
+using BookHub.Core.DTOs.SellBook;
+using BookHub.Core.DTOs.Transaction;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using BookHub.Core.DTOs.Client_settings;
-using BookHub.Core.DTOs.HobbyHub;
-using BookHub.Core.DTOs.SellBook;
 
 namespace BookHub.Core.ServiceContracts
 {
@@ -31,5 +32,21 @@ namespace BookHub.Core.ServiceContracts
         Task<bool> DeleteListingAsync(
             Guid clientId,
             int listedBookId);
+
+        // cancel reading space room 
+
+        Task CancelBookingAsync(Guid clientId, int bookingId);
+
+        // reschedule reading space room
+
+        Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
+    Guid clientId,
+    int bookingId,
+    RescheduleBookingRequestDto dto);
+
+
+        // complete transaction
+
+        Task<CheckoutResponseDto> CheckoutCartAsync(Guid clientId, CheckoutRequestDto dto);
     }
 }

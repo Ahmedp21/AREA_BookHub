@@ -21,6 +21,7 @@ import {
   getStoredApiAccount,
   isApiSessionActive,
   restoreImpersonatorSession,
+  resolveStoredHubAdminType,
   tryBackendLogin,
   tryBackendRegister,
   viewAsAdmin as apiViewAsAdmin,
@@ -695,7 +696,8 @@ export const accountService = {
     if (!email) return null;
     const apiAccount = getStoredApiAccount();
     if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === email) {
-      return normalizeApiAccountReaderCard(apiAccount);
+      const resolvedAccount = await resolveStoredHubAdminType();
+      return normalizeApiAccountReaderCard(resolvedAccount || apiAccount);
     }
     const db = loadDatabase();
     const record = db[email];
@@ -713,7 +715,7 @@ export const accountService = {
     let backendError = null;
     if (!useLocalDemo) {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
+      const timeout = setTimeout(() => controller.abort(), 8000);
       try {
         const backendAccount = await tryBackendLogin(email, password, {
           signal: controller.signal,
@@ -1618,47 +1620,56 @@ export const accountService = {
     const isApiSessionUser =
       isApiSessionActive() &&
       String(apiAccount?.email || '').trim().toLowerCase() === key;
-    let record = db[key];
-    if (!record) {
-      if (!isApiSessionUser) {
-        throw new Error('Please sign in before completing checkout.');
-      }
-      // Backend-authenticated clients do not have a local account record yet.
-      // Create one on checkout so cart Orders/Rentals/Bookings can be recorded.
-      const role =
-        normalizeRole(apiAccount?.role || apiAccount?.userType) || ROLES.CLIENT;
-      record = buildFreshAccountRecord({
-        name:
-          String(apiAccount?.name || '').trim() ||
-          formatReadableNameFromEmail(key),
-        email: apiAccount?.email || email.trim(),
-        phone: apiAccount?.phone || '',
-        password: '',
-        userType: role,
-      });
-      record.account = {
-        ...record.account,
-        ...apiAccount,
-        role,
-        userType: role,
-        readerCard: {
-          ...record.account.readerCard,
-          ...(apiAccount?.readerCard || {}),
-        },
-        preferences: {
-          ...record.account.preferences,
-          ...(apiAccount?.preferences || {}),
-        },
-      };
-      db[key] = record;
-    }
-
-    const nowIso = getNowIsoTimestamp();
-    const todayIso = getTodayIso();
+    const record = db[key];
 
     const buyItems = cartItems.filter((item) => item.kind === 'book-buy');
     const borrowItems = cartItems.filter((item) => item.kind === 'book-borrow');
     const readingBookings = cartItems.filter((item) => item.kind === 'reading-space');
+
+    if (isApiSessionUser) {
+      if (readingBookings.length > 0) {
+        throw new Error(
+          'Reading space bookings must be confirmed through the Reading Spaces booking API rather than local checkout.'
+        );
+      }
+
+      let checkoutResult = { createdOrders: [], createdRentals: [] };
+      if (buyItems.length > 0 || borrowItems.length > 0) {
+        checkoutResult = await clientService.checkout({
+          cartItems: [...buyItems, ...borrowItems],
+          paymentMethod,
+        });
+      }
+
+      const [apiRentalsResult, apiReceiptsResult] = await Promise.allSettled([
+        clientService.getRentals(),
+        clientService.getReceipts(),
+      ]);
+      const apiOrders =
+        apiReceiptsResult.status === 'fulfilled'
+          ? apiReceiptsResult.value
+          : checkoutResult.createdOrders;
+      const apiRentals =
+        apiRentalsResult.status === 'fulfilled'
+          ? apiRentalsResult.value
+          : checkoutResult.createdRentals;
+
+      return {
+        createdOrders: checkoutResult.createdOrders,
+        createdRentals: checkoutResult.createdRentals,
+        createdBookings: [],
+        orders: [...apiOrders, ...(record?.orders || [])],
+        rentals: [...apiRentals, ...(record?.rentals || [])],
+        bookings: record?.bookings || [],
+      };
+    }
+
+    if (!record) {
+      throw new Error('Please sign in before completing checkout.');
+    }
+
+    const nowIso = getNowIsoTimestamp();
+    const todayIso = getTodayIso();
 
     const createdOrders = [];
     const createdRentals = [];

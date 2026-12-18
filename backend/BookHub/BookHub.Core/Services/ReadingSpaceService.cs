@@ -166,7 +166,7 @@ namespace BookHub.Core.Services
                             })
                             .ToList(),
                 AvailableDates = space.Hub.BookingListeds
-                            //.Where(bl => bl.IsClosed == true)
+                            .Where(bl => bl.IsClosed != true)
                             .Select(bl => bl.Date)
                             .Distinct()
                             .OrderBy(d => d)

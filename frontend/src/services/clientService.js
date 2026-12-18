@@ -9,11 +9,13 @@ import {
 } from './clientListingsAdapters.js';
 import { adaptClientBookingsResponse } from './clientBookingsAdapters.js';
 import {
+  adaptClientCheckoutResponse,
   adaptClientReceipt,
   adaptClientReceiptsResponse,
   adaptClientRental,
   adaptClientRentalsResponse,
   adaptSoftCopyAccess,
+  toClientCheckoutRequest,
 } from './clientLendingsAdapters.js';
 
 const CLIENT_TOKEN_ERROR =
@@ -87,11 +89,59 @@ export const clientService = {
     });
   },
 
-  cancelReadingSpaceBooking(bookingId) {
+  async cancelReadingSpaceBooking(bookingId) {
     const id = encodeURIComponent(bookingId);
-    return clientRequest(`/api/ReadingSpaceAdmin/reservations/${id}/cancel`, {
-      method: 'PATCH',
-    });
+    try {
+      return await clientRequest(
+        `/api/ClientAccount/bookings/reading-space/${id}/cancel`,
+        {
+          method: 'PATCH',
+        }
+      );
+    } catch (error) {
+      const fallbackByStatus = {
+        400: 'This booking cannot be cancelled.',
+        401: 'Your session has expired. Please sign in again.',
+        403: 'You are not authorized to cancel this booking.',
+        404: 'Booking not found.',
+        409: 'This booking can no longer be cancelled due to a schedule conflict.',
+      };
+      if (error?.status && fallbackByStatus[error.status] && !error.payload?.message) {
+        const mapped = new Error(fallbackByStatus[error.status]);
+        mapped.status = error.status;
+        mapped.payload = error.payload;
+        throw mapped;
+      }
+      throw error;
+    }
+  },
+
+  async rescheduleReadingSpaceBooking(bookingId, payload) {
+    const id = encodeURIComponent(bookingId);
+    try {
+      return await clientRequest(
+        `/api/ClientAccount/bookings/reading-space/${id}/reschedule`,
+        {
+          method: 'PATCH',
+          body: payload,
+        }
+      );
+    } catch (error) {
+      const fallbackByStatus = {
+        400: 'Please check the rescheduled date, time, and reader count.',
+        401: 'Your session has expired. Please sign in again.',
+        403: 'You are not authorized to reschedule this booking.',
+        404: 'Booking not found.',
+        409: 'The selected reading space slot is no longer available.',
+      };
+      if (error?.status && fallbackByStatus[error.status] && !error.payload?.message) {
+        const mapped = new Error(fallbackByStatus[error.status]);
+        mapped.status = error.status;
+        mapped.payload = error.payload;
+        throw mapped;
+      }
+      throw error;
+    }
   },
 
   updateHobbyBooking(bookingId, payload) {
@@ -162,5 +212,25 @@ export const clientService = {
       { method: 'PUT' }
     );
     return adaptClientReceipt(response);
+  },
+
+  async checkout(payload) {
+    const body = toClientCheckoutRequest(payload);
+    try {
+      const response = await clientRequest('/api/client/lendings/checkout', {
+        method: 'POST',
+        body,
+      });
+      return adaptClientCheckoutResponse(response);
+    } catch (error) {
+      if (error?.status === 404 || error?.status === 405) {
+        const missingError = new Error(
+          'Payment & Transaction checkout endpoint (POST /api/client/lendings/checkout) is not available on the server yet. Database Order, Rent, and Transaction could not be recorded.'
+        );
+        missingError.status = error.status;
+        throw missingError;
+      }
+      throw error;
+    }
   },
 };

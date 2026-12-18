@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  CreditCard,
   Minus,
   Plus,
   ShoppingBag,
@@ -15,6 +16,10 @@ import { useRouter } from '../context/RouterContext';
 import { formatHour } from '../data/catalog';
 import { hasApiToken } from '../services/apiClient';
 import { readingSpacesService } from '../services/readingSpacesService';
+import {
+  DEFAULT_PAYMENT_METHOD,
+  PAYMENT_METHOD_OPTIONS,
+} from '../utils/paymentMethods';
 import styles from './BookingModal.module.css';
 
 function toDateStr(date) {
@@ -60,6 +65,7 @@ export default function BookingModal({ location, onClose }) {
   const [spotId, setSpotId] = useState(location?.spots?.[0]?.id ?? '');
   const [readers, setReaders] = useState(1);
   const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
   const [error, setError] = useState('');
   const [bookedHours, setBookedHours] = useState([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
@@ -76,6 +82,7 @@ export default function BookingModal({ location, onClose }) {
     setSpotId(location.spots?.[0]?.id ?? '');
     setReaders(1);
     setNotes('');
+    setPaymentMethod(DEFAULT_PAYMENT_METHOD);
     setError('');
     setConfirmedRecord(null);
   }, [location]);
@@ -290,10 +297,14 @@ export default function BookingModal({ location, onClose }) {
       readersCount: readers,
       locationName: location.name,
       spotName: selectedSpot.name,
+      paymentMethod,
       total: totalPrice,
       });
       await loadAvailability();
       setConfirmedRecord(record);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+      }
       notify(`Booking confirmed at ${location.name}`);
     } catch (err) {
       setError(err.message || 'Could not confirm this Reading Space booking.');
@@ -311,6 +322,7 @@ export default function BookingModal({ location, onClose }) {
     const added = addToCart({
       id: `rs-${Date.now()}`,
       kind: 'reading-space',
+      listingId: selectedSpot.id,
       locationId: location.id,
       locationName: location.name,
       spotName: selectedSpot.name,
@@ -321,6 +333,7 @@ export default function BookingModal({ location, onClose }) {
       hours: duration,
       seats: readers,
       hourlyPrice: selectedSpot.hourlyPrice,
+      paymentMethod,
       notes: notes.trim(),
     });
     if (!added) return;
@@ -386,6 +399,18 @@ export default function BookingModal({ location, onClose }) {
               <div className={styles.summaryRow}>
                 <span>Readers</span>
                 <strong>{confirmedRecord.seats}</strong>
+              </div>
+              <div className={styles.summaryRow}>
+                <span>Payment Method</span>
+                <strong>{confirmedRecord.paymentMethod}</strong>
+              </div>
+              <div className={styles.summaryRow}>
+                <span>Transaction</span>
+                <strong>
+                  {confirmedRecord.transactionRecorded
+                    ? `Recorded (Order #${confirmedRecord.orderId})`
+                    : 'Pending backend Order/Transaction link'}
+                </strong>
               </div>
               <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
                 <span>Total</span>
@@ -638,6 +663,26 @@ export default function BookingModal({ location, onClose }) {
                 />
               </section>
 
+              {/* Payment Method */}
+              <section className={styles.section}>
+                <label htmlFor="reading-payment-method" className={styles.sectionTitle}>
+                  <CreditCard size={16} />
+                  <span>Payment Method</span>
+                </label>
+                <select
+                  id="reading-payment-method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className={styles.paymentSelect}
+                >
+                  {PAYMENT_METHOD_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </section>
+
               {(availabilityError || error) && (
                 <p role="alert" className={styles.errorBox}>
                   {availabilityError
@@ -649,7 +694,7 @@ export default function BookingModal({ location, onClose }) {
 
             <div className={styles.drawerFooter}>
               <div>
-                <p className={styles.footerLabel}>Total</p>
+                <p className={styles.footerLabel}>Total · {paymentMethod}</p>
                 <p className={styles.footerPrice}>${totalPrice.toFixed(2)}</p>
               </div>
               <div className={styles.footerBtns}>

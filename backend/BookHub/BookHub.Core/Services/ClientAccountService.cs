@@ -1,13 +1,14 @@
-﻿using System;
+﻿using BookHub.Core.Domain.RepositoryContracts;
+using BookHub.Core.DTOs.Client_settings;
+using BookHub.Core.DTOs.HobbyHub;
+using BookHub.Core.DTOs.SellBook;
+using BookHub.Core.DTOs.Transaction;
+using BookHub.Core.ServiceContracts;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using BookHub.Core.Domain.RepositoryContracts;
-using BookHub.Core.DTOs.Client_settings;
-using BookHub.Core.DTOs.HobbyHub;
-using BookHub.Core.DTOs.SellBook;
-using BookHub.Core.ServiceContracts;
 
 namespace BookHub.Core.Services
 {
@@ -74,6 +75,29 @@ namespace BookHub.Core.Services
                 listedBookId);
         }
 
+        // cancel reading space room
+
+        public async Task CancelBookingAsync(Guid clientId, int bookingId)
+        {
+            await _clientRepository.CancelBookingAsync(clientId, bookingId);
+        }
+
+        // reschedule reading space room
+
+        public async Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
+    Guid clientId,
+    int bookingId,
+    RescheduleBookingRequestDto dto)
+        {
+            return await _clientRepository.RescheduleReadingSpaceBookingAsync(clientId, bookingId, dto);
+        }
+
+        // complete transaction 
+
+        public async Task<CheckoutResponseDto> CheckoutCartAsync(Guid clientId, CheckoutRequestDto dto)
+        {
+            return await _clientRepository.CheckoutCartAsync(clientId, dto);
+        }
 
     }
 }

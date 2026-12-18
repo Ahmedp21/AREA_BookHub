@@ -10,6 +10,12 @@ import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { useHobby } from '../context/HobbyContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { hasApiToken } from '../services/apiClient';
+import { readingSpacesService } from '../services/readingSpacesService';
+import {
+  DEFAULT_PAYMENT_METHOD,
+  PAYMENT_METHOD_OPTIONS,
+} from '../utils/paymentMethods';
 import styles from './SecondaryPages.module.css';
 
 /**
@@ -21,16 +27,15 @@ export function CartPage() {
   const {
     cart,
     removeFromCart,
-    clearCart,
     notify,
     scheduleUndoableAction,
     isPendingRemoval,
   } = useArea();
-  const { isAuthenticated, checkoutCartOrder } = useAuth();
+  const { isAuthenticated, checkoutCartOrder, refreshDashboard } = useAuth();
   const { createHobbyBooking } = useHobby();
   const { navigate } = useRouter();
 
-  const [paymentMethod, setPaymentMethod] = useState('Card •• 4242');
+  const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [confirmation, setConfirmation] = useState(null);
@@ -63,28 +68,78 @@ export function CartPage() {
     setSubmitting(true);
     setCheckoutError('');
     try {
+      const apiActive = hasApiToken();
       const hobbyItems = activeItems.filter((i) => i.kind === 'hobby-table');
+      const readingItems = activeItems.filter((i) => i.kind === 'reading-space');
+      const lendingItems = activeItems.filter(
+        (i) => i.kind === 'book-buy' || i.kind === 'book-borrow'
+      );
+
+      const createdBookings = [];
+
       for (const h of hobbyItems) {
-        await createHobbyBooking({
+        const booking = await createHobbyBooking({
           listingId: h.listingId,
           date: h.date,
           startHour: h.startHour,
           durationHours: h.durationHours,
           bookedPlaces: h.bookedPlaces,
           equipmentSelections: h.equipmentSelections || [],
+          paymentMethod: h.paymentMethod || paymentMethod,
         });
+        createdBookings.push(booking);
+        removeFromCart(h.id);
       }
 
-      const res = await checkoutCartOrder({
-        cartItems: activeItems.filter((i) => i.kind !== 'hobby-table'),
-        paymentMethod,
-      });
+      if (apiActive) {
+        for (const rs of readingItems) {
+          if (!rs.listingId) {
+            throw new Error(
+              `"${rs.locationName || 'Reading space'}" is missing its spot ID. Remove it and re-add it from Reading Spaces.`
+            );
+          }
+          const booking = await readingSpacesService.confirmBooking({
+            listingId: rs.listingId,
+            date: rs.dateStr,
+            startHour: rs.startHour,
+            durationHours: rs.hours,
+            readersCount: rs.seats,
+            locationName: rs.locationName,
+            spotName: rs.spotName,
+            paymentMethod: rs.paymentMethod || paymentMethod,
+            total:
+              Number(rs.hourlyPrice || 0) *
+              Number(rs.hours || 1) *
+              Number(rs.seats || 1),
+          });
+          createdBookings.push(booking);
+          removeFromCart(rs.id);
+        }
+      }
 
-      clearCart();
+      const itemsForOrderCheckout = apiActive
+        ? lendingItems
+        : [...readingItems, ...lendingItems];
+
+      let res = {
+        createdOrders: [],
+        createdRentals: [],
+        createdBookings: [],
+      };
+      if (itemsForOrderCheckout.length > 0) {
+        res = await checkoutCartOrder({
+          cartItems: itemsForOrderCheckout,
+          paymentMethod,
+        });
+        itemsForOrderCheckout.forEach((item) => removeFromCart(item.id));
+      } else if (createdBookings.length > 0) {
+        await refreshDashboard({ silent: true });
+      }
+
       setConfirmation({
-        orders: res.createdOrders,
-        rentals: res.createdRentals,
-        bookings: res.createdBookings,
+        orders: res.createdOrders || [],
+        rentals: res.createdRentals || [],
+        bookings: [...createdBookings, ...(res.createdBookings || [])],
         paymentMethod,
       });
       notify('Checkout complete — Transaction & Bookings recorded');
@@ -289,21 +344,24 @@ export function CartPage() {
               <span>
                 <CreditCard size={13} aria-hidden="true" /> Payment Method
               </span>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                style={{
-                  minHeight: 42,
-                  padding: '0 10px',
-                  borderRadius: 10,
-                  border: '1px solid var(--area-border-dark)',
-                  background: 'var(--area-bg-soft)',
-                  color: 'var(--area-text-primary)',
-                }}
-              >
-                <option value="Card •• 4242">Card •• 4242</option>
-                <option value="AREA Desk Cash">AREA Desk Cash</option>
-              </select>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  style={{
+                    minHeight: 42,
+                    padding: '0 10px',
+                    borderRadius: 10,
+                    border: '1px solid var(--area-border-dark)',
+                    background: 'var(--area-bg-soft)',
+                    color: 'var(--area-text-primary)',
+                  }}
+                >
+                  {PAYMENT_METHOD_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
             </label>
 
             <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
