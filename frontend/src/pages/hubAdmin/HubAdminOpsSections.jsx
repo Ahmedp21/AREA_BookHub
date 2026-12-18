@@ -69,9 +69,7 @@ function createSlotForm(hub, rooms, slot = null) {
     date: slot?.date || new Date().toISOString().slice(0, 10),
     startTime: slot?.startTime || '10:00',
     endTime: slot?.endTime || '12:00',
-    availablePlaces: isReadingSpace
-      ? slot?.availablePlaces ?? capacity
-      : capacity,
+    availablePlaces: capacity,
     capacity: capacity,
     price: isReadingSpace
       ? hub?.pricePerHour ?? 0
@@ -460,20 +458,11 @@ export function HubSchedulesSection({
                 <span className={styles.fieldLabel}>Places Free</span>
                 <input
                   type="number"
-                  min="1"
-                  max={Number(form.capacity) > 0 ? Number(form.capacity) : undefined}
-                  value={form.availablePlaces}
-                  onChange={(e) =>
-                    setForm({ ...form, availablePlaces: e.target.value })
-                  }
-                  aria-invalid={Boolean(singlePlacesError)}
+                  value={form.capacity}
+                  readOnly
+                  aria-readonly="true"
                   className={styles.fieldControl}
                 />
-                {singlePlacesError && (
-                  <span className={styles.fieldError} role="alert">
-                    {singlePlacesError}
-                  </span>
-                )}
               </label>
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>Space Capacity</span>
@@ -639,24 +628,11 @@ export function HubSchedulesSection({
                 <span className={styles.fieldLabel}>Places Free</span>
                 <input
                   type="number"
-                  min="1"
-                  max={
-                    Number(bulkForm.capacity) > 0
-                      ? Number(bulkForm.capacity)
-                      : undefined
-                  }
-                  value={bulkForm.availablePlaces}
-                  onChange={(e) =>
-                    setBulkForm({ ...bulkForm, availablePlaces: e.target.value })
-                  }
-                  aria-invalid={Boolean(bulkPlacesError)}
+                  value={bulkForm.capacity}
+                  readOnly
+                  aria-readonly="true"
                   className={styles.fieldControl}
                 />
-                {bulkPlacesError && (
-                  <span className={styles.fieldError} role="alert">
-                    {bulkPlacesError}
-                  </span>
-                )}
               </label>
               <label className={styles.field}>
                 <span className={styles.fieldLabel}>Space Capacity</span>

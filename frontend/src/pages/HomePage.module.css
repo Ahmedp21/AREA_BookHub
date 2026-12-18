@@ -130,11 +130,16 @@
 
 .heroDesc {
   margin-top: 14px;
-  max-width: 56ch;
+  max-width: 72ch;
   font-size: clamp(1rem, 1.1vw, 1.125rem);
   line-height: 1.6;
   text-wrap: balance;
   color: var(--area-hero-ink-soft);
+}
+
+.heroDescAccent {
+  font-weight: 700;
+  color: #d88a2a;
 }
 
 .heroActions {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -11,8 +11,12 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { Link } from '../../context/RouterContext';
-import { BOOKS, getReadingSpaces } from '../../data/catalog';
+import { getReadingSpaces } from '../../data/catalog';
+import { booksService } from '../../services/booksService';
+import { readingSpacesService } from '../../services/readingSpacesService';
 import styles from './RecommendationsSection.module.css';
+
+const MAX_PER_SECTION = 3;
 
 const FILTER_TABS = [
   { id: 'all', label: 'All Picks', icon: Compass },
@@ -21,54 +25,95 @@ const FILTER_TABS = [
   { id: 'studios', label: 'Hobby Studios', icon: Palette },
 ];
 
+function firstNumber(...values) {
+  for (const value of values) {
+    if (value === null || value === undefined || value === '') continue;
+    const number = Number(value);
+    if (Number.isFinite(number)) return number;
+  }
+  return null;
+}
+
 export default function RecommendationsSection() {
   const { isAuthenticated, user } = useAuth();
   const { categories, hubs } = useHobby();
   const [activeTab, setActiveTab] = useState('all');
+  const [books, setBooks] = useState(() => booksService.getCatalogSnapshot());
+  const [spaces, setSpaces] = useState(() => getReadingSpaces());
+
+  // Replace the local snapshot with the live backend catalog once it arrives.
+  useEffect(() => {
+    let active = true;
+    booksService
+      .loadCatalog()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length) setBooks(list);
+      })
+      .catch(() => {});
+    readingSpacesService
+      .getSpaces(getReadingSpaces())
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length) setSpaces(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const firstName = user?.name?.trim().split(/\s+/)[0] || '';
 
   const recommendations = useMemo(() => {
-    const featuredBooks = [
-      BOOKS[0], // Modern Watercolor Studies
-      BOOKS[1], // Cosmos & Quiet Hours
-      BOOKS[3], // Light in Timber Rooms
-    ].filter(Boolean);
+    const bookCards = books.slice(0, MAX_PER_SECTION).map((book) => {
+      const id = book.bookId || book.id;
+      const buyPrice = firstNumber(book.cheapestPrice, book.buyPrice);
+      const rentPrice = firstNumber(
+        book.cheapestRentPricePerWeek,
+        book.weeklyBorrowPrice
+      );
+      const priceParts = [];
+      if (buyPrice !== null) priceParts.push(`Buy $${buyPrice}`);
+      if (rentPrice !== null) priceParts.push(`Borrow $${rentPrice}/wk`);
+      return {
+        id: `rec-book-${id}`,
+        kind: 'books',
+        badge: `${book.categoryName || book.category || 'Book'} · Book Pick`,
+        title: book.title,
+        meta: book.author,
+        description: book.description || book.summary || '',
+        detail: priceParts.length ? priceParts.join(' · ') : 'Browse for details',
+        cta: 'View in Books',
+        to: `/books?search=${encodeURIComponent(book.title)}`,
+        tone: 'amber',
+        icon: BookOpen,
+      };
+    });
 
-    const featuredSpaces = getReadingSpaces().slice(0, 3);
-    const featuredHubs = hubs.slice(0, 3);
+    const spaceCards = spaces.slice(0, MAX_PER_SECTION).map((space) => {
+      const amenities = Array.isArray(space.amenities) ? space.amenities : [];
+      const hourlyPrice = firstNumber(space.hourlyPrice);
+      const capacity = firstNumber(space.capacity);
+      const detailParts = [];
+      if (hourlyPrice !== null) detailParts.push(`From $${hourlyPrice}/hr`);
+      if (capacity) detailParts.push(`Up to ${capacity} readers`);
+      return {
+        id: `rec-space-${space.id || space.name}`,
+        kind: 'spaces',
+        badge: `${space.district || 'Reading Space'} · Quiet Space`,
+        title: space.name,
+        meta: space.openingHours || 'Opening hours vary',
+        description: amenities.length
+          ? `${amenities.slice(0, 3).join(' · ')}.`
+          : space.address || 'A quiet place to read by the hour.',
+        detail: detailParts.length ? detailParts.join(' · ') : 'Hourly seating available',
+        cta: 'Reserve a Seat',
+        to: '/reading-spaces',
+        tone: 'brown',
+        icon: LampDesk,
+      };
+    });
 
-    const bookCards = featuredBooks.map((book) => ({
-      id: `rec-book-${book.id}`,
-      kind: 'books',
-      badge: `${book.category} · Book Pick`,
-      title: book.title,
-      meta: book.author,
-      description: book.summary,
-      detail: book.weeklyBorrowPrice
-        ? `Buy $${book.buyPrice} · Borrow $${book.weeklyBorrowPrice}/wk`
-        : `Buy $${book.buyPrice}`,
-      cta: 'View in Books',
-      to: `/books?search=${encodeURIComponent(book.title)}`,
-      tone: 'amber',
-      icon: BookOpen,
-    }));
-
-    const spaceCards = featuredSpaces.map((space) => ({
-      id: `rec-space-${space.id}`,
-      kind: 'spaces',
-      badge: `${space.district} · Quiet Space`,
-      title: space.name,
-      meta: space.openingHours,
-      description: `${space.amenities.slice(0, 3).join(' · ')}.`,
-      detail: `From $${space.hourlyPrice}/hr · Up to ${space.capacity} readers`,
-      cta: 'Reserve a Seat',
-      to: '/reading-spaces',
-      tone: 'brown',
-      icon: LampDesk,
-    }));
-
-    const studioCards = featuredHubs.map((hub) => {
+    const studioCards = hubs.slice(0, MAX_PER_SECTION).map((hub) => {
       const catNames = (hub.hobbyCategoryIds || [])
         .map((id) => categories.find((c) => c.categoryId === id)?.name)
         .filter(Boolean)
@@ -93,14 +138,13 @@ export default function RecommendationsSection() {
     if (activeTab === 'spaces') return spaceCards;
     if (activeTab === 'studios') return studioCards;
 
-    return [bookCards[0], spaceCards[1] || spaceCards[0], studioCards[0]].filter(Boolean);
-  }, [activeTab, categories, hubs]);
+    return [bookCards[0], spaceCards[1] || spaceCards[0], studioCards[0]].filter(
+      Boolean
+    );
+  }, [activeTab, categories, hubs, books, spaces]);
 
   return (
-    <section
-      className={styles.section}
-      aria-label="AREA Recommendations"
-    >
+    <section className={styles.section} aria-label="AREA Recommendations">
       <div className={styles.headerRow}>
         <div className={styles.headerCopy}>
           <p className={styles.eyebrow}>

@@ -98,8 +98,10 @@ export default function HomePage() {
               Activities · Reading · Entertainment · Aspire
             </p>
             <p className={styles.heroDesc}>
-              Between the pages and beyond the shelves. A cozy space for books,
-              ideas, and the things that make you, you.
+              Between the pages and beyond the shelves. Your{' '}
+              <span className={styles.heroDescAccent}>AREA</span> to discover
+              yourself: a cozy space for books, ideas, and the things that make
+              you, you.
             </p>
             {isAuthenticated && (
               <p className={styles.heroWelcome}>Welcome, {firstName}</p>

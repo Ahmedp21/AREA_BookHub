@@ -270,10 +270,9 @@ async function loadReadingSpaceApiDashboard() {
   ]);
 
   const hubId = String(profile?.hubId ?? '');
-  const encodedHubId = encodeURIComponent(hubId);
-  const listingsRaw = hubId
-    ? await apiRequest(`/api/HubAdmin/${encodedHubId}/listings`).catch(() => [])
-    : [];
+  const listingsRaw = await apiRequest('/api/ReadingSpaceAdmin/slots').catch(
+    () => []
+  );
 
   const adminUser = mapAdminUser(profile, getStoredApiAccount());
   const locations = Array.isArray(profile?.locations)
@@ -302,15 +301,15 @@ async function loadReadingSpaceApiDashboard() {
     const isClosed = Boolean(listing.isClosed);
     return {
       listingId,
-      hubId: String(listing.hubId ?? hub.hubId),
-      roomId: listing.roomName || '',
-      type: uiMeta.type || 'Quiet Desk',
+      hubId: hub.hubId,
+      roomId: listing.spaceName || hub.hubName,
+      type: listing.type || uiMeta.type || 'Quiet Desk',
       date: toDateString(listing.date),
       startTime: uiMeta.startTime || '10:00',
       endTime: uiMeta.endTime || '12:00',
       availablePlaces: Number(listing.availablePlaces) || 0,
       capacity: capacity || Number(listing.availablePlaces) || 0,
-      price: Number(listing.price) || pricePerHour || 0,
+      price: Number(listing.pricePerHour) || pricePerHour || 0,
       status: isClosed ? 'Closed' : 'Open',
       isClosed,
     };
@@ -1599,6 +1598,28 @@ export const hubAdminService = {
       if (placesError) {
         throw new Error(placesError);
       }
+      if (isReadingSpace) {
+        if (existingId) {
+          await apiRequest(
+            `/api/ReadingSpaceAdmin/slots/${encodeURIComponent(existingId)}`,
+            { method: 'PUT', body: { date: toDateString(payload.date) } }
+          );
+          writeListingUiMetadata(existingId, payload);
+          return true;
+        }
+        const response = await apiRequest('/api/ReadingSpaceAdmin/slots', {
+          method: 'POST',
+          body: { date: toDateString(payload.date) },
+        });
+        const listingId =
+          typeof response === 'number'
+            ? response
+            : response?.listingId ?? response?.id;
+        if (listingId !== undefined && listingId !== null) {
+          writeListingUiMetadata(listingId, payload);
+        }
+        return true;
+      }
       if (existingId) {
         await apiRequest(
           `/api/HubAdmin/listings/${encodeURIComponent(existingId)}`,
@@ -1707,15 +1728,19 @@ export const hubAdminService = {
         const date = offsetDateString(startDate, index);
         try {
           const response = await apiRequest(
-            `/api/HubAdmin/${encodeURIComponent(hubId)}/slots`,
+            isReadingSpace
+              ? '/api/ReadingSpaceAdmin/slots'
+              : `/api/HubAdmin/${encodeURIComponent(hubId)}/slots`,
             {
               method: 'POST',
-              body: {
-                roomName,
-                date,
-                availablePlaces: places,
-                price: Number.isFinite(numericPrice) ? numericPrice : 0,
-              },
+              body: isReadingSpace
+                ? { date }
+                : {
+                    roomName,
+                    date,
+                    availablePlaces: places,
+                    price: Number.isFinite(numericPrice) ? numericPrice : 0,
+                  },
             }
           );
           const listingId =
@@ -1795,10 +1820,10 @@ export const hubAdminService = {
   async toggleSlotStatus(listingId, currentStatus) {
     if (isHubAdminApiMode()) {
       const action = currentStatus === 'Closed' ? 'open' : 'close';
-      await apiRequest(
-        `/api/HubAdmin/listings/${encodeURIComponent(listingId)}/${action}`,
-        { method: 'PATCH' }
-      );
+      const path = isReadingSpaceApiMode()
+        ? `/api/ReadingSpaceAdmin/slots/${encodeURIComponent(listingId)}/${action}`
+        : `/api/HubAdmin/listings/${encodeURIComponent(listingId)}/${action}`;
+      await apiRequest(path, { method: 'PATCH' });
       return true;
     }
     await delay(110);
