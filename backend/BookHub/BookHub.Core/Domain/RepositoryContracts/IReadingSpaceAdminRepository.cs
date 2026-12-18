@@ -30,5 +30,27 @@ namespace BookHub.Core.Domain.RepositoryContracts
         Task<List<ReadingSpaceReservationResponseDto>> GetReservationsAsync(Guid readingSpaceAdminId);
         Task<ReadingSpaceReservationResponseDto> CancelReservationAsync(Guid readingSpaceAdminId, int bookingId);
 
+        // Booking Schedules
+        // Listings / Slots
+
+        Task<ReadingSpaceSlotResponseDto> AddReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            AddReadingSpaceSlotRequestDTO dto);
+
+        Task<List<ReadingSpaceSlotResponseDto>> GetReadingSpaceSlotsAsync(
+    Guid readingSpaceAdminId);
+
+        Task<ReadingSpaceSlotResponseDto> UpdateReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            int listingId,
+            UpdateReadingSpaceSlotRequestDto dto);
+
+        Task<bool> CloseReadingSpaceSlotAsync(
+    Guid readingSpaceAdminId,
+    int listingId);
+
+        Task<bool> OpenReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            int listingId);
     }
 }
