@@ -29,7 +29,7 @@ export default function Footer() {
               className={styles.logoImg}
             />
             <div>
-              <p className={styles.brandTitle}>Your area to discover yourself</p>
+              <p className={styles.brandTitle}>Your AREA to discover yourself</p>
               <p className={styles.brandDesc}>
                 A neighborhood home for books, quiet tables, and creative hands.
               </p>
