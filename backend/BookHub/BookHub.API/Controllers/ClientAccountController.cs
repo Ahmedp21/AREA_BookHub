@@ -1,6 +1,7 @@
 ﻿using BookHub.Core.DTOs.Client_settings;
 using BookHub.Core.DTOs.HobbyHub;
 using BookHub.Core.DTOs.SellBook;
+using BookHub.Core.DTOs.Transaction;
 using BookHub.Core.ServiceContracts;
 using BookHub.Core.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -318,6 +319,34 @@ namespace BookHub.API.Controllers
 
                 var result = await _clientService.RescheduleReadingSpaceBookingAsync(clientId, bookingId, dto);
                 return Ok(new { message = "Booking rescheduled successfully.", data = result });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+
+        [Authorize(Roles = "Client")]
+        [HttpPost("cart/complete-payment")]
+        [ProducesResponseType(typeof(CheckoutResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> CheckoutCart([FromBody] CheckoutRequestDto dto)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(userIdClaim, out var clientId))
+                    return Unauthorized(new { message = "Invalid client token." });
+
+                var result = await _clientService.CheckoutCartAsync(clientId, dto);
+                return Ok(new { message = "Checkout completed successfully.", data = result });
             }
             catch (KeyNotFoundException ex)
             {
