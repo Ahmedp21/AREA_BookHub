@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, CheckCheck, Download, Eye, EyeOff, Lock } from 'lucide-react';
 import { StatusBadge } from '../../components/systemAdmin/DashboardShell';
 import { normalizeRole, ROLES } from '../../config/roles';
 import { systemAdminService } from '../../services/systemAdminService';
 import { SectionHeading } from './SystemAdminSections';
+import {
+  DetailedReport,
+  ManagerialReport,
+  formatMoney,
+  formatNumber,
+  summarize,
+} from '../../components/admin/ReportsKit';
 import styles from './SystemAdmin.module.css';
 
 function exportCsv(filename, headers, rows) {
@@ -139,7 +146,7 @@ export function ComplaintsSection({ complaints, onUpdateComplaint }) {
   );
 }
 
-export function ReportsActivitySection({ activityLogs }) {
+export function ReportsActivitySection({ activityLogs, dashboardData }) {
   const [filter, setFilter] = useState('');
   const filtered = activityLogs.filter(
     (log) =>
@@ -148,11 +155,126 @@ export function ReportsActivitySection({ activityLogs }) {
       log.action.toLowerCase().includes(filter.toLowerCase())
   );
 
+  const report = useMemo(() => {
+    if (!dashboardData) return null;
+
+    const totalUsers = Number(dashboardData.totalUsers ?? 0);
+    const venues = Number(dashboardData.verifiedVenues ?? 0);
+    const libraries = Number(dashboardData.totalLibraries ?? 0);
+    const hubCount = Number(dashboardData.totalHobbyHubs ?? 0);
+    const orders = Number(dashboardData.totalOrders ?? 0);
+    const revenue = Number(dashboardData.platformRevenue ?? 0);
+
+    const growth = (dashboardData.userGrowth || []).map((point) => ({
+      month: String(point.name ?? '—'),
+      users: Number(point.users ?? 0),
+    }));
+    const sales = (dashboardData.salesRevenue || []).map((point) => ({
+      month: String(point.name ?? '—'),
+      revenue: Number(point.revenue ?? 0),
+    }));
+
+    const userStats = summarize(growth.map((p) => p.users));
+    const revenueStats = summarize(sales.map((p) => p.revenue));
+    const salesTotal = revenueStats.sum;
+
+    return {
+      managerial: [
+        {
+          title: 'Platform Statistics',
+          subtitle: 'Overall platform totals (averages derived per venue / order).',
+          items: [
+            { label: 'Total Users', value: formatNumber(totalUsers) },
+            { label: 'Verified Venues', value: formatNumber(venues) },
+            { label: 'Libraries', value: formatNumber(libraries) },
+            { label: 'Hobby Hubs', value: formatNumber(hubCount) },
+            { label: 'Total Orders', value: formatNumber(orders) },
+            { label: 'Platform Revenue', value: formatMoney(revenue) },
+            {
+              label: 'Avg Revenue / Venue',
+              value: formatMoney(venues ? revenue / venues : 0),
+            },
+            {
+              label: 'Avg Orders / Venue',
+              value: formatNumber(venues ? orders / venues : 0, 1),
+            },
+          ],
+        },
+        {
+          title: 'Revenue & Growth Statistics',
+          subtitle: 'Monthly aggregates across the tracked periods (min / max / avg).',
+          items: [
+            { label: 'Peak Monthly Users', value: formatNumber(userStats.max) },
+            { label: 'Avg Monthly Users', value: formatNumber(userStats.avg, 1) },
+            { label: 'Lowest Monthly Users', value: formatNumber(userStats.min) },
+            { label: 'Peak Monthly Revenue', value: formatMoney(revenueStats.max) },
+            { label: 'Avg Monthly Revenue', value: formatMoney(revenueStats.avg) },
+            { label: 'Lowest Monthly Revenue', value: formatMoney(revenueStats.min) },
+          ],
+        },
+      ],
+      detailed: [
+        {
+          title: 'Monthly Sales Revenue',
+          groups: [
+            {
+              id: 'revenue',
+              label: 'Revenue',
+              caption: 'Revenue grouped by month — choose “Sort by” to order rows.',
+              columns: [
+                { key: 'month', header: 'Month', sortValue: (r) => r.month },
+                {
+                  key: 'revenue',
+                  header: 'Revenue',
+                  align: 'right',
+                  render: (r) => formatMoney(r.revenue),
+                  sortValue: (r) => r.revenue,
+                },
+                {
+                  key: 'share',
+                  header: 'Share',
+                  align: 'right',
+                  render: (r) =>
+                    `${salesTotal ? ((r.revenue / salesTotal) * 100).toFixed(1) : '0.0'}%`,
+                  sortValue: (r) => r.revenue,
+                },
+              ],
+              rows: sales,
+              rowKey: (r) => r.month,
+            },
+          ],
+        },
+        {
+          title: 'Monthly User Growth',
+          groups: [
+            {
+              id: 'growth',
+              label: 'Users',
+              caption: 'New users grouped by month — choose “Sort by” to order rows.',
+              columns: [
+                { key: 'month', header: 'Month', sortValue: (r) => r.month },
+                {
+                  key: 'users',
+                  header: 'New Users',
+                  align: 'right',
+                  render: (r) => formatNumber(r.users),
+                  sortValue: (r) => r.users,
+                },
+              ],
+              rows: growth,
+              rowKey: (r) => r.month,
+            },
+          ],
+        },
+      ],
+    };
+  }, [dashboardData]);
+
   return (
     <div className={styles.stackMd}>
       <SectionHeading
-        title="Reports & System Activity"
-        subtitle="Audit log of administrative and platform actions with CSV export."
+        title="Reports, Statistics & System Activity"
+        subtitle="Managerial and detailed statistical reports plus the audit log (with CSV export)."
         action={
           <button
             type="button"
@@ -205,6 +327,26 @@ export function ReportsActivitySection({ activityLogs }) {
           </div>
         ))}
       </div>
+
+      {report ? (
+        <>
+          {report.managerial.map((m) => (
+            <ManagerialReport
+              key={m.title}
+              title={m.title}
+              subtitle={m.subtitle}
+              items={m.items}
+            />
+          ))}
+          {report.detailed.map((d) => (
+            <DetailedReport key={d.title} title={d.title} groups={d.groups} />
+          ))}
+        </>
+      ) : (
+        <p className={styles.sectionSub}>
+          Platform statistics load together with the dashboard data.
+        </p>
+      )}
     </div>
   );
 }
