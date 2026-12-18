@@ -306,7 +306,7 @@ export function AccountOverviewPage() {
     loadSampleActivity,
   } = useAuth();
   const { tableBookings } = useHobby();
-  const { notify } = useArea();
+  const { notify, scheduleUndoableAction } = useArea();
   const { navigate } = useRouter();
   const isAdmin = isAdminRole(user);
   const [orderTab, setOrderTab] = useState('rentals');
@@ -331,20 +331,36 @@ export function AccountOverviewPage() {
   }, []);
 
   const cancelApiReadingBooking = useCallback(
-    async (bookingId) => {
-      try {
-        await clientService.cancelReadingSpaceBooking(bookingId);
-        notify('Reading space booking cancelled.', 'success');
-        await loadBookings();
-        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
-      } catch (err) {
-        notify(
-          err?.message || 'Unable to cancel this reading space booking.',
-          'error'
-        );
-      }
+    (bookingId) => {
+      const target = (bookingResponse?.readingSpaces ?? bookings).find(
+        (b) => b.id === bookingId
+      );
+      scheduleUndoableAction({
+        key: `reading-booking:${bookingId}`,
+        label: target?.locationName
+          ? `Reading space booking "${target.locationName}" cancelled`
+          : 'Reading space booking cancelled',
+        commit: async () => {
+          try {
+            await clientService.cancelReadingSpaceBooking(bookingId);
+            await loadBookings();
+            window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+            notify(
+              target?.locationName
+                ? `Reading Space "${target.locationName}" deleted.`
+                : 'Reading space booking cancelled.',
+              'success'
+            );
+          } catch (err) {
+            notify(
+              err?.message || 'Unable to cancel this reading space booking.',
+              'error'
+            );
+          }
+        },
+      });
     },
-    [loadBookings, notify]
+    [bookingResponse?.readingSpaces, bookings, loadBookings, notify, scheduleUndoableAction]
   );
 
   const rescheduleApiReadingBooking = useCallback(
@@ -848,7 +864,7 @@ export function AccountOverviewPage() {
  */
 export function AccountBookingsPage() {
   const { tableBookings: localTableBookings } = useHobby();
-  const { notify } = useArea();
+  const { notify, scheduleUndoableAction } = useArea();
   const { searchParams, navigate } = useRouter();
   const [bookingResponse, setBookingResponse] = useState(null);
   const [bookingsLoading, setBookingsLoading] = useState(true);
@@ -879,20 +895,36 @@ export function AccountBookingsPage() {
   }, [loadBookings]);
 
   const cancelReadingSpaceBooking = useCallback(
-    async (bookingId) => {
-      try {
-        await clientService.cancelReadingSpaceBooking(bookingId);
-        notify('Reading space booking cancelled.', 'success');
-        await loadBookings();
-        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
-      } catch (err) {
-        notify(
-          err?.message || 'Unable to cancel this reading space booking.',
-          'error'
-        );
-      }
+    (bookingId) => {
+      const target = (bookingResponse?.readingSpaces || []).find(
+        (b) => b.id === bookingId
+      );
+      scheduleUndoableAction({
+        key: `reading-booking:${bookingId}`,
+        label: target?.locationName
+          ? `Reading space booking "${target.locationName}" cancelled`
+          : 'Reading space booking cancelled',
+        commit: async () => {
+          try {
+            await clientService.cancelReadingSpaceBooking(bookingId);
+            await loadBookings();
+            window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+            notify(
+              target?.locationName
+                ? `Reading Space "${target.locationName}" deleted.`
+                : 'Reading space booking cancelled.',
+              'success'
+            );
+          } catch (err) {
+            notify(
+              err?.message || 'Unable to cancel this reading space booking.',
+              'error'
+            );
+          }
+        },
+      });
     },
-    [loadBookings, notify]
+    [bookingResponse?.readingSpaces, loadBookings, notify, scheduleUndoableAction]
   );
 
   const rescheduleReadingSpaceBooking = useCallback(
@@ -1026,6 +1058,21 @@ export function AccountOrdersPage() {
     cancelOrder,
   } = useAuth();
   const [activeTab, setActiveTab] = useState('rentals');
+
+  useEffect(() => {
+    refreshDashboard({ silent: true });
+  }, [refreshDashboard]);
+
+  const purchaseOrders = useMemo(() => {
+    const rentalListingIds = new Set(
+      rentals.map((r) => String(r.listingId || '')).filter(Boolean)
+    );
+    return orders.filter((ord) => {
+      if (ord.kind !== 'Rent_Payment') return true;
+      return !ord.rentListingId || !rentalListingIds.has(String(ord.rentListingId));
+    });
+  }, [orders, rentals]);
+
   const activeNotices = useMemo(
     () => expiryNotices.filter((n) => !n.dismissed),
     [expiryNotices]
@@ -1118,7 +1165,7 @@ export function AccountOrdersPage() {
       <section className={styles.sectionCard}>
         <div className={styles.tabBar} role="tablist" aria-label="Order & rental tabs">
           {ORDER_TABS.map((tab) => {
-            const count = tab.id === 'rentals' ? rentals.length : orders.length;
+            const count = tab.id === 'rentals' ? rentals.length : purchaseOrders.length;
             const active = activeTab === tab.id;
             return (
               <button
@@ -1154,7 +1201,7 @@ export function AccountOrdersPage() {
               ))}
             </div>
           )
-        ) : orders.length === 0 ? (
+        ) : purchaseOrders.length === 0 ? (
           <EmptyState
             icon={BookOpen}
             title="No purchase orders or receipts yet"
@@ -1164,7 +1211,7 @@ export function AccountOrdersPage() {
           />
         ) : (
           <div className={styles.listStack}>
-            {orders.map((item) => (
+            {purchaseOrders.map((item) => (
               <OrderItem
                 key={item.orderId || item.id}
                 item={item}

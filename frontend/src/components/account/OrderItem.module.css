@@ -132,11 +132,13 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 
 .secondaryBtn,
-.trackBtn {
+.trackBtn,
+.cancelBtn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -146,7 +148,7 @@
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
 }
 
 .secondaryBtn {
@@ -155,8 +157,23 @@
   color: var(--area-text-primary);
 }
 
-.secondaryBtn:hover {
+.secondaryBtn:hover:not(:disabled) {
   background: var(--area-bg-beige);
+}
+
+.secondaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.itemList {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  font-size: 0.78rem;
+  color: var(--area-text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .trackBtn {
@@ -167,6 +184,21 @@
 
 .trackBtn:hover {
   filter: brightness(0.97);
+}
+
+.cancelBtn {
+  border: 1px solid var(--area-status-danger-border);
+  background: var(--area-status-danger-bg);
+  color: var(--area-status-danger-text);
+}
+
+.cancelBtn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.cancelBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .modalBackdrop {
