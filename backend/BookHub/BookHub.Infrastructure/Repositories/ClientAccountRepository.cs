@@ -695,5 +695,122 @@ namespace BookHub.Infrastructure.Repositories
         }
 
 
+        // cancel reading space room 
+
+        public async Task<bool> CancelBookingAsync(Guid clientId, int bookingId)
+        {
+            var booking = await _context.Bookings
+                .Include(b => b.Listing)
+                .FirstOrDefaultAsync(b => b.BookingId == bookingId && b.ClientId == clientId)
+                ?? throw new KeyNotFoundException("Booking not found.");
+
+            if (string.Equals(booking.status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Booking is already cancelled.");
+
+            var startDateTime = booking.Date.ToDateTime(booking.StartTime);
+
+            if ((startDateTime - DateTime.Now).TotalHours < 72)
+                throw new InvalidOperationException("Bookings can only be cancelled at least 72 hours before the start time.");
+
+            booking.status = "Cancelled";
+
+            if (booking.Listing != null)
+            {
+                booking.Listing.AvailablePlaces += booking.BookedPlaces;
+            }
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        // reschedule reading space room
+
+        public async Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
+    Guid clientId,
+    int bookingId,
+    RescheduleBookingRequestDto dto)
+        {
+            var booking = await _context.Bookings
+                .Include(b => b.Listing)
+                    .ThenInclude(l => l.Hub)
+                        .ThenInclude(h => h.ReadingSpaceHub)
+                .FirstOrDefaultAsync(b => b.BookingId == bookingId && b.ClientId == clientId)
+                ?? throw new KeyNotFoundException("Booking not found.");
+
+            if (booking.Listing.Hub.ReadingSpaceHub == null)
+                throw new InvalidOperationException("This booking does not belong to a reading space.");
+
+            if (!string.Equals(booking.status, "Confirmed", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Only confirmed bookings can be rescheduled.");
+
+            var now = DateTime.Now;
+            var oldStartDateTime = booking.Date.ToDateTime(booking.StartTime);
+
+            if ((oldStartDateTime - now).TotalHours < 72)
+                throw new InvalidOperationException("Bookings can only be rescheduled at least 72 hours before the start time.");
+
+            var newStartDateTime = dto.NewDate.ToDateTime(dto.NewStartTime);
+            if (newStartDateTime <= now)
+                throw new InvalidOperationException("The new booking time must be in the future.");
+
+            var newEndTime = dto.NewStartTime.AddHours(dto.DurationHours);
+            if (newEndTime <= dto.NewStartTime)
+                throw new InvalidOperationException("Duration exceeds the same day.");
+
+            var targetListingId = dto.NewListingId ?? booking.ListingId;
+            var newReadersCount = dto.ReadersCount ?? booking.BookedPlaces;
+            var oldListing = booking.Listing;
+
+            BookingListed targetListing;
+
+            if (targetListingId == oldListing.ListingId)
+            {
+                var diff = newReadersCount - booking.BookedPlaces;
+                if (diff > 0 && oldListing.AvailablePlaces < diff)
+                    throw new InvalidOperationException("Not enough available places for the updated readers count.");
+
+                oldListing.AvailablePlaces -= diff;
+                targetListing = oldListing;
+            }
+            else
+            {
+                targetListing = await _context.BookingListeds
+                    .Include(bl => bl.Hub)
+                        .ThenInclude(h => h.ReadingSpaceHub)
+                    .FirstOrDefaultAsync(bl => bl.ListingId == targetListingId && bl.Hub.ReadingSpaceHub != null)
+                    ?? throw new KeyNotFoundException("Selected reading space option was not found.");
+
+                if (targetListing.IsClosed)
+                    throw new InvalidOperationException("Selected slot is closed.");
+
+                if (targetListing.AvailablePlaces < newReadersCount)
+                    throw new InvalidOperationException("Not enough available places in the selected slot.");
+
+                oldListing.AvailablePlaces += booking.BookedPlaces;
+                targetListing.AvailablePlaces -= newReadersCount;
+            }
+
+            var pricePerHour = targetListing.Hub.ReadingSpaceHub!.PricePerHour;
+
+            booking.ListingId = targetListing.ListingId;
+            booking.Date = dto.NewDate;
+            booking.StartTime = dto.NewStartTime;
+            booking.EndTime = newEndTime;
+            booking.BookedPlaces = newReadersCount;
+            booking.TotalPrice = pricePerHour * dto.DurationHours * newReadersCount;
+
+            await _context.SaveChangesAsync();
+
+            return new RescheduleBookingResponseDto
+            {
+                BookingId = booking.BookingId,
+                HubName = targetListing.Hub.HubName,
+                Date = booking.Date,
+                StartTime = booking.StartTime,
+                EndTime = booking.EndTime,
+                TotalPrice = booking.TotalPrice
+            };
+        }
+
     }
 }

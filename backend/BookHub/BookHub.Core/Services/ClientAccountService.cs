@@ -74,6 +74,21 @@ namespace BookHub.Core.Services
                 listedBookId);
         }
 
+        // cancel reading space room
 
+        public async Task CancelBookingAsync(Guid clientId, int bookingId)
+        {
+            await _clientRepository.CancelBookingAsync(clientId, bookingId);
+        }
+
+        // reschedule reading space room
+
+        public async Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
+    Guid clientId,
+    int bookingId,
+    RescheduleBookingRequestDto dto)
+        {
+            return await _clientRepository.RescheduleReadingSpaceBookingAsync(clientId, bookingId, dto);
+        }
     }
 }

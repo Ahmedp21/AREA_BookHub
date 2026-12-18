@@ -30,5 +30,18 @@ namespace BookHub.Core.Domain.RepositoryContracts
         Task<bool> DeleteListingAsync(
             Guid clientId,
             int listedBookId);
+
+        // cancel reading space room
+
+        Task<bool> CancelBookingAsync(Guid clientId, int bookingId);
+
+        // reschedule reading space room
+
+        Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
+    Guid clientId,
+    int bookingId,
+    RescheduleBookingRequestDto dto);
+
     }
+
 }

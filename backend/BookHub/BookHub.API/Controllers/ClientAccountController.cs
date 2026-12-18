@@ -272,5 +272,62 @@ namespace BookHub.API.Controllers
                 return BadRequest(new { message = ex.Message });
             }
         }
+
+        [HttpPatch("bookings/reading-space/{bookingId:int}/cancel")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> CancelBooking([FromRoute] int bookingId)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(userIdClaim, out var clientId))
+                    return Unauthorized(new { message = "Invalid client token." });
+
+                await _clientService.CancelBookingAsync(clientId, bookingId);
+                return Ok(new { message = "Booking cancelled successfully." });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+
+        [Authorize(Roles = "Client")]
+        [HttpPatch("bookings/reading-space/{bookingId:int}/reschedule")]
+        [ProducesResponseType(typeof(RescheduleBookingResponseDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> RescheduleReadingSpaceBooking(
+    [FromRoute] int bookingId,
+    [FromBody] RescheduleBookingRequestDto dto)
+        {
+            try
+            {
+                var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!Guid.TryParse(userIdClaim, out var clientId))
+                    return Unauthorized(new { message = "Invalid client token." });
+
+                var result = await _clientService.RescheduleReadingSpaceBookingAsync(clientId, bookingId, dto);
+                return Ok(new { message = "Booking rescheduled successfully.", data = result });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
     }
 }
