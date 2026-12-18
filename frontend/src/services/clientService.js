@@ -9,11 +9,13 @@ import {
 } from './clientListingsAdapters.js';
 import { adaptClientBookingsResponse } from './clientBookingsAdapters.js';
 import {
+  adaptClientCheckoutResponse,
   adaptClientReceipt,
   adaptClientReceiptsResponse,
   adaptClientRental,
   adaptClientRentalsResponse,
   adaptSoftCopyAccess,
+  toClientCheckoutRequest,
 } from './clientLendingsAdapters.js';
 
 const CLIENT_TOKEN_ERROR =
@@ -162,5 +164,25 @@ export const clientService = {
       { method: 'PUT' }
     );
     return adaptClientReceipt(response);
+  },
+
+  async checkout(payload) {
+    const body = toClientCheckoutRequest(payload);
+    try {
+      const response = await clientRequest('/api/client/lendings/checkout', {
+        method: 'POST',
+        body,
+      });
+      return adaptClientCheckoutResponse(response);
+    } catch (error) {
+      if (error?.status === 404 || error?.status === 405) {
+        const missingError = new Error(
+          'Payment & Transaction checkout endpoint (POST /api/client/lendings/checkout) is not available on the server yet. Database Order, Rent, and Transaction could not be recorded.'
+        );
+        missingError.status = error.status;
+        throw missingError;
+      }
+      throw error;
+    }
   },
 };

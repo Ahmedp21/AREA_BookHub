@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  CreditCard,
   Minus,
   Plus,
   ShoppingBag,
@@ -15,6 +16,10 @@ import { useRouter } from '../context/RouterContext';
 import { formatHour } from '../data/catalog';
 import { hasApiToken } from '../services/apiClient';
 import { readingSpacesService } from '../services/readingSpacesService';
+import {
+  DEFAULT_PAYMENT_METHOD,
+  PAYMENT_METHOD_OPTIONS,
+} from '../utils/paymentMethods';
 import styles from './BookingModal.module.css';
 
 function toDateStr(date) {
@@ -24,9 +29,19 @@ function toDateStr(date) {
   return `${y}-${m}-${d}`;
 }
 
-function findFirstOpenDate(closedWeekdays) {
+function findFirstOpenDate(location) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const todayIso = toDateStr(today);
+  if (location?.hasAvailableDatesSchedule) {
+    const firstUpcoming = (location.availableDates || []).find((iso) => iso >= todayIso);
+    if (firstUpcoming) {
+      const parsed = new Date(`${firstUpcoming}T00:00:00`);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    return today;
+  }
+  const closedWeekdays = location?.closedWeekdays || [];
   for (let i = 0; i < 14; i += 1) {
     const candidate = new Date(today);
     candidate.setDate(today.getDate() + i);
@@ -43,13 +58,14 @@ export default function BookingModal({ location, onClose }) {
   const { navigate } = useRouter();
 
   const [selectedDate, setSelectedDate] = useState(() =>
-    location ? findFirstOpenDate(location.closedWeekdays || []) : new Date()
+    location ? findFirstOpenDate(location) : new Date()
   );
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
   const [spotId, setSpotId] = useState(location?.spots?.[0]?.id ?? '');
   const [readers, setReaders] = useState(1);
   const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
   const [error, setError] = useState('');
   const [bookedHours, setBookedHours] = useState([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
@@ -60,12 +76,13 @@ export default function BookingModal({ location, onClose }) {
 
   useEffect(() => {
     if (!location) return;
-    setSelectedDate(findFirstOpenDate(location.closedWeekdays || []));
+    setSelectedDate(findFirstOpenDate(location));
     setStartHour(null);
     setDuration(2);
     setSpotId(location.spots?.[0]?.id ?? '');
     setReaders(1);
     setNotes('');
+    setPaymentMethod(DEFAULT_PAYMENT_METHOD);
     setError('');
     setConfirmedRecord(null);
   }, [location]);
@@ -120,21 +137,42 @@ export default function BookingModal({ location, onClose }) {
     };
   }, [location, onClose]);
 
+  const todayStr = toDateStr(new Date());
+  const hasExplicitSchedule = Boolean(location?.hasAvailableDatesSchedule);
+  const scheduledDateStrings = useMemo(() => {
+    if (!hasExplicitSchedule) return [];
+    return (location?.availableDates || []).filter((iso) => iso >= todayStr);
+  }, [hasExplicitSchedule, location?.availableDates, todayStr]);
+
   const upcomingDays = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    return Array.from({ length: 14 }, (_, idx) => {
+    const byIso = new Map();
+    for (let idx = 0; idx < 14; idx += 1) {
       const d = new Date(today);
       d.setDate(today.getDate() + idx);
-      return d;
+      byIso.set(toDateStr(d), d);
+    }
+    scheduledDateStrings.forEach((iso) => {
+      if (!byIso.has(iso)) {
+        const parsed = new Date(`${iso}T00:00:00`);
+        if (!Number.isNaN(parsed.getTime())) byIso.set(iso, parsed);
+      }
     });
-  }, []);
+    return Array.from(byIso.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, d]) => d);
+  }, [scheduledDateStrings]);
 
   if (!location) return null;
   if (!location.spots?.length) return null;
 
-  const todayStr = toDateStr(new Date());
-  const isClosedDay = (location.closedWeekdays || []).includes(selectedDate.getDay());
+  const isDateClosed = (d, ds = toDateStr(d)) =>
+    hasExplicitSchedule
+      ? !scheduledDateStrings.includes(ds)
+      : (location.closedWeekdays || []).includes(d.getDay());
+
+  const isClosedDay = isDateClosed(selectedDate, dateStr);
   const allHours = Array.from(
     { length: location.endHour - location.startHour },
     (_, i) => location.startHour + i
@@ -199,8 +237,12 @@ export default function BookingModal({ location, onClose }) {
     if (!val) return;
     const parsed = new Date(`${val}T00:00:00`);
     if (Number.isNaN(parsed.getTime())) return;
-    if ((location.closedWeekdays || []).includes(parsed.getDay())) {
-      setError(`${location.name} is closed on that day of the week.`);
+    if (isDateClosed(parsed, val)) {
+      setError(
+        hasExplicitSchedule
+          ? `${location.name} is closed on ${val}. Please choose one of its scheduled dates.`
+          : `${location.name} is closed on that day of the week.`
+      );
       return;
     }
     setError('');
@@ -255,6 +297,7 @@ export default function BookingModal({ location, onClose }) {
       readersCount: readers,
       locationName: location.name,
       spotName: selectedSpot.name,
+      paymentMethod,
       total: totalPrice,
       });
       await loadAvailability();
@@ -276,6 +319,7 @@ export default function BookingModal({ location, onClose }) {
     const added = addToCart({
       id: `rs-${Date.now()}`,
       kind: 'reading-space',
+      listingId: selectedSpot.id,
       locationId: location.id,
       locationName: location.name,
       spotName: selectedSpot.name,
@@ -286,6 +330,7 @@ export default function BookingModal({ location, onClose }) {
       hours: duration,
       seats: readers,
       hourlyPrice: selectedSpot.hourlyPrice,
+      paymentMethod,
       notes: notes.trim(),
     });
     if (!added) return;
@@ -352,6 +397,18 @@ export default function BookingModal({ location, onClose }) {
                 <span>Readers</span>
                 <strong>{confirmedRecord.seats}</strong>
               </div>
+              <div className={styles.summaryRow}>
+                <span>Payment Method</span>
+                <strong>{confirmedRecord.paymentMethod}</strong>
+              </div>
+              <div className={styles.summaryRow}>
+                <span>Transaction</span>
+                <strong>
+                  {confirmedRecord.transactionRecorded
+                    ? `Recorded (Order #${confirmedRecord.orderId})`
+                    : 'Pending backend Order/Transaction link'}
+                </strong>
+              </div>
               <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
                 <span>Total</span>
                 <strong>${confirmedRecord.total.toFixed(2)}</strong>
@@ -401,8 +458,8 @@ export default function BookingModal({ location, onClose }) {
                 <div className={styles.dateStrip}>
                   {upcomingDays.map((d) => {
                     const ds = toDateStr(d);
-                    const closed = (location.closedWeekdays || []).includes(d.getDay());
-                    const selected = ds === dateStr;
+                    const closed = isDateClosed(d, ds);
+                    const selected = !closed && ds === dateStr;
                     return (
                       <button
                         key={ds}
@@ -444,7 +501,9 @@ export default function BookingModal({ location, onClose }) {
                     ? 'Loading booked slots…'
                     : availabilityError
                       ? 'Availability is unavailable. Select the date or seating type to retry.'
-                      : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
+                      : isClosedDay
+                        ? 'This reading space is closed on the selected date. Please pick an open date.'
+                        : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
                 </p>
 
                 <div className={styles.slotsGrid}>
@@ -601,6 +660,26 @@ export default function BookingModal({ location, onClose }) {
                 />
               </section>
 
+              {/* Payment Method */}
+              <section className={styles.section}>
+                <label htmlFor="reading-payment-method" className={styles.sectionTitle}>
+                  <CreditCard size={16} />
+                  <span>Payment Method</span>
+                </label>
+                <select
+                  id="reading-payment-method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className={styles.paymentSelect}
+                >
+                  {PAYMENT_METHOD_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </section>
+
               {(availabilityError || error) && (
                 <p role="alert" className={styles.errorBox}>
                   {availabilityError
@@ -612,7 +691,7 @@ export default function BookingModal({ location, onClose }) {
 
             <div className={styles.drawerFooter}>
               <div>
-                <p className={styles.footerLabel}>Total</p>
+                <p className={styles.footerLabel}>Total · {paymentMethod}</p>
                 <p className={styles.footerPrice}>${totalPrice.toFixed(2)}</p>
               </div>
               <div className={styles.footerBtns}>

@@ -262,13 +262,14 @@ namespace BookHub.Infrastructure.Repositories
         {
             DayOfWeek day = request.Date.DayOfWeek;
             var opening_hours = await _context.Database
-            .SqlQuery<string>($@"
-                select opening_hours as Value
-                from booking_listed bl
-                join hub hh on bl.hub_id = hh.hub_id
-                where bl.listing_id = {request.ListingId}
-            ")
-            .FirstOrDefaultAsync();
+    .SqlQuery<string>($@"
+        select hh.opening_hours as Value
+        from booking_listed bl
+        join hub hh on bl.hub_id = hh.hub_id
+        where bl.listing_id = {request.ListingId}
+          and bl.Date = {request.Date}
+    ")
+    .FirstOrDefaultAsync();
 
             if (opening_hours == null)
             {
@@ -287,15 +288,16 @@ namespace BookHub.Infrastructure.Repositories
                 DateOnly date = request.Date;
 
                 var capacity = await _context.Database
-                .SqlQuery<int>($@"
-                    select r.capacity as Value
-                    from room r
-                    join booking_listed bl
-                        on r.name = bl.Room_Name
-                        and r.hub_id = bl.hub_id
-                    where bl.listing_id = {request.ListingId}
-                ")
-                .FirstOrDefaultAsync();
+    .SqlQuery<int>($@"
+        select r.capacity as Value
+        from room r
+        join booking_listed bl
+            on r.name = bl.Room_Name
+            and r.hub_id = bl.hub_id
+        where bl.listing_id = {request.ListingId}
+          and bl.Date = {request.Date}
+    ")
+    .FirstOrDefaultAsync();
 
                 if (capacity == 0)
                 {

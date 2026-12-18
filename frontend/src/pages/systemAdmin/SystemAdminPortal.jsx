@@ -15,6 +15,7 @@ import { Skeleton } from '../../components/admin/AdminPrimitives';
 import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
+import { getDashboardPathForRole } from '../../config/roles';
 import { getAdminSectionFromPath } from '../../utils/adminNavigation';
 import { accountService } from '../../services/accountService';
 import { systemAdminService } from '../../services/systemAdminService';
@@ -69,7 +70,7 @@ function sectionFromPathname(pathname) {
 }
 
 export default function SystemAdminPortal() {
-  const { user, syncBackendUser } = useAuth();
+  const { user, syncBackendUser, viewAsAdmin } = useAuth();
   const { notify } = useArea();
   const { pathname, navigate } = useRouter();
   const [activeSection, setActiveSection] = useState(() => sectionFromPathname(pathname));
@@ -371,6 +372,22 @@ export default function SystemAdminPortal() {
     return true;
   };
 
+  const handleViewAsAdmin = async (adminUser) => {
+    try {
+      const { account } = await viewAsAdmin(adminUser.id, {
+        returnPath: pathname,
+        hubAdminType: adminUser.hubAdminType,
+      });
+      setData(null);
+      setDashboardData(null);
+      setDirectoryUsers([]);
+      setProfile(null);
+      navigate(getDashboardPathForRole(account));
+    } catch (err) {
+      notify(err.message || 'Could not switch to administrator view.', 'error');
+    }
+  };
+
   const handleVerificationDecision = (id, status, reason) => {
     if (status === 'Rejected' && !String(reason || '').trim()) {
       notify('Please add a short rejection reason.', 'error');
@@ -467,6 +484,7 @@ export default function SystemAdminPortal() {
           error={directoryError}
           onRetry={() => loadDirectory(activeSection).catch(() => {})}
           onToggleStatus={handleToggleUserStatus}
+          onViewAsAdmin={handleViewAsAdmin}
         />
       )}
       {activeSection === 'clients' && (

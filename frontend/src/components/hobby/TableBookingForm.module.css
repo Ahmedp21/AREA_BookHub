@@ -251,8 +251,18 @@
 }
 
 .dateChipClosed {
-  opacity: 0.45;
+  opacity: 0.48;
+  border-style: dashed;
   cursor: not-allowed;
+}
+
+.chipClosedTag {
+  margin-top: 2px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--area-text-muted);
 }
 
 .chipDay {
@@ -505,6 +515,34 @@
   font-family: var(--font-display);
   font-size: 1.45rem;
   color: var(--area-amber-dark);
+}
+
+.paymentField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--area-text-secondary);
+}
+
+.paymentField span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paymentSelect {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .errorAlert {
