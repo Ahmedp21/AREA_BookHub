@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   Clock,
+  CreditCard,
   LayoutGrid,
   MapPin,
   Minus,
@@ -26,6 +27,10 @@ import {
   hobbyService,
 } from '../../services/hobbyService';
 import { getNowDate, getTodayIso } from '../../utils/clock';
+import {
+  DEFAULT_PAYMENT_METHOD,
+  PAYMENT_METHOD_OPTIONS,
+} from '../../utils/paymentMethods';
 import AvailabilityGrid from './AvailabilityGrid';
 import styles from './TableBookingForm.module.css';
 
@@ -141,6 +146,7 @@ export default function TableBookingForm({
   const [datesLoading, setDatesLoading] = useState(false);
   const [availLoading, setAvailLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
   const [error, setError] = useState('');
   const [confirmedRecord, setConfirmedRecord] = useState(null);
 
@@ -230,6 +236,7 @@ export default function TableBookingForm({
         listingId: listing.listingId,
         availablePlacesTotal: listing.availablePlaces || 0,
         remainingPlaces: 0,
+        slotHours: [],
         fullHours: [],
         equipment: [],
         isClosed: true,
@@ -256,11 +263,12 @@ export default function TableBookingForm({
             listingId: listing.listingId,
             availablePlacesTotal: listing.availablePlaces || 0,
             remainingPlaces: 0,
+            slotHours: [],
             fullHours: [],
             equipment: [],
-            isClosed: false,
+            isClosed: !err?.isNetworkError,
           });
-          setError(err?.message || 'Unable to load room availability.');
+          setError(err?.isNetworkError ? err?.message || 'Unable to load room availability.' : '');
         }
       })
       .finally(() => {
@@ -280,6 +288,9 @@ export default function TableBookingForm({
   ]);
 
   const allHours = useMemo(() => {
+    if (Array.isArray(snapshot.slotHours) && snapshot.slotHours.length > 0) {
+      return snapshot.slotHours;
+    }
     if (!hub) return [];
     const startH = Number(hub.startHour ?? 9);
     const endH = Number(hub.endHour ?? 20);
@@ -287,13 +298,16 @@ export default function TableBookingForm({
       { length: Math.max(1, endH - startH) },
       (_, i) => startH + i
     );
-  }, [hub]);
+  }, [hub, snapshot.slotHours]);
 
   const isRangeFree = (start, hrs) => {
-    const endH = Number(hub?.endHour ?? 20);
+    const endH =
+      allHours.length > 0
+        ? allHours[allHours.length - 1] + 1
+        : Number(hub?.endHour ?? 20);
     if (!hub || start + hrs > endH) return false;
     for (let h = start; h < start + hrs; h += 1) {
-      if (snapshot.fullHours.includes(h)) return false;
+      if (!allHours.includes(h) || snapshot.fullHours.includes(h)) return false;
     }
     return true;
   };
@@ -432,6 +446,7 @@ export default function TableBookingForm({
           availableEquipmentId: eq.availableEquipmentId,
           bookedQuantity: eq.bookedQuantity,
         })),
+        paymentMethod,
       });
       setConfirmedRecord(record);
       notify(`Hobby Booking ${record.bookingId} confirmed`);
@@ -470,6 +485,7 @@ export default function TableBookingForm({
         bookedQuantity: eq.bookedQuantity,
         pricePerHour: eq.pricePerHour,
       })),
+      paymentMethod,
       total: totalPrice,
     });
   };
@@ -522,6 +538,18 @@ export default function TableBookingForm({
               </strong>
             </div>
           )}
+          <div className={styles.summaryRow}>
+            <span>Payment Method</span>
+            <strong>{confirmedRecord.paymentMethod || paymentMethod}</strong>
+          </div>
+          <div className={styles.summaryRow}>
+            <span>Transaction</span>
+            <strong>
+              {confirmedRecord.transactionRecorded
+                ? `Recorded (Order #${confirmedRecord.orderId})`
+                : 'Pending backend Order/Transaction link'}
+            </strong>
+          </div>
           <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
             <span>Total Price</span>
             <strong>${Number(confirmedRecord.totalPrice).toFixed(2)}</strong>
@@ -1005,8 +1033,25 @@ export default function TableBookingForm({
 
           {hub && listing ? (
             <>
+              <label className={styles.paymentField}>
+                <span>
+                  <CreditCard size={14} aria-hidden="true" /> Payment Method
+                </span>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className={styles.paymentSelect}
+                >
+                  {PAYMENT_METHOD_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <div className={styles.summaryTotalBar}>
-                <span>Total Price</span>
+                <span>Total ({paymentMethod})</span>
                 <strong>${totalPrice.toFixed(2)}</strong>
               </div>
 

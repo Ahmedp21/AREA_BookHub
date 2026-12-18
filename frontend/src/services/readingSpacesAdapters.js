@@ -1,5 +1,6 @@
 import { formatHour } from '../data/catalog.js';
 import { normalizeIsoDate } from '../utils/hobbySchedule.js';
+import { normalizePaymentMethod } from '../utils/paymentMethods.js';
 
 function field(source, name) {
   if (!source || typeof source !== 'object') return undefined;
@@ -147,6 +148,7 @@ export function toConfirmReadingSpaceBookingRequest({
   startHour,
   durationHours,
   readersCount,
+  paymentMethod,
 }) {
   return {
     listingId: Number(listingId),
@@ -154,6 +156,7 @@ export function toConfirmReadingSpaceBookingRequest({
     startTime: `${String(startHour).padStart(2, '0')}:00:00`,
     durationHours: Number(durationHours),
     readersCount: Number(readersCount),
+    paymentMethod: normalizePaymentMethod(paymentMethod),
   };
 }
 
@@ -162,8 +165,19 @@ export function mapBookingConfirmationResponse(response, request) {
   const endHour =
     parseTimeHour(field(response, 'endTime')) ??
     request.startHour + request.durationHours;
+  const rawOrderId = field(response, 'orderId');
+  const orderId =
+    rawOrderId !== undefined && rawOrderId !== null && String(rawOrderId).trim() !== ''
+      ? String(rawOrderId)
+      : '';
+  const paymentMethod = String(
+    field(response, 'paymentMethod') || normalizePaymentMethod(request.paymentMethod)
+  );
   return {
     id: String(field(response, 'bookingId') ?? ''),
+    orderId,
+    paymentMethod,
+    transactionRecorded: Boolean(orderId),
     locationName: String(field(response, 'hubName') || request.locationName),
     spotName: String(field(response, 'seatingType') || request.spotName),
     dateLabel: formatLocalDate(field(response, 'date') || request.date),

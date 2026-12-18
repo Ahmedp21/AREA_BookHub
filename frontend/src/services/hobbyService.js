@@ -18,6 +18,7 @@ import {
   toIsoDateString,
 } from '../utils/hobbySchedule.js';
 import { parseOpeningHoursRange, venueRegistry } from './venueRegistry.js';
+import { normalizePaymentMethod } from '../utils/paymentMethods.js';
 
 const HOBBY_BOOKINGS_KEY = 'area_hobby_bookings_erd_v1';
 const HUB_ADMIN_DB_KEY = 'area_hub_admin_db_v1';
@@ -629,9 +630,11 @@ async function computeLocalAvailabilitySnapshot({
       : listing.availablePlaces;
 
   // Compute per-hour reserved hours across the hub's operating hours
+  const slotHours = [];
   const fullHours = [];
   if (hub) {
     for (let hour = hub.startHour; hour < hub.endHour; hour += 1) {
+      slotHours.push(hour);
       const hasBooking = allBookings.some(
         (booking) =>
           String(booking.listingId) === String(listingId) &&
@@ -676,6 +679,7 @@ async function computeLocalAvailabilitySnapshot({
     listingId,
     availablePlacesTotal: listing.availablePlaces,
     remainingPlaces,
+    slotHours,
     fullHours,
     equipment: hubEquipment,
     isClosed: isUnscheduledDate,
@@ -769,6 +773,7 @@ async function fetchApiAvailabilitySnapshot({
   );
 
   const fullHourSet = new Set();
+  const slotHourSet = new Set();
   const slots = [];
   rawSlots.forEach((rawSlot) => {
     const start = parseTimeHourValue(readField(rawSlot, 'startTime'));
@@ -780,6 +785,9 @@ async function fetchApiAvailabilitySnapshot({
       toFiniteNumber(readField(rawSlot, 'availablePlaces'), 0)
     );
     slots.push({ start, end, availablePlaces });
+    for (let hour = Math.floor(start); hour < Math.ceil(end); hour += 1) {
+      slotHourSet.add(hour);
+    }
     // A hobby room is reserved as a whole: any existing reservation for the
     // slot (or zero remaining capacity) hashes the slot out.
     const reserved =
@@ -818,6 +826,7 @@ async function fetchApiAvailabilitySnapshot({
     listingId: String(listingId),
     availablePlacesTotal: totalPlaces,
     remainingPlaces,
+    slotHours: Array.from(slotHourSet).sort((a, b) => a - b),
     fullHours: Array.from(fullHourSet).sort((a, b) => a - b),
     equipment: hubEquipment,
     isClosed: isUnlistedDate || slots.length === 0,
@@ -833,6 +842,7 @@ async function createLocalHobbyBooking(
     durationHours,
     bookedPlaces = 1,
     equipmentSelections = [],
+    paymentMethod,
   }
 ) {
   await delay(180);
@@ -944,6 +954,9 @@ async function createLocalHobbyBooking(
     roomCapacity,
     roomPricePerHour: roomPrice,
     totalPrice,
+    paymentMethod: normalizePaymentMethod(paymentMethod),
+    transactionRecorded: false,
+    orderId: '',
     equipmentBookings: validatedEquip,
   };
 
@@ -962,6 +975,7 @@ async function createApiHobbyBooking(
     durationHours,
     bookedPlaces = 1,
     equipmentSelections = [],
+    paymentMethod,
   },
   { listing, hub, room }
 ) {
@@ -1026,6 +1040,7 @@ async function createApiHobbyBooking(
     });
   }
 
+  const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod);
   let response;
   try {
     response = await apiRequest('/api/HobbyHub/rooms/reserve', {
@@ -1039,6 +1054,7 @@ async function createApiHobbyBooking(
         endTime: `${pad2(normalizedStartHour + normalizedDuration)}:00:00`,
         bookedPlaces: normalizedPlaces,
         equipments,
+        paymentMethod: normalizedPaymentMethod,
       },
     });
   } catch (error) {
@@ -1058,6 +1074,15 @@ async function createApiHobbyBooking(
     throw new Error('The reservation endpoint did not return a booking ID.');
   }
 
+  const rawOrderId = readField(response, 'orderId');
+  const orderId =
+    rawOrderId !== undefined && rawOrderId !== null && String(rawOrderId).trim() !== ''
+      ? String(rawOrderId)
+      : '';
+  const responsePaymentMethod = String(
+    readField(response, 'paymentMethod') || normalizedPaymentMethod
+  );
+
   const roomPrice = Number(room?.pricePerHour ?? listing.pricePerHour ?? 0);
   const equipHourly = equipments.reduce(
     (sum, item) => sum + item.pricePerHour * item.quantity,
@@ -1069,6 +1094,9 @@ async function createApiHobbyBooking(
 
   return {
     bookingId: String(rawBookingId),
+    orderId,
+    paymentMethod: responsePaymentMethod,
+    transactionRecorded: Boolean(orderId),
     bookingSubtype: 'Hobby_Booking',
     status: 'Confirmed',
     clientEmail: email.toLowerCase(),
@@ -1200,7 +1228,7 @@ export const hobbyService = {
    * admin schedule cached in this browser); when the backend does not expose
    * them, each open day is checked against the availability endpoint.
    */
-  async getListingAvailableDates(listingId, { days = 14 } = {}) {
+  async getListingAvailableDates(listingId, { days = 30 } = {}) {
     const catalog = getActiveCatalog();
     const listing = catalog.listedBookings.find(
       (item) => String(item.listingId) === String(listingId)
@@ -1221,12 +1249,12 @@ export const hobbyService = {
       return candidateDays;
     }
 
-    // Query GET /api/HobbyHub/rooms/available-slots using both the room's listing IDs
-    // (which can return each listing's hub-assigned date) and candidate days.
+    // Query POST /api/HobbyHub/rooms/available-slots using the room's listing IDs
+    // across candidate days. The backend filters by Booking_Listed.Date and throws
+    // an HTTP error for unlisted dates, so only 200 responses with slots count as open.
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const todayIso = toIsoDateString(today);
-    const closedWeekdays = hub?.closedWeekdays || [];
     const listingIds =
       Array.isArray(listing.allListingIds) && listing.allListingIds.length > 0
         ? listing.allListingIds
@@ -1235,35 +1263,49 @@ export const hobbyService = {
     const discoveredDates = new Set();
     const discoveredListingIdByDate = { ...(listing.listingIdByDate || {}) };
     let sawAuthoritativeHubDate = false;
+    let sawAnyServerResponse = false;
+    let sawNetworkError = false;
+
+    const recordPayloadForDate = (id, queriedIso, { rawSlots, returnedDate, listedDates }) => {
+      if (listedDates.length > 0) {
+        sawAuthoritativeHubDate = true;
+        listedDates.forEach((entryIso) => {
+          discoveredDates.add(entryIso);
+          if (!discoveredListingIdByDate[entryIso]) {
+            discoveredListingIdByDate[entryIso] = String(id);
+          }
+        });
+        return;
+      }
+      if (returnedDate && returnedDate !== queriedIso) {
+        sawAuthoritativeHubDate = true;
+        discoveredDates.add(returnedDate);
+        if (!discoveredListingIdByDate[returnedDate]) {
+          discoveredListingIdByDate[returnedDate] = String(id);
+        }
+        return;
+      }
+      if (rawSlots.length > 0) {
+        const effectiveIso = returnedDate || queriedIso;
+        discoveredDates.add(effectiveIso);
+        if (!discoveredListingIdByDate[effectiveIso]) {
+          discoveredListingIdByDate[effectiveIso] = String(id);
+        }
+      }
+    };
 
     await Promise.all(
       listingIds.map(async (id) => {
         try {
-          const { rawSlots, returnedDate, listedDates } =
-            await fetchApiRoomSlotPayload(id, todayIso);
-          if (listedDates.length > 0) {
-            sawAuthoritativeHubDate = true;
-            listedDates.forEach((iso) => {
-              discoveredDates.add(iso);
-              if (!discoveredListingIdByDate[iso]) {
-                discoveredListingIdByDate[iso] = String(id);
-              }
-            });
-          } else if (returnedDate && returnedDate !== todayIso) {
-            // Backend returned the hub's scheduled date instead of echoing todayIso.
-            sawAuthoritativeHubDate = true;
-            discoveredDates.add(returnedDate);
-            if (!discoveredListingIdByDate[returnedDate]) {
-              discoveredListingIdByDate[returnedDate] = String(id);
-            }
-          } else if (returnedDate === todayIso && rawSlots.length > 0) {
-            discoveredDates.add(todayIso);
-            if (!discoveredListingIdByDate[todayIso]) {
-              discoveredListingIdByDate[todayIso] = String(id);
-            }
+          const payload = await fetchApiRoomSlotPayload(id, todayIso);
+          sawAnyServerResponse = true;
+          recordPayloadForDate(id, todayIso, payload);
+        } catch (error) {
+          if (error?.isNetworkError) {
+            sawNetworkError = true;
+          } else {
+            sawAnyServerResponse = true;
           }
-        } catch {
-          // Ignore single probe failure and inspect candidate days below.
         }
       })
     );
@@ -1284,43 +1326,36 @@ export const hobbyService = {
       return finalizeDiscovered();
     }
 
-    const slotChecks = await Promise.all(
-      candidateDays.map(async (day) => {
-        const iso = toIsoDateString(day);
+    const probeTargets = candidateDays.flatMap((day) => {
+      const iso = toIsoDateString(day);
+      if (iso === todayIso) return [];
+      const mappedId = resolveListingIdForDate(listing, iso);
+      const targetIds = mappedId ? [mappedId] : listingIds;
+      return targetIds.map((id) => ({ iso, id }));
+    });
+
+    await Promise.all(
+      probeTargets.map(async ({ iso, id }) => {
         try {
-          const id = resolveListingIdForDate(listing, iso) ?? listing.listingId;
-          const { rawSlots, returnedDate, listedDates } =
-            await fetchApiRoomSlotPayload(id, iso);
-          if (listedDates.length > 0) {
-            listedDates.forEach((entryIso) => {
-              discoveredDates.add(entryIso);
-              if (!discoveredListingIdByDate[entryIso]) {
-                discoveredListingIdByDate[entryIso] = String(id);
-              }
-            });
-            sawAuthoritativeHubDate = true;
-            return listedDates.includes(iso) && rawSlots.length > 0 ? day : null;
+          const payload = await fetchApiRoomSlotPayload(id, iso);
+          sawAnyServerResponse = true;
+          recordPayloadForDate(id, iso, payload);
+        } catch (error) {
+          if (error?.isNetworkError) {
+            sawNetworkError = true;
+          } else {
+            // HTTP 404/500 ("Listing not found.") means this date is not listed in Booking_Listed.
+            sawAnyServerResponse = true;
           }
-          if (returnedDate && returnedDate !== iso) {
-            sawAuthoritativeHubDate = true;
-            discoveredDates.add(returnedDate);
-            if (!discoveredListingIdByDate[returnedDate]) {
-              discoveredListingIdByDate[returnedDate] = String(id);
-            }
-            return null;
-          }
-          return rawSlots.length > 0 ? day : null;
-        } catch {
-          return day;
         }
       })
     );
 
-    if (sawAuthoritativeHubDate) {
-      return finalizeDiscovered();
+    if (sawNetworkError && !sawAnyServerResponse) {
+      return candidateDays;
     }
 
-    return slotChecks.filter(Boolean);
+    return finalizeDiscovered();
   },
 
   /**

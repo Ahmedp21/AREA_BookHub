@@ -170,3 +170,73 @@ export function adaptSoftCopyAccess(response) {
     expiresOn: dateOnly(field(response, 'expiresOn')),
   };
 }
+
+function parseListedBookId(rawId, title) {
+  const numeric = Number(rawId);
+  if (!Number.isInteger(numeric) || numeric <= 0) {
+    throw new Error(
+      `Listing "${title || rawId || 'item'}" is missing a valid database listing ID.`
+    );
+  }
+  return numeric;
+}
+
+export function toClientCheckoutRequest({
+  cartItems = [],
+  paymentMethod = 'Card •• 4242',
+} = {}) {
+  const normalizedMethod = String(paymentMethod || 'Card •• 4242')
+    .trim()
+    .slice(0, 50);
+
+  const buyItems = [];
+  const rentalItems = [];
+
+  for (const item of Array.isArray(cartItems) ? cartItems : []) {
+    if (item?.kind === 'book-buy') {
+      const listedBookId = parseListedBookId(item.listingId, item.title);
+      const quantity = Math.max(1, Math.trunc(Number(item.quantity || 1)));
+      buyItems.push({ listedBookId, quantity });
+    } else if (item?.kind === 'book-borrow') {
+      const listedBookId = parseListedBookId(item.listingId, item.title);
+      const weeks = Math.max(1, Math.trunc(Number(item.weeks || 2)));
+      rentalItems.push({
+        listedBookId,
+        startDate: dateOnly(item.startDate) || null,
+        endDate: dateOnly(item.endDate) || null,
+        weeks,
+      });
+    }
+  }
+
+  if (buyItems.length === 0 && rentalItems.length === 0) {
+    throw new Error('No book purchase or rental items found for checkout.');
+  }
+
+  return {
+    paymentMethod: normalizedMethod || 'Card •• 4242',
+    buyItems,
+    rentalItems,
+  };
+}
+
+export function adaptClientCheckoutResponse(response) {
+  if (!response || typeof response !== 'object') {
+    throw new Error('The BookHub server returned an invalid checkout response.');
+  }
+
+  const rawOrders =
+    field(response, 'orders') ??
+    field(response, 'receipts') ??
+    field(response, 'createdOrders') ??
+    [];
+  const rawRentals =
+    field(response, 'rentals') ??
+    field(response, 'createdRentals') ??
+    [];
+
+  return {
+    createdOrders: Array.isArray(rawOrders) ? adaptClientReceiptsResponse(rawOrders) : [],
+    createdRentals: Array.isArray(rawRentals) ? adaptClientRentalsResponse(rawRentals) : [],
+  };
+}

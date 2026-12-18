@@ -393,6 +393,19 @@
   resize: vertical;
 }
 
+.paymentSelect {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .errorBox {
   padding: 10px 14px;
   border-radius: 12px;
