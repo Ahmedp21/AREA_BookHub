@@ -1,6 +1,7 @@
 ﻿using BookHub.Core.DTOs.Library_Admin.Profile;
 using BookHub.Core.DTOs.Reading_Space_Admin;
 using BookHub.Core.ServiceContracts;
+using BookHub.Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -269,6 +270,120 @@ namespace BookHub.API.Controllers
                 return NotFound(new { message = ex.Message });
             }
         }
+        // Booking Schedules
+        [HttpPost("slots")]
+        public async Task<IActionResult> AddReadingSpaceSlot(
+    [FromBody] AddReadingSpaceSlotRequestDTO dto)
+        {
+            try
+            {
+                var adminId = GetUserId();
 
+                var result = await _service
+                    .AddReadingSpaceSlotAsync(adminId, dto);
+
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("slots")]
+        public async Task<IActionResult> GetReadingSpaceSlots()
+        {
+            try
+            {
+                var adminId = GetUserId();
+
+                var result = await _service
+                    .GetReadingSpaceSlotsAsync(adminId);
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPut("slots/{listingId}")]
+        public async Task<IActionResult> UpdateReadingSpaceSlot(
+    int listingId,
+    [FromBody] UpdateReadingSpaceSlotRequestDto dto)
+        {
+            try
+            {
+                var adminId = GetUserId();
+
+                var result = await _service
+                    .UpdateReadingSpaceSlotAsync(adminId, listingId, dto);
+
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPatch("slots/{listingId}/close")]
+        public async Task<IActionResult> CloseReadingSpaceSlot(int listingId)
+        {
+            try
+            {
+                var adminId = GetUserId();
+
+                var result = await _service
+                    .CloseReadingSpaceSlotAsync(adminId, listingId);
+
+                if (!result)
+                    return NotFound(new { message = "Listing not found." });
+
+                return Ok(new { message = "Listing closed successfully." });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpPatch("slots/{listingId}/open")]
+        public async Task<IActionResult> OpenReadingSpaceSlot(int listingId)
+        {
+            try
+            {
+                var adminId = GetUserId();
+
+                var result = await _service
+                    .OpenReadingSpaceSlotAsync(adminId, listingId);
+
+                if (!result)
+                    return NotFound(new { message = "Listing not found." });
+
+                return Ok(new { message = "Listing opened successfully." });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
 }

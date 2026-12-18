@@ -92,5 +92,49 @@ namespace BookHub.Core.Services
             return await _repository.CancelReservationAsync(readingSpaceAdminId, bookingId);
         }
 
+        // Booking Schedule
+        public async Task<ReadingSpaceSlotResponseDto> AddReadingSpaceSlotAsync(
+    Guid readingSpaceAdminId,
+    AddReadingSpaceSlotRequestDTO dto)
+        {
+            return await _repository.AddReadingSpaceSlotAsync(
+                readingSpaceAdminId, dto);
+        }
+
+
+        public async Task<List<ReadingSpaceSlotResponseDto>> GetReadingSpaceSlotsAsync(
+            Guid readingSpaceAdminId)
+        {
+            return await _repository.GetReadingSpaceSlotsAsync(
+                readingSpaceAdminId);
+        }
+
+
+        public async Task<ReadingSpaceSlotResponseDto> UpdateReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            int listingId,
+            UpdateReadingSpaceSlotRequestDto dto)
+        {
+            return await _repository.UpdateReadingSpaceSlotAsync(
+                readingSpaceAdminId, listingId, dto);
+        }
+
+
+        public async Task<bool> CloseReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            int listingId)
+        {
+            return await _repository.CloseReadingSpaceSlotAsync(
+                readingSpaceAdminId, listingId);
+        }
+
+
+        public async Task<bool> OpenReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            int listingId)
+        {
+            return await _repository.OpenReadingSpaceSlotAsync(
+                readingSpaceAdminId, listingId);
+        }
     }
 }

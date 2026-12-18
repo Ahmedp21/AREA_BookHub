@@ -126,9 +126,9 @@ namespace BookHub.Infrastructure.Repositories
         };
 
 
-    /// reading space settings
-    /// 
-    public async Task<ReadingSpaceSettingsResponseDto> GetSettingsAsync(Guid readingSpaceAdminId)
+        /// reading space settings
+        /// 
+        public async Task<ReadingSpaceSettingsResponseDto> GetSettingsAsync(Guid readingSpaceAdminId)
         {
             var hub = await _context.Hubs
                 .Include(h => h.ReadingSpaceHub)
@@ -138,7 +138,7 @@ namespace BookHub.Infrastructure.Repositories
             return new ReadingSpaceSettingsResponseDto
             {
                 HubId = hub.HubId,
-                PricePerHour = hub.ReadingSpaceHub!.PricePerHour, 
+                PricePerHour = hub.ReadingSpaceHub!.PricePerHour,
                 Capacity = hub.ReadingSpaceHub.Capacity
             };
         }
@@ -304,6 +304,236 @@ namespace BookHub.Infrastructure.Repositories
                 Status = b.status,
                 CanCancel = isConfirmed && (startDateTime - now).TotalHours >= 72
             };
+        }
+
+        // Booking Reservation
+
+        private const string ReadingSpaceListingType = "Reading Space";
+
+        public async Task<ReadingSpaceSlotResponseDto> AddReadingSpaceSlotAsync(
+            Guid readingSpaceAdminId,
+            AddReadingSpaceSlotRequestDTO dto)
+        {
+            // 1. Find the reading space hub belonging to this admin
+            var readingSpaceHubs = await _context.ReadingSpaceHubs
+                .Include(r => r.Hub)
+                .Where(r => r.Hub.HubAdminId == readingSpaceAdminId)
+                .ToListAsync();
+
+            if (readingSpaceHubs.Count == 0)
+                throw new KeyNotFoundException("Reading space not found.");
+
+            if (readingSpaceHubs.Count > 1)
+                throw new InvalidOperationException(
+                    "Multiple reading spaces found. HubId is required to select one.");
+
+            var readingSpaceHub = readingSpaceHubs[0];
+
+            // 2. Check if a listing already exists for this date
+            var existingListing = await _context.BookingListeds
+                .AnyAsync(l =>
+                    l.HubId == readingSpaceHub.HubId &&
+                    l.Date == dto.Date);
+
+            if (existingListing)
+                throw new ArgumentException(
+                    "A listing already exists for this date.");
+
+            // 3. Create listing
+            var listing = new BookingListed
+            {
+                HubId = readingSpaceHub.HubId,
+                Type = ReadingSpaceListingType,
+                Date = dto.Date,
+                AvailablePlaces = readingSpaceHub.Capacity,
+                IsClosed = false
+            };
+
+            _context.BookingListeds.Add(listing);
+
+            await _context.SaveChangesAsync();
+
+            
+            // 4. Return response
+            return new ReadingSpaceSlotResponseDto
+            {
+                ListingId = listing.ListingId,
+                Type = listing.Type,
+                SpaceName = readingSpaceHub.Hub.HubName,
+                Date = listing.Date,
+                AvailablePlaces = readingSpaceHub.Capacity,
+                PricePerHour = readingSpaceHub.PricePerHour,
+                IsClosed = listing.IsClosed
+            };
+        }
+
+        private async Task<int> GetAvailablePlacesAsync(BookingListed listing)
+        {
+            int capacity = listing.Hub.ReadingSpaceHub!.Capacity;
+
+            var today = DateOnly.FromDateTime(DateTime.Now);
+
+            // Future dates: no current-hour availability to calculate yet
+            if (listing.Date != today)
+                return capacity;
+
+            // Past dates have no current availability
+            if (listing.Date < today)
+                return 0;
+
+            var now = DateTime.Now;
+
+            var currentHourStart = new TimeOnly(now.Hour, 0);
+
+            var currentHourEnd = now.Hour == 23
+                ? TimeOnly.MaxValue
+                : new TimeOnly(now.Hour + 1, 0);
+
+            int bookedPlaces = await _context.Bookings
+                .Where(b =>
+                    b.ListingId == listing.ListingId &&
+                    b.Date == listing.Date &&
+                    b.status == "Confirmed" &&
+                    b.StartTime < currentHourEnd &&
+                    b.EndTime > currentHourStart)
+                .SumAsync(b => (int?)b.BookedPlaces) ?? 0;
+
+            return Math.Max(0, capacity - bookedPlaces);
+        }
+
+        public async Task<List<ReadingSpaceSlotResponseDto>> GetReadingSpaceSlotsAsync(
+    Guid readingSpaceAdminId)
+        {
+            // 1. Get all reading space listings belonging to this admin
+            var listings = await _context.BookingListeds
+                .Include(l => l.Hub)
+                    .ThenInclude(h => h.ReadingSpaceHub)
+                .Where(l =>
+                    l.Hub.HubAdminId == readingSpaceAdminId &&
+                    l.Hub.ReadingSpaceHub != null &&
+                    l.Type == "Reading Space")
+                .OrderBy(l => l.Date)
+                .ToListAsync();
+
+            // 2. Prepare response
+            var result = new List<ReadingSpaceSlotResponseDto>();
+
+            foreach (var listing in listings)
+            {
+                // 3. Calculate available places
+                int availablePlaces = await GetAvailablePlacesAsync(listing);
+
+                // 4. Map to DTO
+                result.Add(new ReadingSpaceSlotResponseDto
+                {
+                    ListingId = listing.ListingId,
+                    Type = listing.Type,
+                    SpaceName = listing.Hub.HubName,
+                    Date = listing.Date,
+                    AvailablePlaces = availablePlaces,
+                    PricePerHour = listing.Hub.ReadingSpaceHub!.PricePerHour,
+                    IsClosed = listing.IsClosed
+                });
+            }
+
+            return result;
+        }
+
+        public async Task<ReadingSpaceSlotResponseDto> UpdateReadingSpaceSlotAsync(
+    Guid readingSpaceAdminId,
+    int listingId,
+    UpdateReadingSpaceSlotRequestDto dto)
+        {
+            // 1. Find listing and verify ownership
+            var listing = await _context.BookingListeds
+                .Include(l => l.Hub)
+                .ThenInclude(h => h.ReadingSpaceHub)
+                .FirstOrDefaultAsync(l =>
+                    l.ListingId == listingId &&
+                    l.Hub.HubAdminId == readingSpaceAdminId &&
+                    l.Hub.ReadingSpaceHub != null);
+
+            if (listing == null)
+                throw new KeyNotFoundException("Listing not found.");
+
+            // 2. Check duplicate date
+            var existingListing = await _context.BookingListeds
+                .AnyAsync(l =>
+                    l.HubId == listing.HubId &&
+                    l.Date == dto.Date &&
+                    l.ListingId != listingId);
+
+            if (existingListing)
+                throw new ArgumentException(
+                    "A listing already exists for this date.");
+
+            var hasConfirmedBookings = await _context.Bookings
+            .AnyAsync(b =>
+                b.ListingId == listingId &&
+                b.status == "Confirmed");
+
+            if (hasConfirmedBookings)
+                throw new ArgumentException(
+                    "Cannot change the date because this listing has confirmed bookings.");
+
+            // 3. Update date
+            listing.Date = dto.Date;
+
+            await _context.SaveChangesAsync();
+
+            // 4. Return updated listing
+            return new ReadingSpaceSlotResponseDto
+            {
+                ListingId = listing.ListingId,
+                Date = listing.Date,
+                AvailablePlaces = await GetAvailablePlacesAsync(listing),
+                PricePerHour = listing.Hub.ReadingSpaceHub!.PricePerHour,
+                IsClosed = listing.IsClosed,
+                Type = listing.Type,
+                SpaceName = listing.Hub.HubName
+            };
+        }
+
+        public async Task<bool> CloseReadingSpaceSlotAsync(
+    Guid readingSpaceAdminId,
+    int listingId)
+        {
+            var listing = await _context.BookingListeds
+                .Include(l => l.Hub)
+                .FirstOrDefaultAsync(l =>
+                    l.ListingId == listingId &&
+                    l.Hub.HubAdminId == readingSpaceAdminId &&
+                    l.Hub.ReadingSpaceHub != null);
+
+            if (listing == null)
+                return false;
+
+            listing.IsClosed = true;
+
+            await _context.SaveChangesAsync();
+
+            return true;
+        }
+
+        public async Task<bool> OpenReadingSpaceSlotAsync(
+    Guid readingSpaceAdminId,
+    int listingId)
+        {
+            var listing = await _context.BookingListeds
+                .Include(l => l.Hub)
+                .FirstOrDefaultAsync(l =>
+                    l.ListingId == listingId &&
+                    l.Hub.HubAdminId == readingSpaceAdminId &&
+                    l.Hub.ReadingSpaceHub != null);
+
+            if (listing == null)
+                return false;
+
+            listing.IsClosed = false;
+
+            await _context.SaveChangesAsync();
+
+            return true;
         }
 
     }
