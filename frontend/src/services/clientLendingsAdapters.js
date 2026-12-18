@@ -220,6 +220,74 @@ export function toClientCheckoutRequest({
   };
 }
 
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function toCompleteCartPaymentRequest({
+  cartItems = [],
+  paymentMethod,
+  todayIso = getTodayIsoDate(),
+} = {}) {
+  const normalizedMethod = String(paymentMethod || '').trim().slice(0, 50);
+  if (!normalizedMethod) {
+    throw new Error('Please select a payment method.');
+  }
+
+  const items = [];
+  for (const item of Array.isArray(cartItems) ? cartItems : []) {
+    if (item?.kind === 'book-buy') {
+      const listedBookId = parseListedBookId(item.listingId, item.title);
+      const quantity = Math.trunc(Number(item.quantity || 1));
+      if (!Number.isFinite(quantity) || quantity < 1) {
+        throw new Error(
+          `Quantity for "${item.title || `item #${listedBookId}`}" must be at least 1.`
+        );
+      }
+      items.push({
+        listedBookId,
+        type: 'Purchase',
+        quantity,
+      });
+    } else if (item?.kind === 'book-borrow') {
+      const listedBookId = parseListedBookId(item.listingId, item.title);
+      const startDate = dateOnly(item.startDate);
+      const endDate = dateOnly(item.endDate);
+      const label = item.title || `listing #${listedBookId}`;
+
+      if (!startDate || !endDate) {
+        throw new Error(`Please select valid start and end dates for "${label}".`);
+      }
+      if (startDate < todayIso) {
+        throw new Error(`Rental start date for "${label}" cannot be in the past.`);
+      }
+      if (endDate <= startDate) {
+        throw new Error(`Rental end date for "${label}" must be after the start date.`);
+      }
+
+      items.push({
+        listedBookId,
+        type: 'Rent',
+        startDate,
+        endDate,
+      });
+    }
+  }
+
+  if (items.length === 0) {
+    throw new Error('Your cart has no book purchase or rental items to pay for.');
+  }
+
+  return {
+    paymentMethod: normalizedMethod,
+    items,
+  };
+}
+
 export function adaptClientCheckoutResponse(response) {
   if (!response || typeof response !== 'object') {
     throw new Error('The BookHub server returned an invalid checkout response.');

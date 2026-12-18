@@ -27,7 +27,7 @@ import BooksPage from './pages/BooksPage';
 import HomePage from './pages/HomePage';
 import ReadingSpacesPage from './pages/ReadingSpacesPage';
 import { SellLandingPage, SellWizardPage } from './pages/SellPages';
-import { CartPage } from './pages/SecondaryPages';
+import { CartPage, CheckoutConfirmedPage } from './pages/SecondaryPages';
 
 const HobbyOverviewPage = lazy(() => import('./pages/hobby/HobbyOverviewPage'));
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
@@ -191,6 +191,12 @@ function AppRoutes() {
     );
   } else if (routePath === '/cart') {
     content = <CartPage />;
+  } else if (routePath === '/checkout-confirmed') {
+    content = (
+      <ProtectedAccountRoute>
+        <CheckoutConfirmedPage />
+      </ProtectedAccountRoute>
+    );
   } else if (routePath === '/account') {
     content = <AccountOverviewPage />;
   } else if (routePath === '/account/sign-in') {

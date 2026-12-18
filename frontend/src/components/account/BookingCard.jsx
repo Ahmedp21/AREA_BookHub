@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calendar, Clock, MapPin, RefreshCw, Users } from 'lucide-react';
 import { READING_SPACES } from '../../data/catalog';
+import { useArea } from '../../context/AreaContext';
 import { useRouter } from '../../context/RouterContext';
 import { getBookingCancellationMessage } from '../../utils/bookingCancellation';
 import modalStyles from '../../pages/AccountHobbyPages.module.css';
@@ -83,8 +84,10 @@ export default function BookingCard({
   rescheduleUnavailable = false,
 }) {
   const { navigate } = useRouter();
+  const { isPendingRemoval } = useArea();
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+  const [cancellingState, setCancellingState] = useState(false);
+  const cancelling = cancellingState || isPendingRemoval(`reading-booking:${booking.id}`);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -171,11 +174,11 @@ export default function BookingCard({
   const handleConfirmCancel = async () => {
     if (!onCancel || cancelling) return;
     setCancelConfirmOpen(false);
-    setCancelling(true);
+    setCancellingState(true);
     try {
       await onCancel(booking.id);
     } finally {
-      setCancelling(false);
+      setCancellingState(false);
     }
   };
 

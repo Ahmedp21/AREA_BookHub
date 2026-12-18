@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using BookHub.Core.Domain.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -554,6 +554,10 @@ public partial class BookHubDbContext : IdentityUserContext<User , Guid>
             entity.Property(e => e.ClientId).HasColumnName("Client_ID");
             entity.Property(e => e.EndDate).HasColumnName("End_Date");
             entity.Property(e => e.ListedBookId).HasColumnName("Listed_Book_ID");
+            entity.Property(e => e.PaymentMethod)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasColumnName("Payment_Method");
             entity.Property(e => e.StartDate).HasColumnName("Start_Date");
             entity.Property(e => e.TotalPrice)
                 .HasColumnType("decimal(18, 2)")

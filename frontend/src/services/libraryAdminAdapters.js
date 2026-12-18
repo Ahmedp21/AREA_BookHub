@@ -247,11 +247,17 @@ export function mapOverview(response) {
       ordersThisMonthCount: Number(field(response, 'ordersThisMonthCount') || 0),
       revenue: Number(field(response, 'revenue') || 0),
     },
-    monthlyTrend: monthNames.map((name) => ({
-      name,
-      rentals: rentalCounts.get(name) || 0,
-      orders: orderCounts.get(name) || 0,
-    })),
+    monthlyTrend: monthNames.map((name, idx) => {
+      const now = new Date();
+      const offsetFromLatest = monthNames.length - 1 - idx;
+      const pointDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offsetFromLatest, 1));
+      return {
+        name,
+        tooltipLabel: `${name} ${pointDate.getUTCFullYear()}`,
+        rentals: rentalCounts.get(name) || 0,
+        orders: orderCounts.get(name) || 0,
+      };
+    }),
     stockAlerts,
     activity,
     notifications,

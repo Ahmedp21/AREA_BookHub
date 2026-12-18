@@ -1185,24 +1185,23 @@ export const accountService = {
       const db = loadDatabase();
       const localRecord = db[key];
       const isClientApiAccount = normalizeRole(apiAccount) === ROLES.CLIENT;
-      const [apiRentalsResult, apiReceiptsResult] = isClientApiAccount
-        ? await Promise.allSettled([
-            clientService.getRentals(),
-            clientService.getReceipts(),
-          ])
-        : [
-            { status: 'fulfilled', value: [] },
-            { status: 'fulfilled', value: [] },
-          ];
-      const apiRentals =
-        apiRentalsResult.status === 'fulfilled' ? apiRentalsResult.value : [];
-      const apiOrders =
-        apiReceiptsResult.status === 'fulfilled' ? apiReceiptsResult.value : [];
+      if (isClientApiAccount) {
+        const [apiRentals, apiOrders] = await Promise.all([
+          clientService.getRentals(),
+          clientService.getReceipts(),
+        ]);
+        return {
+          account: normalizeApiAccountReaderCard(apiAccount),
+          bookings: localRecord?.bookings || [],
+          orders: apiOrders,
+          rentals: apiRentals,
+        };
+      }
       return {
         account: normalizeApiAccountReaderCard(apiAccount),
         bookings: localRecord?.bookings || [],
-        orders: [...apiOrders, ...(localRecord?.orders || [])],
-        rentals: [...apiRentals, ...(localRecord?.rentals || [])],
+        orders: localRecord?.orders || [],
+        rentals: localRecord?.rentals || [],
       };
     }
     const db = loadDatabase();

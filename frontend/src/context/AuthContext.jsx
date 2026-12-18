@@ -351,9 +351,10 @@ export function AuthProvider({ children }) {
       if (!user?.email) return [];
       const next = await accountService.cancelOrder(user.email, orderId);
       setOrders(next);
+      await refreshDashboard({ silent: true });
       return next;
     },
-    [user?.email]
+    [user?.email, refreshDashboard]
   );
 
   const cancelPendingRent = useCallback(
@@ -361,9 +362,10 @@ export function AuthProvider({ children }) {
       if (!user?.email) return [];
       const next = await accountService.cancelPendingRent(user.email, rentKey);
       setRentals(next);
+      await refreshDashboard({ silent: true });
       return next;
     },
-    [user?.email]
+    [user?.email, refreshDashboard]
   );
 
   const checkRenewalEligibility = useCallback(
@@ -415,10 +417,11 @@ export function AuthProvider({ children }) {
       });
       setOrders(res.orders);
       setRentals(res.rentals);
+      await refreshDashboard({ silent: true });
       setClockTick((t) => t + 1);
       return res;
     },
-    [user?.email]
+    [user?.email, refreshDashboard]
   );
 
   const checkoutCartOrder = useCallback(
