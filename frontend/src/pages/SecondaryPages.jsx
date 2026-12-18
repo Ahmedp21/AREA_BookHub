@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -11,6 +11,8 @@ import { useAuth } from '../context/AuthContext';
 import { useHobby } from '../context/HobbyContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { hasApiToken } from '../services/apiClient';
+import { toCompleteCartPaymentRequest } from '../services/clientLendingsAdapters';
+import { clientService } from '../services/clientService';
 import { readingSpacesService } from '../services/readingSpacesService';
 import {
   DEFAULT_PAYMENT_METHOD,
@@ -38,7 +40,6 @@ export function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
-  const [confirmation, setConfirmation] = useState(null);
 
   const activeItems = cart.filter((item) => !isPendingRemoval(`cart:${item.id}`));
 
@@ -65,17 +66,33 @@ export function CartPage() {
       return;
     }
 
+    if (!paymentMethod || !String(paymentMethod).trim()) {
+      setCheckoutError('Please select a payment method.');
+      return;
+    }
+
+    const hobbyItems = activeItems.filter((i) => i.kind === 'hobby-table');
+    const readingItems = activeItems.filter((i) => i.kind === 'reading-space');
+    const lendingItems = activeItems.filter(
+      (i) => i.kind === 'book-buy' || i.kind === 'book-borrow'
+    );
+
+    if (lendingItems.length > 0) {
+      try {
+        toCompleteCartPaymentRequest({ cartItems: lendingItems, paymentMethod });
+      } catch (validationErr) {
+        setCheckoutError(validationErr.message || 'Please check your cart items.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     setCheckoutError('');
     try {
       const apiActive = hasApiToken();
-      const hobbyItems = activeItems.filter((i) => i.kind === 'hobby-table');
-      const readingItems = activeItems.filter((i) => i.kind === 'reading-space');
-      const lendingItems = activeItems.filter(
-        (i) => i.kind === 'book-buy' || i.kind === 'book-borrow'
-      );
-
       const createdBookings = [];
+
+      const completedIds = [];
 
       for (const h of hobbyItems) {
         const booking = await createHobbyBooking({
@@ -88,7 +105,7 @@ export function CartPage() {
           paymentMethod: h.paymentMethod || paymentMethod,
         });
         createdBookings.push(booking);
-        removeFromCart(h.id);
+        completedIds.push(h.id);
       }
 
       if (apiActive) {
@@ -113,14 +130,81 @@ export function CartPage() {
               Number(rs.seats || 1),
           });
           createdBookings.push(booking);
-          removeFromCart(rs.id);
+          completedIds.push(rs.id);
         }
+
+        if (lendingItems.length > 0) {
+          const paymentRes = await clientService.completeCartPayment({
+            cartItems: lendingItems,
+            paymentMethod,
+          });
+          lendingItems.forEach((item) => completedIds.push(item.id));
+          await refreshDashboard({ silent: true });
+
+          const confirmedOrders =
+            paymentRes.orderId != null
+              ? [
+                  {
+                    orderId: `ORD-${paymentRes.orderId}`,
+                    items: lendingItems
+                      .filter((i) => i.kind === 'book-buy')
+                      .map((i) => ({
+                        listingId: i.listingId,
+                        title: i.title,
+                        digitalOrPhysical: i.digitalOrPhysical,
+                      })),
+                  },
+                ]
+              : [];
+
+          const confirmedRentals = lendingItems
+            .filter((i) => i.kind === 'book-borrow')
+            .map((i, idx) => ({
+              rentId: paymentRes.rentIds?.[idx] ?? i.listingId,
+              listingId: i.listingId,
+              title: i.title,
+              digitalOrPhysical: i.digitalOrPhysical,
+              endDate: i.endDate,
+            }));
+
+          notify(
+            paymentRes.message ||
+              'Checkout complete — Transaction & Bookings recorded'
+          );
+          navigate('/checkout-confirmed', {
+            replace: true,
+            state: {
+              confirmed: true,
+              orders: confirmedOrders,
+              rentals: confirmedRentals,
+              bookings: createdBookings,
+              paymentMethod: paymentRes.paymentMethod || paymentMethod,
+              itemIdsToClear: completedIds,
+            },
+          });
+          return;
+        }
+
+        if (createdBookings.length > 0) {
+          await refreshDashboard({ silent: true });
+        }
+
+        notify('Checkout complete — Bookings recorded');
+        navigate('/checkout-confirmed', {
+          replace: true,
+          state: {
+            confirmed: true,
+            orders: [],
+            rentals: [],
+            bookings: createdBookings,
+            paymentMethod,
+            itemIdsToClear: completedIds,
+          },
+        });
+        return;
       }
 
-      const itemsForOrderCheckout = apiActive
-        ? lendingItems
-        : [...readingItems, ...lendingItems];
-
+      const itemsForOrderCheckout = [...readingItems, ...lendingItems];
       let res = {
         createdOrders: [],
         createdRentals: [],
@@ -131,49 +215,29 @@ export function CartPage() {
           cartItems: itemsForOrderCheckout,
           paymentMethod,
         });
-        itemsForOrderCheckout.forEach((item) => removeFromCart(item.id));
+        itemsForOrderCheckout.forEach((item) => completedIds.push(item.id));
       } else if (createdBookings.length > 0) {
         await refreshDashboard({ silent: true });
       }
 
-      setConfirmation({
-        orders: res.createdOrders || [],
-        rentals: res.createdRentals || [],
-        bookings: [...createdBookings, ...(res.createdBookings || [])],
-        paymentMethod,
-      });
       notify('Checkout complete — Transaction & Bookings recorded');
+      navigate('/checkout-confirmed', {
+        replace: true,
+        state: {
+          confirmed: true,
+          orders: res.createdOrders || [],
+          rentals: res.createdRentals || [],
+          bookings: [...createdBookings, ...(res.createdBookings || [])],
+          paymentMethod,
+          itemIdsToClear: completedIds,
+        },
+      });
     } catch (err) {
       setCheckoutError(err.message || 'Unable to complete checkout.');
     } finally {
       setSubmitting(false);
     }
   };
-
-  // Collect soft-copy access links created during checkout
-  const digitalLinks = [];
-  if (confirmation) {
-    (confirmation.orders || []).forEach((ord) => {
-      (ord.items || []).forEach((item) => {
-        if (item.digitalOrPhysical !== 'Physical' && item.listingId) {
-          digitalLinks.push({
-            listingId: item.listingId,
-            title: item.title,
-            label: 'Purchased Soft Copy',
-          });
-        }
-      });
-    });
-    (confirmation.rentals || []).forEach((r) => {
-      if (r.digitalOrPhysical !== 'Physical' && r.listingId) {
-        digitalLinks.push({
-          listingId: r.listingId,
-          title: r.title,
-          label: `Rented until ${r.endDate}`,
-        });
-      }
-    });
-  }
 
   return (
     <div className={styles.page}>
@@ -184,41 +248,7 @@ export function CartPage() {
         </p>
       </div>
 
-      {confirmation ? (
-        <div className={styles.confirmCard} aria-live="polite">
-          <CheckCircle2 size={36} className={styles.confirmIcon} />
-          <h2 className={styles.cardTitle}>Checkout Confirmed</h2>
-          <p className={styles.desc}>
-            Paid via <strong>{confirmation.paymentMethod}</strong>.{' '}
-            {confirmation.orders.map((o) => o.orderId).join(', ') || 'Bookings recorded'}.
-          </p>
-
-          {digitalLinks.length > 0 && (
-            <div style={{ width: '100%', maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {digitalLinks.map((d) => (
-                <Link
-                  key={d.listingId}
-                  to={`/read/${encodeURIComponent(d.listingId)}`}
-                  className={styles.primaryBtn}
-                  style={{ justifyContent: 'center' }}
-                >
-                  <BookOpen size={15} aria-hidden="true" />
-                  <span>Open soft copy · {d.title} ({d.label})</span>
-                </Link>
-              ))}
-            </div>
-          )}
-
-          <div className={styles.confirmBtns}>
-            <Link to="/account/orders" className={styles.primaryBtn}>
-              Orders &amp; Lendings
-            </Link>
-            <Link to="/books" className={styles.secondaryBtn}>
-              Browse More Books
-            </Link>
-          </div>
-        </div>
-      ) : !isAuthenticated ? (
+      {!isAuthenticated ? (
         <div className={styles.emptyCard}>
           <ShoppingBag size={28} className={styles.emptyIcon} />
           <h2 className={styles.cardTitle}>Sign in first</h2>
@@ -387,6 +417,90 @@ export function CartPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * /checkout-confirmed — Dedicated post-checkout confirmation page.
+ */
+export function CheckoutConfirmedPage() {
+  const { state, navigate } = useRouter();
+  const { removeFromCart } = useArea();
+
+  const confirmation = state?.confirmed ? state : null;
+
+  useEffect(() => {
+    if (!confirmation) {
+      navigate('/cart', { replace: true });
+      return;
+    }
+    if (Array.isArray(confirmation.itemIdsToClear) && confirmation.itemIdsToClear.length > 0) {
+      confirmation.itemIdsToClear.forEach((id) => removeFromCart(id));
+    }
+  }, [confirmation, navigate, removeFromCart]);
+
+  if (!confirmation) {
+    return null;
+  }
+
+  const digitalLinks = [];
+  (confirmation.orders || []).forEach((ord) => {
+    (ord.items || []).forEach((item) => {
+      if (item.digitalOrPhysical !== 'Physical' && item.listingId) {
+        digitalLinks.push({
+          listingId: item.listingId,
+          title: item.title,
+          label: 'Purchased Soft Copy',
+        });
+      }
+    });
+  });
+  (confirmation.rentals || []).forEach((r) => {
+    if (r.digitalOrPhysical !== 'Physical' && r.listingId) {
+      digitalLinks.push({
+        listingId: r.listingId,
+        title: r.title,
+        label: `Rented until ${r.endDate}`,
+      });
+    }
+  });
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.confirmCard} aria-live="polite">
+        <CheckCircle2 size={36} className={styles.confirmIcon} />
+        <h2 className={styles.cardTitle}>Checkout Confirmed</h2>
+        <p className={styles.desc}>
+          Paid via <strong>{confirmation.paymentMethod}</strong>.{' '}
+          {(confirmation.orders || []).map((o) => o.orderId).join(', ') || 'Bookings recorded'}.
+        </p>
+
+        {digitalLinks.length > 0 && (
+          <div style={{ width: '100%', maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {digitalLinks.map((d) => (
+              <Link
+                key={d.listingId}
+                to={`/read/${encodeURIComponent(d.listingId)}`}
+                className={styles.primaryBtn}
+                style={{ justifyContent: 'center' }}
+              >
+                <BookOpen size={15} aria-hidden="true" />
+                <span>Open soft copy · {d.title} ({d.label})</span>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        <div className={styles.confirmBtns}>
+          <Link to="/account/orders" className={styles.primaryBtn}>
+            Orders &amp; Lendings
+          </Link>
+          <Link to="/books" className={styles.secondaryBtn}>
+            Browse More Books
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

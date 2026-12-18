@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -11,6 +11,7 @@ import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { daysBetween } from '../../utils/clock';
+import ConfirmDialog from './ConfirmDialog';
 import StatusBadge from './StatusBadge';
 import styles from './OrderItem.module.css';
 
@@ -30,7 +31,7 @@ function getInitials(title) {
  */
 export default function RentCard({ rent, compact = false }) {
   const { todayIso, checkRenewalEligibility, renewRent, cancelPendingRent } = useAuth();
-  const { notify, scheduleUndoableAction, isPendingRemoval } = useArea();
+  const { notify } = useArea();
   const { navigate } = useRouter();
 
   const [renewOpen, setRenewOpen] = useState(false);
@@ -38,8 +39,9 @@ export default function RentCard({ rent, compact = false }) {
   const [paymentMethod, setPaymentMethod] = useState('Card •• 4242');
   const [busy, setBusy] = useState(false);
   const [renewError, setRenewError] = useState('');
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
-  const cancelling = isPendingRemoval(`rent:${rent.rentKey}`);
   const apiStatus = rent.source === 'api' ? rent.displayStatus || rent.status : '';
   const isCancelled = apiStatus === 'Cancelled' || rent.status === 'Cancelled';
   const isPendingStart = apiStatus
@@ -54,13 +56,37 @@ export default function RentCard({ rent, compact = false }) {
     : !isExpired && daysLeft <= 2 && !isPendingStart;
   const isDigital = rent.digitalOrPhysical !== 'Physical';
   const canOpenSoftCopy =
-    rent.source === 'api'
+    !isCancelled &&
+    (rent.source === 'api'
       ? Boolean(rent.canOpenSoftCopy)
-      : isDigital && !isExpired && !isPendingStart && !isCancelled;
+      : isDigital && !isExpired && !isPendingStart);
   const canCancelRent =
-    rent.source === 'api' ? Boolean(rent.canCancel) && !isCancelled : isPendingStart;
+    rent.source === 'api' ? Boolean(rent.canCancel) && !isCancelled : isPendingStart && !isCancelled;
+  const cancelDisabledReason = isCancelled
+    ? 'This rental is already cancelled.'
+    : !canCancelRent
+      ? 'Rentals can only be cancelled before they start.'
+      : undefined;
   const canRenewRent =
     rent.source === 'api' ? Boolean(rent.canRenew) && !isCancelled : !isPendingStart && !isCancelled;
+  const renewDisabledReason = isCancelled
+    ? 'Cancelled rentals cannot be renewed.'
+    : isPendingStart
+      ? 'Rentals can only be renewed after they start.'
+      : !canRenewRent
+        ? 'Renewals are unavailable for this rental.'
+        : undefined;
+
+  useEffect(() => {
+    if (!renewOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !busy) {
+        setRenewOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [renewOpen, busy]);
 
   const statusText = cancelling
     ? 'cancelling...'
@@ -97,6 +123,28 @@ export default function RentCard({ rent, compact = false }) {
       setRenewError(err.message || 'Renewal failed.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (cancelling) return;
+    setCancelConfirmOpen(false);
+    setCancelling(true);
+    try {
+      await cancelPendingRent(rent.rentKey);
+      notify(`Rental "${rent.title}" cancelled.`);
+    } catch (err) {
+      const msg =
+        err?.status === 401
+          ? 'Your session has expired. Please sign in again.'
+          : err?.status === 403
+            ? 'You are not authorized to cancel this rental.'
+            : err?.status === 404
+              ? 'Rental record not found.'
+              : err?.message || 'Unable to cancel this rental.';
+      notify(msg, 'error');
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -180,23 +228,34 @@ export default function RentCard({ rent, compact = false }) {
               </Link>
             )}
 
-            {canCancelRent && (
-              <button
-                type="button"
-                disabled={cancelling}
-                onClick={() =>
-                  scheduleUndoableAction({
-                    key: `rent:${rent.rentKey}`,
-                    label: `Pending rental "${rent.title}" cancelled`,
-                    commit: () => cancelPendingRent(rent.rentKey),
-                  })
-                }
-                className={styles.trackBtn}
-              >
-                <Trash2 size={13} aria-hidden="true" />
-                <span>{cancelling ? 'Cancelling…' : 'Cancel'}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={!canRenewRent || cancelling || busy}
+              title={renewDisabledReason}
+              onClick={() => {
+                if (!canRenewRent || cancelling || busy) return;
+                setRenewError('');
+                setRenewOpen(true);
+              }}
+              className={styles.secondaryBtn}
+            >
+              <RotateCw size={13} aria-hidden="true" />
+              <span>Renew</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!canCancelRent || cancelling}
+              title={cancelDisabledReason}
+              onClick={() => {
+                if (!canCancelRent || cancelling) return;
+                setCancelConfirmOpen(true);
+              }}
+              className={styles.cancelBtn}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              <span>{cancelling ? 'Cancelling…' : 'Cancel'}</span>
+            </button>
           </div>
         </div>
       </article>
@@ -332,6 +391,18 @@ export default function RentCard({ rent, compact = false }) {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={cancelConfirmOpen}
+        title="Cancel this rental?"
+        message={`Cancel your pending rental for "${rent.title}" (${rent.startDate} → ${rent.endDate})?`}
+        confirmLabel="Cancel rental"
+        cancelLabel="Keep rental"
+        onConfirm={handleConfirmCancel}
+        onCancel={() => setCancelConfirmOpen(false)}
+        busy={cancelling}
+        danger
+      />
     </>
   );
 }

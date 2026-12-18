@@ -16,6 +16,7 @@ import {
   adaptClientRentalsResponse,
   adaptSoftCopyAccess,
   toClientCheckoutRequest,
+  toCompleteCartPaymentRequest,
 } from './clientLendingsAdapters.js';
 
 const CLIENT_TOKEN_ERROR =
@@ -212,6 +213,52 @@ export const clientService = {
       { method: 'PUT' }
     );
     return adaptClientReceipt(response);
+  },
+
+  async completeCartPayment({ cartItems = [], paymentMethod }) {
+    const body = toCompleteCartPaymentRequest({ cartItems, paymentMethod });
+    try {
+      const response = await clientRequest('/api/ClientAccount/cart/complete-payment', {
+        method: 'POST',
+        body,
+      });
+      const data = response?.data ?? response ?? {};
+      return {
+        message: response?.message || 'Checkout completed successfully.',
+        orderId: data.orderId ?? null,
+        rentIds: Array.isArray(data.rentIds) ? data.rentIds : [],
+        paymentMethod: data.paymentMethod || body.paymentMethod,
+        totalItems: Number(data.totalItems ?? 0),
+        totalPrice: Number(data.totalPrice ?? 0),
+      };
+    } catch (error) {
+      const rawMessage = String(error?.message || '').trim();
+      const idMatch = /(?:listed book(?: with id)?|rental item)\s+#?(\d+)/i.exec(rawMessage);
+      let friendly = rawMessage;
+      if (idMatch) {
+        const matchedItem = (Array.isArray(cartItems) ? cartItems : []).find(
+          (item) => String(item?.listingId) === idMatch[1]
+        );
+        if (matchedItem?.title && !rawMessage.includes(matchedItem.title)) {
+          friendly = `${matchedItem.title}: ${rawMessage}`;
+        }
+      }
+      if (error?.status === 401) {
+        friendly = 'Your session has expired. Please sign in again to complete payment.';
+      } else if (error?.status === 403) {
+        friendly = 'Only Client accounts can complete cart payment.';
+      } else if (error?.status === 404 && !friendly) {
+        friendly = 'One of the selected book listings is no longer available.';
+      } else if (error?.status === 409 && !friendly) {
+        friendly = 'One of the selected items is unavailable or out of stock.';
+      } else if (!friendly) {
+        friendly = 'Unable to complete payment. Please check your cart and try again.';
+      }
+      const wrapped = new Error(friendly);
+      wrapped.status = error?.status;
+      wrapped.payload = error?.payload;
+      throw wrapped;
+    }
   },
 
   async checkout(payload) {
