@@ -34,6 +34,7 @@ import { Link, useRouter } from '../context/RouterContext';
 import {
   canRoleAccessPath,
   getDashboardPathForRole,
+  isAdminRole,
 } from '../config/roles';
 import { systemAdminService } from '../services/systemAdminService';
 import { clientService } from '../services/clientService';
@@ -62,17 +63,23 @@ function sanitizeRedirect(raw) {
  * to the navigation bar's /auth sign-in page and returns them afterward.
  */
 export function ProtectedAccountRoute({ children }) {
-  const { authReady, isAuthenticated } = useAuth();
+  const { authReady, isAuthenticated, user } = useAuth();
   const { pathname, search, navigate } = useRouter();
+  const isAdmin = isAdminRole(user);
 
   useEffect(() => {
-    if (authReady && !isAuthenticated) {
+    if (!authReady) return;
+    if (!isAuthenticated) {
       const target = `${pathname}${search || ''}`;
       navigate(`/auth?mode=signin&redirect=${encodeURIComponent(target)}`, {
         replace: true,
       });
+      return;
     }
-  }, [authReady, isAuthenticated, pathname, search, navigate]);
+    if (isAdmin) {
+      navigate(getDashboardPathForRole(user), { replace: true });
+    }
+  }, [authReady, isAuthenticated, isAdmin, user, pathname, search, navigate]);
 
   if (!authReady) {
     return (
@@ -82,7 +89,7 @@ export function ProtectedAccountRoute({ children }) {
     );
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || isAdmin) {
     return null;
   }
 
@@ -300,6 +307,8 @@ export function AccountOverviewPage() {
   } = useAuth();
   const { tableBookings } = useHobby();
   const { notify } = useArea();
+  const { navigate } = useRouter();
+  const isAdmin = isAdminRole(user);
   const [orderTab, setOrderTab] = useState('rentals');
   const [clientOverview, setClientOverview] = useState(null);
   const [clientOverviewLoading, setClientOverviewLoading] = useState(false);
@@ -354,7 +363,13 @@ export function AccountOverviewPage() {
   }, []);
 
   useEffect(() => {
-    if (authReady && isAuthenticated) {
+    if (authReady && isAuthenticated && isAdmin) {
+      navigate(getDashboardPathForRole(user), { replace: true });
+    }
+  }, [authReady, isAuthenticated, isAdmin, user, navigate]);
+
+  useEffect(() => {
+    if (authReady && isAuthenticated && !isAdmin) {
       loadClientOverview();
       loadBookings();
     } else {
@@ -362,7 +377,7 @@ export function AccountOverviewPage() {
       setClientOverviewError('');
       setBookingResponse(null);
     }
-  }, [authReady, isAuthenticated, loadClientOverview, loadBookings]);
+  }, [authReady, isAuthenticated, isAdmin, loadClientOverview, loadBookings]);
 
   const activeNotices = useMemo(
     () => expiryNotices.filter((n) => !n.dismissed),
@@ -404,6 +419,14 @@ export function AccountOverviewPage() {
 
   if (!isAuthenticated) {
     return <SignedOutAccountView />;
+  }
+
+  if (isAdmin) {
+    return (
+      <div className={styles.authPage}>
+        <AccountSkeleton rows={3} />
+      </div>
+    );
   }
 
   const apiReadingSpaces = bookingResponse?.readingSpaces ?? null;

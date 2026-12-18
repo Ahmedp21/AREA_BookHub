@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -16,7 +16,12 @@ import EmptyState from '../components/account/EmptyState';
 import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
 import { clientService } from '../services/clientService';
+import { hobbyService } from '../services/hobbyService';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation';
+import {
+  resolveListingIdForDate,
+  toIsoDateString,
+} from '../utils/hobbySchedule';
 import styles from './AccountHobbyPages.module.css';
 
 function normalizeText(value) {
@@ -79,20 +84,65 @@ function collectListingDates(listing) {
   return Array.from(dates).sort();
 }
 
-function getRescheduleDates(booking, source, localMatch, listedBookings) {
-  const details =
-    source === 'api'
-      ? resolveApiBookingDetails(booking, localMatch, listedBookings)
-      : { listingId: booking.listingId || localMatch?.listingId };
-  const listing = (listedBookings || []).find(
-    (item) => String(item.listingId) === String(details?.listingId)
-  );
-  const dates = collectListingDates(listing);
-  if (dates.length === 0 && source !== 'api') {
-    const current = normalizeIsoDate(booking.date);
-    if (current) dates.push(current);
+function toIsoDateList(days) {
+  return (Array.isArray(days) ? days : [])
+    .map((day) =>
+      day instanceof Date ? toIsoDateString(day) : normalizeIsoDate(day)
+    )
+    .filter(Boolean)
+    .sort();
+}
+
+/** A room is reserved as a whole, so a date is usable only when it still has a free hour. */
+async function isRoomFreeOnDate(listingId, dateIso, booking) {
+  try {
+    const snapshot = await hobbyService.getAvailabilitySnapshot({
+      listingId,
+      date: dateIso,
+      startHour: Number(booking.startHour || 0),
+      durationHours: Math.max(1, Number(booking.durationHours) || 1),
+    });
+    if (!snapshot || snapshot.isClosed) return false;
+    const slotHours = Array.isArray(snapshot.slotHours)
+      ? snapshot.slotHours
+      : [];
+    const fullHours = Array.isArray(snapshot.fullHours)
+      ? snapshot.fullHours
+      : [];
+    return slotHours.some((hour) => !fullHours.includes(hour));
+  } catch {
+    return false;
   }
-  return dates;
+}
+
+/**
+ * Lists the dates the hub has scheduled for a room, minus the days that are
+ * already fully reserved. The booking's own date stays selectable because the
+ * backend ignores that booking when checking the new slot.
+ */
+async function loadRescheduleDates(listing, currentDate, booking) {
+  if (!listing?.listingId) return [];
+  let listedDates = [];
+  try {
+    listedDates = toIsoDateList(
+      await hobbyService.getListingAvailableDates(listing.listingId, {
+        days: 30,
+      })
+    );
+  } catch {
+    listedDates = [];
+  }
+  if (listedDates.length === 0) listedDates = collectListingDates(listing);
+  if (listedDates.length === 0) return [];
+
+  const freeFlags = await Promise.all(
+    listedDates.map((iso) =>
+      iso === currentDate
+        ? Promise.resolve(true)
+        : isRoomFreeOnDate(listing.listingId, iso, booking)
+    )
+  );
+  return listedDates.filter((_, index) => freeFlags[index]);
 }
 
 function resolveApiBookingDetails(booking, localMatch, listedBookings) {
@@ -178,7 +228,9 @@ export function HobbyRoomsBookingsTab({
     bookedPlaces: 1,
   });
   const [rescheduleDates, setRescheduleDates] = useState([]);
+  const [rescheduleDatesLoading, setRescheduleDatesLoading] = useState(false);
   const [rescheduleError, setRescheduleError] = useState('');
+  const rescheduleRequestRef = useRef(0);
 
   const currentBookings = bookingsOverride ?? tableBookings;
   const currentLoading = loadingOverride ?? loading;
@@ -253,18 +305,22 @@ export function HobbyRoomsBookingsTab({
   };
 
   const openReschedule = (booking) => {
+    const requestId = rescheduleRequestRef.current + 1;
+    rescheduleRequestRef.current = requestId;
     const localMatch = localById.get(String(booking.bookingId));
-    const dates = getRescheduleDates(
-      booking,
-      source,
-      localMatch,
-      listedBookings
+    const details =
+      source === 'api'
+        ? resolveApiBookingDetails(booking, localMatch, listedBookings)
+        : { listingId: booking.listingId || localMatch?.listingId };
+    const listing = (listedBookings || []).find(
+      (item) => String(item.listingId) === String(details?.listingId)
     );
     const currentDate = normalizeIsoDate(booking.date);
-    setRescheduleDates(dates);
+    setRescheduleDates([]);
+    setRescheduleDatesLoading(true);
     setRescheduleError('');
     setRescheduleForm({
-      date: dates.includes(currentDate) ? currentDate : dates[0] || '',
+      date: '',
       startTime: toTimeInput(booking.startTime, booking.startHour),
       endTime: toTimeInput(
         booking.endTime,
@@ -273,6 +329,16 @@ export function HobbyRoomsBookingsTab({
       bookedPlaces: Number(booking.bookedPlaces || 1),
     });
     setRescheduleTarget(booking);
+
+    loadRescheduleDates(listing, currentDate, booking).then((dates) => {
+      if (rescheduleRequestRef.current !== requestId) return;
+      setRescheduleDates(dates);
+      setRescheduleForm((prev) => ({
+        ...prev,
+        date: dates.includes(currentDate) ? currentDate : dates[0] || '',
+      }));
+      setRescheduleDatesLoading(false);
+    });
   };
 
   const handleRescheduleSubmit = async (event) => {
@@ -283,6 +349,7 @@ export function HobbyRoomsBookingsTab({
     const bookedPlaces = Number(rescheduleForm.bookedPlaces);
 
     setRescheduleError('');
+    if (rescheduleDatesLoading) return;
     if (rescheduleDates.length === 0) {
       setRescheduleError(
         'No available dates were provided by the backend for this room.'
@@ -347,9 +414,16 @@ export function HobbyRoomsBookingsTab({
               equipment.availableEquipmentId > 0 && equipment.quantity > 0
           );
 
+        const listing = (listedBookings || []).find(
+          (item) => String(item.listingId) === String(details.listingId)
+        );
+        // Each hub listing row is bound to one date, so send the id for the chosen date.
+        const listingIdForDate =
+          resolveListingIdForDate(listing, date) ?? details.listingId;
+
         await clientService.updateHobbyBooking(target.bookingId, {
           hubId: Number(details.hubId),
-          listingId: Number(details.listingId),
+          listingId: Number(listingIdForDate),
           date,
           startTime: `${startTime}:00`,
           endTime: `${endTime}:00`,
@@ -610,7 +684,12 @@ export function HobbyRoomsBookingsTab({
                 />
               </label>
             </div>
-            {rescheduleDates.length === 0 && (
+            {rescheduleDatesLoading && (
+              <p className={styles.modalSubtitle} aria-live="polite">
+                Loading available dates…
+              </p>
+            )}
+            {!rescheduleDatesLoading && rescheduleDates.length === 0 && (
               <p className={styles.modalError} role="alert">
                 No available dates were provided by the backend for this room.
               </p>

@@ -21,6 +21,7 @@ import {
   getStoredApiAccount,
   isApiSessionActive,
   restoreImpersonatorSession,
+  resolveStoredHubAdminType,
   tryBackendLogin,
   tryBackendRegister,
   viewAsAdmin as apiViewAsAdmin,
@@ -695,7 +696,8 @@ export const accountService = {
     if (!email) return null;
     const apiAccount = getStoredApiAccount();
     if (isApiSessionActive() && apiAccount?.email?.toLowerCase() === email) {
-      return normalizeApiAccountReaderCard(apiAccount);
+      const resolvedAccount = await resolveStoredHubAdminType();
+      return normalizeApiAccountReaderCard(resolvedAccount || apiAccount);
     }
     const db = loadDatabase();
     const record = db[email];
@@ -713,7 +715,7 @@ export const accountService = {
     let backendError = null;
     if (!useLocalDemo) {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
+      const timeout = setTimeout(() => controller.abort(), 8000);
       try {
         const backendAccount = await tryBackendLogin(email, password, {
           signal: controller.signal,

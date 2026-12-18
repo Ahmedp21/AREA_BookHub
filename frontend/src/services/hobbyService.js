@@ -1326,12 +1326,15 @@ export const hobbyService = {
       return finalizeDiscovered();
     }
 
+    // A physical room can own several Booking_Listed rows (one row per date),
+    // each carrying its own listing_id, and the /rooms endpoint does not expose
+    // the row Date. So the date -> listing_id map only becomes known as we probe.
+    // Try every listing id of the room for each candidate day; the correct id is
+    // recorded from whichever probe answers with slots.
     const probeTargets = candidateDays.flatMap((day) => {
       const iso = toIsoDateString(day);
       if (iso === todayIso) return [];
-      const mappedId = resolveListingIdForDate(listing, iso);
-      const targetIds = mappedId ? [mappedId] : listingIds;
-      return targetIds.map((id) => ({ iso, id }));
+      return listingIds.map((id) => ({ iso, id }));
     });
 
     await Promise.all(
