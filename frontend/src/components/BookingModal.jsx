@@ -302,6 +302,9 @@ export default function BookingModal({ location, onClose }) {
       });
       await loadAvailability();
       setConfirmedRecord(record);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+      }
       notify(`Booking confirmed at ${location.name}`);
     } catch (err) {
       setError(err.message || 'Could not confirm this Reading Space booking.');

@@ -449,6 +449,9 @@ export default function TableBookingForm({
         paymentMethod,
       });
       setConfirmedRecord(record);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('area:bookings-updated'));
+      }
       notify(`Hobby Booking ${record.bookingId} confirmed`);
     } catch (err) {
       setError(err.message || 'Unable to create Hobby Booking.');
