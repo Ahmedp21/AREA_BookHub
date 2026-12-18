@@ -148,6 +148,14 @@ export function getDashboardPathForRole(role) {
 
 export function canRoleAccessPath(role, path) {
   const r = normalizeRole(role);
+  // Admin roles have their own portals; never send them to the client
+  // reader-card account dashboard.
+  if (
+    isAdminRole(r) &&
+    (path === '/account' || path.startsWith('/account/'))
+  ) {
+    return false;
+  }
   if (path === '/admin' || path.startsWith('/admin/')) {
     return r === ROLES.SYSTEM_ADMIN;
   }

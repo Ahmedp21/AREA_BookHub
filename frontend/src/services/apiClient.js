@@ -322,6 +322,14 @@ export async function tryBackendLogin(email, password, { signal } = {}) {
   return account;
 }
 
+export async function resolveStoredHubAdminType() {
+  const account = getStoredApiAccount();
+  if (!account || normalizeRole(account) !== ROLES.HUB_ADMIN) return account;
+  const hubAdminType = await resolveHubAdminTypeFromBackend();
+  if (!hubAdminType) return account;
+  return updateStoredApiAccount({ hubAdminType }) || { ...account, hubAdminType };
+}
+
 export function buildRegisterPayload({
   name,
   email,
