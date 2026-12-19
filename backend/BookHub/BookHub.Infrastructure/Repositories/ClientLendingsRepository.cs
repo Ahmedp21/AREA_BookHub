@@ -41,16 +41,16 @@ namespace BookHub.Infrastructure.Repositories
                 : isDueSoon ? "Due Soon"
                 : "Active Rent";
 
-            bool hasSoftCopy = !string.IsNullOrWhiteSpace(book.Url);
+            bool hasSoftCopy = !string.IsNullOrWhiteSpace(book?.Url);
 
             return new ClientRentalResponseDto
             {
                 RentId = r.RentId,
                 ListedBookId = r.ListedBookId,
-                BookId = book.BookId,
-                BookTitle = book.Title,
-                Author = book.Author ?? string.Empty,
-                Format = book.DigitalOrPhysical ?? "Physical",
+                BookId = book?.BookId ?? 0,
+                BookTitle = book?.Title ?? "",
+                Author = book?.Author ?? string.Empty,
+                Format = book?.DigitalOrPhysical ?? "Physical",
                 ProviderName = providerName,
                 StartDate = r.StartDate,
                 EndDate = r.EndDate,

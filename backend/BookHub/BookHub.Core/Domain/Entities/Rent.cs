@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace BookHub.Core.Domain.Entities;
 
@@ -19,6 +20,7 @@ public partial class Rent
 
     public decimal TotalPrice { get; set; }
 
+    [Column("Payment_Method")]
     public string PaymentMethod { get; set; } = null!;
 
     public string Status { get; set; } = "Pending";
