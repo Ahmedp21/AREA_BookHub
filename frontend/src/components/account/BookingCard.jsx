@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Calendar, Clock, MapPin, RefreshCw, Users } from 'lucide-react';
-import { READING_SPACES } from '../../data/catalog';
+import { READING_SPACES, formatHour } from '../../data/catalog';
 import { useArea } from '../../context/AreaContext';
 import { useRouter } from '../../context/RouterContext';
 import { getBookingCancellationMessage } from '../../utils/bookingCancellation';
+import { readingSpacesService } from '../../services/readingSpacesService';
 import modalStyles from '../../pages/AccountHobbyPages.module.css';
 import ConfirmDialog from './ConfirmDialog';
 import StatusBadge from './StatusBadge';
@@ -11,6 +12,23 @@ import styles from './BookingCard.module.css';
 
 function pad2(value) {
   return String(value).padStart(2, '0');
+}
+
+function normalized(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+// Cache the reading spaces catalog so opening a reschedule modal does not
+// refetch the hub opening hours for every booking card.
+let readingSpacesPromise = null;
+function loadReadingSpaces() {
+  if (!readingSpacesPromise) {
+    readingSpacesPromise = readingSpacesService.getSpaces(READING_SPACES).catch((error) => {
+      readingSpacesPromise = null;
+      throw error;
+    });
+  }
+  return readingSpacesPromise;
 }
 
 function toTimeInput(value, fallbackHour = 9) {
@@ -91,12 +109,18 @@ export default function BookingCard({
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [hubHours, setHubHours] = useState(null);
+  const [bookedHours, setBookedHours] = useState([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
   const [form, setForm] = useState({
     date: '',
     startTime: '',
     endTime: '',
     readersCount: 1,
   });
+
+  const hasListingId = Number(booking.listingId) > 0;
 
   const statusText = String(booking.status || 'Confirmed');
   const isConfirmed = statusText.toLowerCase() === 'confirmed';
@@ -141,6 +165,120 @@ export default function BookingCard({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [rescheduleOpen, rescheduling]);
+
+  // Resolve the hub opening hours so the time pickers only offer bookable hours.
+  useEffect(() => {
+    if (!rescheduleOpen || !hasListingId) return undefined;
+    let cancelled = false;
+    loadReadingSpaces()
+      .then((spaces) => {
+        if (cancelled || !Array.isArray(spaces)) return;
+        const match =
+          spaces.find((item) =>
+            (item.spots || []).some(
+              (spot) => Number(spot.id) === Number(booking.listingId)
+            )
+          ) ||
+          spaces.find(
+            (item) => normalized(item.name) === normalized(booking.hubName)
+          );
+        if (match) {
+          setHubHours({ startHour: match.startHour, endHour: match.endHour });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [rescheduleOpen, hasListingId, booking.listingId, booking.hubName]);
+
+  // Load the fully-booked hours for the chosen date so reserved slots are hidden.
+  useEffect(() => {
+    if (!rescheduleOpen || !hasListingId || !form.date) return undefined;
+    let cancelled = false;
+    setAvailabilityLoading(true);
+    setAvailabilityError('');
+    setBookedHours([]);
+    readingSpacesService
+      .getAvailability(booking.listingId, form.date)
+      .then((hours) => {
+        if (!cancelled) setBookedHours(Array.isArray(hours) ? hours : []);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAvailabilityError(err?.message || 'Unable to load slot availability.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAvailabilityLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rescheduleOpen, hasListingId, booking.listingId, form.date]);
+
+  const openStart = hubHours?.startHour ?? 8;
+  const openEnd = hubHours?.endHour ?? 22;
+
+  const startHourOptions = useMemo(() => {
+    if (!hasListingId) return [];
+    const options = [];
+    for (let hour = openStart; hour < openEnd; hour += 1) {
+      if (!bookedHours.includes(hour)) options.push(hour);
+    }
+    return options;
+  }, [hasListingId, openStart, openEnd, bookedHours]);
+
+  const endHourOptions = useMemo(() => {
+    if (!hasListingId) return [];
+    const startHourNumber = Number(String(form.startTime).slice(0, 2));
+    if (!Number.isInteger(startHourNumber)) return [];
+    const options = [];
+    for (let hour = startHourNumber + 1; hour <= openEnd; hour += 1) {
+      if (bookedHours.includes(hour - 1)) break;
+      options.push(hour);
+    }
+    return options;
+  }, [hasListingId, openEnd, bookedHours, form.startTime]);
+
+  // Keep the selected times inside the available set once availability is known.
+  useEffect(() => {
+    if (!rescheduleOpen || !hasListingId || availabilityLoading || availabilityError) return;
+    if (startHourOptions.length === 0) return;
+    const startHourNumber = Number(String(form.startTime).slice(0, 2));
+    const validStart = startHourOptions.includes(startHourNumber)
+      ? startHourNumber
+      : startHourOptions[0];
+    const endOptions = [];
+    for (let hour = validStart + 1; hour <= openEnd; hour += 1) {
+      if (bookedHours.includes(hour - 1)) break;
+      endOptions.push(hour);
+    }
+    const endHourNumber = Number(String(form.endTime).slice(0, 2));
+    const validEnd = endOptions.includes(endHourNumber) ? endHourNumber : endOptions[0];
+    const nextStart = `${pad2(validStart)}:00`;
+    const nextEnd = validEnd != null ? `${pad2(validEnd)}:00` : form.endTime;
+    if (nextStart !== form.startTime || nextEnd !== form.endTime) {
+      setForm((prev) => ({ ...prev, startTime: nextStart, endTime: nextEnd }));
+    }
+  }, [
+    rescheduleOpen,
+    hasListingId,
+    availabilityLoading,
+    availabilityError,
+    startHourOptions,
+    openEnd,
+    bookedHours,
+    form.startTime,
+    form.endTime,
+  ]);
+
+  const availabilityBlocked =
+    hasListingId &&
+    (availabilityLoading ||
+      Boolean(availabilityError) ||
+      startHourOptions.length === 0 ||
+      endHourOptions.length === 0);
 
   const openRescheduleModal = () => {
     if (onReschedule) {
@@ -370,16 +508,41 @@ export default function BookingCard({
 
               <label className={modalStyles.field}>
                 <span>Start time</span>
-                <input
-                  type="time"
-                  value={form.startTime}
-                  disabled={rescheduling}
-                  onChange={(event) => {
-                    setForm((prev) => ({ ...prev, startTime: event.target.value }));
-                    setSubmitError('');
-                  }}
-                  required
-                />
+                {hasListingId ? (
+                  <select
+                    value={form.startTime}
+                    disabled={rescheduling || availabilityLoading || startHourOptions.length === 0}
+                    onChange={(event) => {
+                      setForm((prev) => ({ ...prev, startTime: event.target.value }));
+                      setSubmitError('');
+                    }}
+                    required
+                  >
+                    {availabilityLoading && (
+                      <option value={form.startTime}>Loading…</option>
+                    )}
+                    {!availabilityLoading && startHourOptions.length === 0 && (
+                      <option value={form.startTime}>No slots available</option>
+                    )}
+                    {!availabilityLoading &&
+                      startHourOptions.map((hour) => (
+                        <option key={hour} value={`${pad2(hour)}:00`}>
+                          {formatHour(hour)}
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <input
+                    type="time"
+                    value={form.startTime}
+                    disabled={rescheduling}
+                    onChange={(event) => {
+                      setForm((prev) => ({ ...prev, startTime: event.target.value }));
+                      setSubmitError('');
+                    }}
+                    required
+                  />
+                )}
                 {validationErrors.startTime && (
                   <span style={{ color: 'var(--area-status-danger-text)', fontSize: '0.75rem' }}>
                     {validationErrors.startTime}
@@ -389,16 +552,41 @@ export default function BookingCard({
 
               <label className={modalStyles.field}>
                 <span>End time</span>
-                <input
-                  type="time"
-                  value={form.endTime}
-                  disabled={rescheduling}
-                  onChange={(event) => {
-                    setForm((prev) => ({ ...prev, endTime: event.target.value }));
-                    setSubmitError('');
-                  }}
-                  required
-                />
+                {hasListingId ? (
+                  <select
+                    value={form.endTime}
+                    disabled={rescheduling || availabilityLoading || endHourOptions.length === 0}
+                    onChange={(event) => {
+                      setForm((prev) => ({ ...prev, endTime: event.target.value }));
+                      setSubmitError('');
+                    }}
+                    required
+                  >
+                    {availabilityLoading && (
+                      <option value={form.endTime}>Loading…</option>
+                    )}
+                    {!availabilityLoading && endHourOptions.length === 0 && (
+                      <option value={form.endTime}>No slots available</option>
+                    )}
+                    {!availabilityLoading &&
+                      endHourOptions.map((hour) => (
+                        <option key={hour} value={`${pad2(hour)}:00`}>
+                          {formatHour(hour)}
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <input
+                    type="time"
+                    value={form.endTime}
+                    disabled={rescheduling}
+                    onChange={(event) => {
+                      setForm((prev) => ({ ...prev, endTime: event.target.value }));
+                      setSubmitError('');
+                    }}
+                    required
+                  />
+                )}
                 {validationErrors.endTime && (
                   <span style={{ color: 'var(--area-status-danger-text)', fontSize: '0.75rem' }}>
                     {validationErrors.endTime}
@@ -406,6 +594,25 @@ export default function BookingCard({
                 )}
               </label>
             </div>
+
+            {hasListingId && availabilityLoading && (
+              <p className={modalStyles.modalSubtitle} aria-live="polite">
+                Loading available slots…
+              </p>
+            )}
+            {hasListingId && !availabilityLoading && availabilityError && (
+              <p className={modalStyles.modalError} role="alert">
+                {availabilityError}
+              </p>
+            )}
+            {hasListingId &&
+              !availabilityLoading &&
+              !availabilityError &&
+              startHourOptions.length === 0 && (
+                <p className={modalStyles.modalError} role="alert">
+                  No available time slots for the selected date.
+                </p>
+              )}
 
             {submitError && (
               <p className={modalStyles.modalError} role="alert">
@@ -425,7 +632,7 @@ export default function BookingCard({
               <button
                 type="submit"
                 className={modalStyles.primaryBtn}
-                disabled={rescheduling || !isFormValid}
+                disabled={rescheduling || !isFormValid || availabilityBlocked}
               >
                 {rescheduling ? 'Saving…' : 'Confirm'}
               </button>
