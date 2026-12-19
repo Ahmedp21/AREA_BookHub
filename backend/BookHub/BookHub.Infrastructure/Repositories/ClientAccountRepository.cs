@@ -857,10 +857,11 @@ namespace BookHub.Infrastructure.Repositories
                             throw new InvalidOperationException($"Quantity for listed book {item.ListedBookId} must be at least 1.");
 
                         var listedBook = listedBooks[item.ListedBookId];
+                        listedBook.Quantity -= item.Quantity;
                         purchaseTotal += listedBook.Price * item.Quantity;
                         totalQuantity += item.Quantity;
                     }
-
+                        
                     var orderIdParam = new Microsoft.Data.SqlClient.SqlParameter
                     {
                         ParameterName = "@NewOrderId",
@@ -911,6 +912,7 @@ namespace BookHub.Infrastructure.Repositories
 
                         var weeklyPrice = listedBook.Price;
                         var rentTotal = weeklyPrice * weeks;
+                        listedBook.Quantity -= item.Quantity;
 
                         var rent = new Rent
                         {

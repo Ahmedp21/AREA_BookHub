@@ -61,7 +61,8 @@ namespace BookHub.Infrastructure.Repositories
                 HasSoftCopy = hasSoftCopy,
                 CanOpenSoftCopy = hasSoftCopy && !isCancelled && !isPendingStart && !isExpired,
                 CanRenew = !isCancelled && !isPendingStart,
-                CanCancel = isPendingStart
+                CanCancel = isPendingStart,
+                Url = book?.Url ?? ""
             };
         }
 

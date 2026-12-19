@@ -21,11 +21,12 @@ namespace BookHub.Infrastructure.Repositories
 
         public async Task<List<Book>> GetAllBooksAsync()
         {
-            var bookIds = await _context.Books
+            var bookIds = (await _context.Books
                 .FromSqlRaw("EXEC sp_GetAllBooks")
                 .AsNoTracking()
+                .ToListAsync())
                 .Select(b => b.BookId)
-                .ToListAsync();
+                .ToList();
 
             if (bookIds.Count == 0)
                 return new List<Book>();

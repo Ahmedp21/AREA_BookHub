@@ -12,6 +12,7 @@ namespace BookHub.Core.DTOs.Client_settings
         public int ListedBookId { get; set; }
         public int BookId { get; set; }
 
+        public string Url { get; set; } = null!;
         public string BookTitle { get; set; } = string.Empty;
         public string Author { get; set; } = string.Empty;
         public string Format { get; set; } = string.Empty; // "Physical", "Digital", "Both"

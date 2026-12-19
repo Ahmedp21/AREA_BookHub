@@ -79,7 +79,7 @@ namespace BookHub.Infrastructure.Repositories
                 .FirstOrDefaultAsync(b =>
                     b.Title.ToLower() == normalizedTitle.ToLower() &&
                     b.Author.ToLower() == normalizedAuthor.ToLower() &&
-                    b.DigitalOrPhysical == dto.Format);
+                    b.DigitalOrPhysical == dto.Format.Trim());
 
             if (book == null)
             {
