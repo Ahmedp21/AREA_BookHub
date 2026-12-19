@@ -306,6 +306,8 @@ export default function BookingCard({
   const [datesLoading, setDatesLoading] = useState(false);
   const [datesError, setDatesError] = useState('');
   const [rescheduleHub, setRescheduleHub] = useState(null);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState('');
   const datesRequestRef = useRef(0);
   const [hubHours, setHubHours] = useState(null);
   const [bookedHours, setBookedHours] = useState([]);
