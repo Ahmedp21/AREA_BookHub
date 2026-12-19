@@ -179,7 +179,12 @@ export default function BooksPage() {
       });
       const hasRent = sources.some((s) => s.rentCapability);
 
-      if (mode === 'read' && book.digitalOrPhysical === 'Physical') return false;
+      if (
+        mode === 'read' &&
+        (book.digitalOrPhysical === 'Physical' || sources.length === 0)
+      ) {
+        return false;
+      }
       if (mode === 'buy' && sources.length === 0) return false;
       if (mode === 'borrow' && !hasRent) return false;
 
@@ -415,12 +420,12 @@ export default function BooksPage() {
         </div>
       ) : (
         <div className={styles.grid}>
-          {filteredBooks.map((book) => {
+          {filteredBooks.filter(Boolean).map((book) => {
             const sources = booksService.getSourcesForBook(book.bookId, {
               sortBy: 'price',
             });
-            const firstAvailable = sources.find((s) => s.availableForBuy) || sources[0];
-            const firstRentable = sources.find((s) => s.availableForRent);
+            const firstAvailable = sources.find((s) => s?.availableForBuy) || sources[0];
+            const firstRentable = sources.find((s) => s?.availableForRent);
             const isDigitalOnly = book.digitalOrPhysical === 'Digital';
 
             return (
@@ -481,13 +486,24 @@ export default function BooksPage() {
                   <div className={styles.footerActions}>
                     {/* Primary action strictly scoped by current mode */}
                     {mode === 'read' ? (
-                      <Link
-                        to={`/read/${encodeURIComponent(firstAvailable.listingId)}`}
-                        className={styles.actionBtn}
-                      >
-                        <BookOpen size={14} aria-hidden="true" />
-                        <span>Open Soft Copy</span>
-                      </Link>
+                      firstAvailable?.listingId ? (
+                        <Link
+                          to={`/read/${encodeURIComponent(firstAvailable.listingId)}`}
+                          className={styles.actionBtn}
+                        >
+                          <BookOpen size={14} aria-hidden="true" />
+                          <span>Open Soft Copy</span>
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          className={styles.actionBtn}
+                        >
+                          <BookOpen size={14} aria-hidden="true" />
+                          <span>Unavailable</span>
+                        </button>
+                      )
                     ) : mode === 'buy' ? (
                       <button
                         type="button"
