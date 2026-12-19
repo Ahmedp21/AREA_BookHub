@@ -72,6 +72,8 @@ namespace BookHub.Infrastructure.Repositories
                 .AsNoTracking()
                 .Where(r => r.ClientId == clientId)
                 .Include(r => r.ListedBook)
+                    .ThenInclude(lb => lb.Book)
+                .Include(r => r.ListedBook)
                     .ThenInclude(lb => lb.Provider)
                         .ThenInclude(p => p.Library)
                 .Include(r => r.ListedBook)
@@ -88,6 +90,8 @@ namespace BookHub.Infrastructure.Repositories
         public async Task<ClientRentalResponseDto?> RenewRentalAsync(Guid clientId, int rentId)
         {
             var rent = await _context.Rents
+                .Include(r => r.ListedBook)
+                    .ThenInclude(lb => lb.Book)
                 .Include(r => r.ListedBook)
                     .ThenInclude(lb => lb.Provider)
                         .ThenInclude(p => p.Library)
@@ -120,6 +124,8 @@ namespace BookHub.Infrastructure.Repositories
         public async Task<ClientRentalResponseDto?> CancelRentalAsync(Guid clientId, int rentId)
         {
             var rent = await _context.Rents
+                .Include(r => r.ListedBook)
+                    .ThenInclude(lb => lb.Book)
                 .Include(r => r.ListedBook)
                     .ThenInclude(lb => lb.Provider)
                         .ThenInclude(p => p.Library)

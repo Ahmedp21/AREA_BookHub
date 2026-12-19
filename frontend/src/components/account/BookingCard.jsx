@@ -1,9 +1,13 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, ChevronDown, Clock, MapPin, RefreshCw, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Calendar, Clock, MapPin, RefreshCw, Users } from 'lucide-react';
 import { READING_SPACES, formatHour } from '../../data/catalog';
 import { useArea } from '../../context/AreaContext';
 import { useRouter } from '../../context/RouterContext';
+import { readingSpacesService } from '../../services/readingSpacesService';
 import { getBookingCancellationMessage } from '../../utils/bookingCancellation';
+import { getTodayIso, offsetIso } from '../../utils/clock';
 import { readingSpacesService } from '../../services/readingSpacesService';
 import modalStyles from '../../pages/AccountHobbyPages.module.css';
 import ConfirmDialog from './ConfirmDialog';
@@ -90,6 +94,198 @@ function validateRescheduleForm(form) {
   return errors;
 }
 
+function normalizeIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
+}
+
+function formatDateOption(value) {
+  const iso = normalizeIsoDate(value);
+  if (!iso) return String(value || '');
+  const date = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+/**
+ * Lists the dates the reading space still has free hourly slots on, using the
+ * `GET /api/reading-spaces/listings/{listingId}/availability` endpoint for every
+ * candidate date. The room's own current date stays selectable because the
+ * backend ignores the booking being rescheduled when it checks the new slot.
+ * Returns the resolved hub so the modal can also show the free hours per date.
+ */
+async function loadRescheduleDateOptions(hubName, currentDate) {
+  const todayIso = getTodayIso();
+
+  let hub = null;
+  try {
+    const spaces = await readingSpacesService.getSpaces();
+    const target = String(hubName || '').trim().toLowerCase();
+    hub = (spaces || []).find(
+      (space) => String(space?.name || '').trim().toLowerCase() === target
+    ) || null;
+  } catch {
+    hub = null;
+  }
+
+  let candidates = [];
+  if (
+    hub?.hasAvailableDatesSchedule &&
+    Array.isArray(hub.availableDates) &&
+    hub.availableDates.length > 0
+  ) {
+    candidates = hub.availableDates.filter((iso) => iso >= todayIso);
+  } else {
+    for (let i = 1; i <= 60; i += 1) candidates.push(offsetIso(i));
+  }
+  if (currentDate && currentDate >= todayIso) candidates.push(currentDate);
+  candidates = Array.from(new Set(candidates)).sort().slice(0, 30);
+  if (candidates.length === 0) return { dates: [], hub };
+
+  const listingId = hub?.spots?.[0]?.id;
+  // Without a listing we can't verify per-slot capacity — keep the listed dates.
+  if (!listingId) return { dates: candidates, hub };
+
+  const openStart = Number(hub.startHour ?? 8);
+  const openEnd = Number(hub.endHour ?? 22);
+  const totalHours = Math.max(1, openEnd - openStart);
+  const freeFlags = await Promise.all(
+    candidates.map(async (iso) => {
+      if (iso === currentDate) return true;
+      try {
+        const bookedHours = await readingSpacesService.getAvailability(listingId, iso);
+        return Array.isArray(bookedHours) && bookedHours.length < totalHours;
+      } catch {
+        return false;
+      }
+    })
+  );
+  return { dates: candidates.filter((_, index) => freeFlags[index]), hub };
+}
+
+/**
+ * Custom select that always opens its list below the trigger. The list is
+ * rendered with `position: fixed` so the modal's own scroll container can never
+ * clip it, and it scrolls internally once there are more options than fit.
+ */
+function TimeDropdown({
+  value,
+  options,
+  onChange,
+  disabled = false,
+  loading = false,
+  placeholder = '',
+}) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
+  const toggleRef = useRef(null);
+  const listRef = useRef(null);
+
+  const selected = options.find((option) => option.value === value) || null;
+
+  const openList = () => {
+    const el = toggleRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setPosition({ left: rect.left, top: rect.bottom + 4, width: rect.width });
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (
+        toggleRef.current?.contains(event.target) ||
+        listRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    const closeList = () => setOpen(false);
+    const onScroll = (event) => {
+      // Scrolling the list itself must keep it open — only external scrolls
+      // (like the modal scrolling) invalidate the fixed position.
+      if (listRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', closeList);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', closeList);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
+
+  const handleToggle = () => {
+    if (disabled) return;
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    openList();
+  };
+
+  const handleSelect = (nextValue) => {
+    onChange(nextValue);
+    setOpen(false);
+  };
+
+  return (
+    <div className={styles.dropdown}>
+      <button
+        type="button"
+        ref={toggleRef}
+        className={`${styles.dropdownToggle} ${open ? styles.dropdownToggleOpen : ''}`}
+        disabled={disabled}
+        onClick={handleToggle}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={styles.dropdownValue}>
+          {selected ? selected.label : placeholder || (loading ? 'Loading…' : 'Select')}
+        </span>
+        <ChevronDown size={16} aria-hidden="true" className={styles.dropdownChevron} />
+      </button>
+      {open && position && (
+        <ul
+          ref={listRef}
+          className={styles.dropdownList}
+          role="listbox"
+          style={{ left: position.left, top: position.top, width: position.width }}
+        >
+          {options.map((option) => (
+            <li key={option.value}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                className={`${styles.dropdownOption} ${
+                  option.value === value ? styles.dropdownOptionActive : ''
+                }`}
+                onClick={() => handleSelect(option.value)}
+              >
+                {option.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * Reading space reservation item with confirmation-based Cancel and inline Reschedule modal.
  */
@@ -109,6 +305,11 @@ export default function BookingCard({
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [rescheduleDates, setRescheduleDates] = useState([]);
+  const [datesLoading, setDatesLoading] = useState(false);
+  const [datesError, setDatesError] = useState('');
+  const [rescheduleHub, setRescheduleHub] = useState(null);
+  const datesRequestRef = useRef(0);
   const [hubHours, setHubHours] = useState(null);
   const [bookedHours, setBookedHours] = useState([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
@@ -166,6 +367,29 @@ export default function BookingCard({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [rescheduleOpen, rescheduling]);
 
+  const rescheduleListingId = rescheduleHub?.spots?.[0]?.id;
+
+  useEffect(() => {
+    if (!rescheduleOpen || !rescheduleListingId || !form.date) {
+      setSlotsLoading(false);
+      setBookedHours((prev) => (prev.length ? [] : prev));
+      return undefined;
+    }
+    let cancelled = false;
+    setSlotsLoading(true);
+    setSlotsError('');
+    readingSpacesService
+      .getAvailability(rescheduleListingId, form.date)
+      .then((hours) => {
+        if (cancelled) return;
+        setBookedHours(Array.isArray(hours) ? hours : []);
+        setSlotsLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setSlotsError(err?.message || 'Unable to load available times.');
+        setBookedHours([]);
+        setSlotsLoading(false);
   // Resolve the hub opening hours so the time pickers only offer bookable hours.
   useEffect(() => {
     if (!rescheduleOpen || !hasListingId) return undefined;
@@ -215,6 +439,92 @@ export default function BookingCard({
     return () => {
       cancelled = true;
     };
+  }, [rescheduleOpen, rescheduleListingId, form.date]);
+
+  const openHours = useMemo(() => {
+    const start = Number(rescheduleHub?.startHour ?? 8);
+    const end = Math.min(Number(rescheduleHub?.endHour ?? 22), 23);
+    return { start, end: Math.max(start + 1, end) };
+  }, [rescheduleHub]);
+
+  const freeStartHours = useMemo(() => {
+    if (!rescheduleHub) return [];
+    const blocked = new Set(bookedHours);
+    const hours = [];
+    for (let hour = openHours.start; hour < openHours.end; hour += 1) {
+      if (!blocked.has(hour)) hours.push(hour);
+    }
+    return hours;
+  }, [rescheduleHub, bookedHours, openHours]);
+
+  const endHourOptions = useMemo(() => {
+    const startHour = form.startTime
+      ? Number(String(form.startTime).slice(0, 2))
+      : NaN;
+    if (!Number.isInteger(startHour)) return [];
+    const blocked = new Set(bookedHours);
+    let allowed = startHour;
+    while (allowed < openHours.end && !blocked.has(allowed)) allowed += 1;
+    const options = [];
+    for (let hour = startHour + 1; hour <= Math.min(allowed, 23); hour += 1) {
+      options.push(hour);
+    }
+    return options;
+  }, [form.startTime, bookedHours, openHours]);
+
+  // Keep the start/end selects valid whenever the date (and its booked hours) changes.
+  useEffect(() => {
+    if (!rescheduleOpen || !rescheduleHub || slotsLoading) return undefined;
+    const blocked = new Set(bookedHours);
+    let firstFree = null;
+    for (let hour = openHours.start; hour < openHours.end; hour += 1) {
+      if (!blocked.has(hour)) {
+        firstFree = hour;
+        break;
+      }
+    }
+    setForm((prev) => {
+      const startHour = prev.startTime ? Number(String(prev.startTime).slice(0, 2)) : NaN;
+      const endHour = prev.endTime ? Number(String(prev.endTime).slice(0, 2)) : NaN;
+      if (firstFree === null) {
+        return prev.startTime === '' && prev.endTime === ''
+          ? prev
+          : { ...prev, startTime: '', endTime: '' };
+      }
+      const startOk =
+        Number.isInteger(startHour) &&
+        startHour >= openHours.start &&
+        startHour < openHours.end &&
+        !blocked.has(startHour);
+      if (!startOk) {
+        return {
+          ...prev,
+          startTime: `${pad2(firstFree)}:00`,
+          endTime: `${pad2(Math.min(firstFree + 1, openHours.end, 23))}:00`,
+        };
+      }
+      let allowed = startHour;
+      while (allowed < openHours.end && !blocked.has(allowed)) allowed += 1;
+      const endOk = Number.isInteger(endHour) && endHour > startHour && endHour <= allowed;
+      if (endOk) return prev;
+      return { ...prev, endTime: `${pad2(Math.min(startHour + 1, allowed, 23))}:00` };
+    });
+    return undefined;
+  }, [rescheduleOpen, rescheduleHub, slotsLoading, bookedHours, openHours]);
+
+  const handleStartTimeChange = (value) => {
+    const startHour = Number(String(value).slice(0, 2));
+    const blocked = new Set(bookedHours);
+    let allowed = startHour;
+    while (allowed < openHours.end && !blocked.has(allowed)) allowed += 1;
+    const endHour = Math.min(startHour + 1, allowed, 23);
+    setForm((prev) => ({
+      ...prev,
+      startTime: value,
+      endTime: `${pad2(endHour)}:00`,
+    }));
+    setSubmitError('');
+  };
   }, [rescheduleOpen, hasListingId, booking.listingId, form.date]);
 
   const openStart = hubHours?.startHour ?? 8;
@@ -290,14 +600,39 @@ export default function BookingCard({
           booking.endTime,
           Number(booking.startHour || 9) + Math.max(1, Math.round(booking.durationHours || 1))
         );
+      const currentDate = normalizeIsoDate(booking.dateStr || booking.date);
+      const requestId = datesRequestRef.current + 1;
+      datesRequestRef.current = requestId;
       setForm({
-        date: booking.dateStr || booking.date || '',
+        date: '',
         startTime,
         endTime,
         readersCount: Number(booking.bookedPlaces || booking.seats || 1),
       });
       setSubmitError('');
+      setRescheduleDates([]);
+      setRescheduleHub(null);
+      setBookedHours([]);
+      setSlotsError('');
+      setDatesError('');
+      setDatesLoading(true);
       setRescheduleOpen(true);
+      loadRescheduleDateOptions(booking.locationName || booking.hubName, currentDate)
+        .then(({ dates, hub }) => {
+          if (datesRequestRef.current !== requestId) return;
+          setRescheduleHub(hub);
+          setRescheduleDates(dates);
+          setForm((prev) => ({
+            ...prev,
+            date: dates.includes(currentDate) ? currentDate : dates[0] || '',
+          }));
+          setDatesLoading(false);
+        })
+        .catch((err) => {
+          if (datesRequestRef.current !== requestId) return;
+          setDatesError(err?.message || 'Unable to load available dates.');
+          setDatesLoading(false);
+        });
       return;
     }
 
@@ -464,17 +799,38 @@ export default function BookingCard({
             <div className={modalStyles.modalGrid}>
               <label className={modalStyles.field}>
                 <span>Date</span>
-                <input
-                  type="date"
+                <select
                   value={form.date}
-                  disabled={rescheduling}
+                  disabled={rescheduling || datesLoading || rescheduleDates.length === 0}
                   onChange={(event) => {
                     setForm((prev) => ({ ...prev, date: event.target.value }));
                     setSubmitError('');
                   }}
                   required
-                />
-                {validationErrors.date && (
+                >
+                  {rescheduleDates.length === 0 ? (
+                    <option value="">
+                      {datesLoading ? 'Loading available dates…' : 'No available dates'}
+                    </option>
+                  ) : (
+                    rescheduleDates.map((iso) => (
+                      <option key={iso} value={iso}>
+                        {formatDateOption(iso)}
+                      </option>
+                    ))
+                  )}
+                </select>
+                {datesError && (
+                  <span style={{ color: 'var(--area-status-danger-text)', fontSize: '0.75rem' }}>
+                    {datesError}
+                  </span>
+                )}
+                {!datesError && !datesLoading && rescheduleDates.length === 0 && (
+                  <span style={{ color: 'var(--area-status-danger-text)', fontSize: '0.75rem' }}>
+                    No available dates for this reading space.
+                  </span>
+                )}
+                {validationErrors.date && rescheduleDates.length > 0 && (
                   <span style={{ color: 'var(--area-status-danger-text)', fontSize: '0.75rem' }}>
                     {validationErrors.date}
                   </span>
@@ -508,6 +864,18 @@ export default function BookingCard({
 
               <label className={modalStyles.field}>
                 <span>Start time</span>
+                <TimeDropdown
+                  value={form.startTime}
+                  options={freeStartHours.map((hour) => ({
+                    value: `${pad2(hour)}:00`,
+                    label: formatHour(hour),
+                  }))}
+                  disabled={rescheduling || slotsLoading || freeStartHours.length === 0}
+                  loading={slotsLoading}
+                  placeholder={slotsLoading ? 'Loading times…' : 'No available times'}
+                  onChange={handleStartTimeChange}
+                />
+                {!slotsError && validationErrors.startTime && freeStartHours.length > 0 && (
                 {hasListingId ? (
                   <select
                     value={form.startTime}
@@ -552,6 +920,21 @@ export default function BookingCard({
 
               <label className={modalStyles.field}>
                 <span>End time</span>
+                <TimeDropdown
+                  value={form.endTime}
+                  options={endHourOptions.map((hour) => ({
+                    value: `${pad2(hour)}:00`,
+                    label: formatHour(hour),
+                  }))}
+                  disabled={rescheduling || slotsLoading || endHourOptions.length === 0}
+                  loading={slotsLoading}
+                  placeholder={slotsLoading ? 'Loading times…' : 'No available times'}
+                  onChange={(value) => {
+                    setForm((prev) => ({ ...prev, endTime: value }));
+                    setSubmitError('');
+                  }}
+                />
+                {!slotsError && validationErrors.endTime && endHourOptions.length > 0 && (
                 {hasListingId ? (
                   <select
                     value={form.endTime}
@@ -595,6 +978,11 @@ export default function BookingCard({
               </label>
             </div>
 
+            {slotsError && (
+              <p className={modalStyles.modalError} role="alert">
+                {slotsError}
+              </p>
+            )}
             {hasListingId && availabilityLoading && (
               <p className={modalStyles.modalSubtitle} aria-live="polite">
                 Loading available slots…
@@ -632,6 +1020,9 @@ export default function BookingCard({
               <button
                 type="submit"
                 className={modalStyles.primaryBtn}
+                disabled={
+                  rescheduling || !isFormValid || datesLoading || rescheduleDates.length === 0
+                }
                 disabled={rescheduling || !isFormValid || availabilityBlocked}
               >
                 {rescheduling ? 'Saving…' : 'Confirm'}

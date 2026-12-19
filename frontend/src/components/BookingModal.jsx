@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -15,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
 import { formatHour } from '../data/catalog';
 import { hasApiToken } from '../services/apiClient';
+import { downloadCalendarEvent } from '../services/hobbyService';
 import { readingSpacesService } from '../services/readingSpacesService';
 import {
   DEFAULT_PAYMENT_METHOD,
@@ -368,38 +370,54 @@ export default function BookingModal({ location, onClose }) {
 
         {confirmedRecord ? (
           <div className={styles.confirmationBody}>
-            <div className={styles.confirmBadge}>
-              <CheckCircle2 size={32} />
-            </div>
-            <h3 className={styles.confirmHeading}>Reading Space Reserved</h3>
-            <p className={styles.confirmSub}>
-              Your reservation has been saved to your account. Reference:{' '}
-              <strong>{confirmedRecord.id.toUpperCase()}</strong>
-            </p>
+            <div className={styles.confirmCard}>
+              <div className={styles.confirmBadge}>
+                <CheckCircle2 size={32} />
+              </div>
+              <h3 className={styles.confirmHeading}>Reading Space Reserved</h3>
+              <p className={styles.confirmRef}>
+                Reference: <strong>{confirmedRecord.id.toUpperCase()}</strong>
+              </p>
 
-            <div className={styles.summaryBox}>
-              <div className={styles.summaryRow}>
-                <span>Location</span>
-                <strong>{confirmedRecord.locationName}</strong>
-              </div>
-              <div className={styles.summaryRow}>
-                <span>Seating</span>
-                <strong>{confirmedRecord.spotName}</strong>
-              </div>
-              <div className={styles.summaryRow}>
-                <span>Date</span>
-                <strong>{confirmedRecord.dateLabel}</strong>
-              </div>
-              <div className={styles.summaryRow}>
-                <span>Time</span>
-                <strong>
-                  {confirmedRecord.timeRange} ({confirmedRecord.duration}h)
-                </strong>
-              </div>
-              <div className={styles.summaryRow}>
-                <span>Readers</span>
-                <strong>{confirmedRecord.seats}</strong>
-              </div>
+              <div className={styles.summaryBox}>
+                <div className={styles.summaryRow}>
+                  <span>Location</span>
+                  <strong>{confirmedRecord.locationName}</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Seating</span>
+                  <strong>{confirmedRecord.spotName}</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Date</span>
+                  <strong>{confirmedRecord.dateLabel}</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Time</span>
+                  <strong>
+                    {confirmedRecord.timeRange} ({confirmedRecord.duration}h)
+                  </strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Readers</span>
+                  <strong>{confirmedRecord.seats}</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Payment Method</span>
+                  <strong>{confirmedRecord.paymentMethod}</strong>
+                </div>
+                <div className={styles.summaryRow}>
+                  <span>Transaction</span>
+                  <strong>
+                    {confirmedRecord.transactionRecorded
+                      ? `Recorded (Order #${confirmedRecord.orderId})`
+                      : 'Pending backend Order/Transaction link'}
+                  </strong>
+                </div>
+                <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
+                  <span>Total</span>
+                  <strong>${confirmedRecord.total.toFixed(2)}</strong>
+                </div>
               <div className={styles.summaryRow}>
                 <span>Payment Method</span>
                 <strong>{confirmedRecord.paymentMethod}</strong>
@@ -414,8 +432,47 @@ export default function BookingModal({ location, onClose }) {
                 <span>Total</span>
                 <strong>${confirmedRecord.total.toFixed(2)}</strong>
               </div>
-            </div>
 
+              <div className={styles.confirmActions}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadCalendarEvent({
+                      title: `${confirmedRecord.spotName} at ${confirmedRecord.locationName}`,
+                      dateISO: dateStr,
+                      startHour: confirmedRecord.startHour,
+                      durationHours: confirmedRecord.duration,
+                      location: confirmedRecord.locationName,
+                      description: `Booking_ID: ${confirmedRecord.id}`,
+                    });
+                    notify('Calendar invite (.ics) downloaded');
+                  }}
+                  className={styles.secondaryBtn}
+                >
+                  <CalendarPlus size={15} aria-hidden="true" />
+                  <span>Add to calendar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate('/account/bookings');
+                  }}
+                  className={styles.primaryBtn}
+                >
+                  View in Bookings
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate('/reading-spaces');
+                  }}
+                  className={styles.secondaryBtn}
+                >
+                  Book another space
+                </button>
+              </div>
             <div className={styles.confirmActions}>
               <button
                 type="button"
@@ -645,42 +702,6 @@ export default function BookingModal({ location, onClose }) {
                 </div>
               </section>
 
-              {/* Notes */}
-              <section className={styles.section}>
-                <label htmlFor="reading-notes" className={styles.notesLabel}>
-                  Optional arrival notes
-                </label>
-                <textarea
-                  id="reading-notes"
-                  rows={2}
-                  maxLength={240}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any accessibility needs or preferred lamp..."
-                  className={styles.notesInput}
-                />
-              </section>
-
-              {/* Payment Method */}
-              <section className={styles.section}>
-                <label htmlFor="reading-payment-method" className={styles.sectionTitle}>
-                  <CreditCard size={16} />
-                  <span>Payment Method</span>
-                </label>
-                <select
-                  id="reading-payment-method"
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className={styles.paymentSelect}
-                >
-                  {PAYMENT_METHOD_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </section>
-
               {(availabilityError || error) && (
                 <p role="alert" className={styles.errorBox}>
                   {availabilityError
@@ -688,30 +709,50 @@ export default function BookingModal({ location, onClose }) {
                     : error}
                 </p>
               )}
-            </div>
 
-            <div className={styles.drawerFooter}>
-              <div>
-                <p className={styles.footerLabel}>Total · {paymentMethod}</p>
-                <p className={styles.footerPrice}>${totalPrice.toFixed(2)}</p>
-              </div>
-              <div className={styles.footerBtns}>
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  className={styles.secondaryBtn}
-                >
-                  <ShoppingBag size={15} />
-                  <span>Add to Cart</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmNow}
-                  disabled={confirming || availabilityLoading || Boolean(availabilityError)}
-                  className={styles.primaryBtn}
-                >
-                  Confirm Booking
-                </button>
+              <div className={styles.footerBox}>
+                <label htmlFor="reading-payment-method" className={styles.paymentField}>
+                  <span>
+                    <CreditCard size={14} aria-hidden="true" /> Payment Method
+                  </span>
+                  <select
+                    id="reading-payment-method"
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className={styles.paymentSelect}
+                  >
+                    {PAYMENT_METHOD_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className={styles.footerRow}>
+                  <div>
+                    <p className={styles.footerLabel}>Total · {paymentMethod}</p>
+                    <p className={styles.footerPrice}>${totalPrice.toFixed(2)}</p>
+                  </div>
+                  <div className={styles.footerBtns}>
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      className={styles.secondaryBtn}
+                    >
+                      <ShoppingBag size={15} />
+                      <span>Add to Cart</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmNow}
+                      disabled={confirming || availabilityLoading || Boolean(availabilityError)}
+                      className={styles.primaryBtn}
+                    >
+                      Confirm Booking
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </>

@@ -14,7 +14,7 @@ import { useArea } from '../context/AreaContext';
 import { useAuth } from '../context/AuthContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { booksService } from '../services/booksService';
-import { daysBetween, getTodayIso, offsetIso } from '../utils/clock';
+import { getTodayIso, offsetIso } from '../utils/clock';
 import styles from './BooksPage.module.css';
 
 const MODE_TABS = [
@@ -57,11 +57,8 @@ export default function BooksPage() {
 
   // Borrow & Reserve duration modal targeting a specific Listing_ID
   const [borrowTarget, setBorrowTarget] = useState(null);
-  const [borrowWeeks, setBorrowWeeks] = useState(2);
+  const [borrowWeeks, setBorrowWeeks] = useState(1);
   const [borrowStartDate, setBorrowStartDate] = useState(getTodayIso);
-  const [borrowEndDate, setBorrowEndDate] = useState(() =>
-    offsetIso(7, getTodayIso())
-  );
 
   useEffect(() => {
     if (tabParam === 'read' || tabParam === 'buy' || tabParam === 'borrow') {
@@ -245,51 +242,12 @@ export default function BooksPage() {
     dismissCartFeedback();
     setSourcesBook(null);
     setBorrowTarget({ source, book, rentalMode });
-    setBorrowWeeks(2);
-    if (rentalMode === 'borrow') {
-      const startDate = getTodayIso();
-      setBorrowStartDate(startDate);
-      setBorrowEndDate(offsetIso(7, startDate));
-    }
+    setBorrowWeeks(1);
+    setBorrowStartDate(getTodayIso());
   };
 
-  const todayDate = getTodayIso();
-  const borrowDays = borrowStartDate && borrowEndDate
-    ? daysBetween(borrowStartDate, borrowEndDate)
-    : 0;
-  const borrowWeeksCount = borrowDays > 0 ? Math.ceil(borrowDays / 7) : 0;
-  const borrowTotal = borrowTarget
-    ? Number((borrowWeeksCount * borrowTarget.source.rentPricePerWeek).toFixed(2))
-    : 0;
-  const borrowDateRangeValid =
-    Boolean(borrowStartDate && borrowEndDate) &&
-    borrowStartDate >= todayDate &&
-    borrowDays >= 1 &&
-    borrowDays <= 56;
-  const borrowEndDateError = !borrowStartDate
-    ? 'Choose a start date.'
-    : borrowStartDate < todayDate
-      ? 'Start date cannot be in the past.'
-      : !borrowEndDate
-        ? 'Choose an end date.'
-        : borrowDays < 1
-          ? 'End date must be at least one day after the start date.'
-          : borrowDays > 56
-            ? 'End date must be within 8 weeks of the start date.'
-            : '';
-
-  const handleBorrowStartDateChange = (startDate) => {
-    setBorrowStartDate(startDate);
-    if (!startDate) {
-      setBorrowEndDate('');
-      return;
-    }
-    const minEndDate = offsetIso(1, startDate);
-    const maxEndDate = offsetIso(56, startDate);
-    if (!borrowEndDate || borrowEndDate < minEndDate || borrowEndDate > maxEndDate) {
-      setBorrowEndDate(offsetIso(7, startDate));
-    }
-  };
+  // Clamp the typed week count to the supported 1–4 range for pricing/dates.
+  const borrowWeeksValue = Math.min(4, Math.max(1, Math.trunc(Number(borrowWeeks) || 1)));
 
   const handleConfirmBorrow = () => {
     if (!borrowTarget) return;
@@ -297,9 +255,10 @@ export default function BooksPage() {
       notify('Sign in first', 'info');
       return;
     }
-    if (borrowTarget.rentalMode === 'borrow' && !borrowDateRangeValid) return;
     const { source, book } = borrowTarget;
     if (borrowTarget.rentalMode === 'borrow') {
+      const startIso = borrowStartDate || getTodayIso();
+      const endIso = offsetIso(borrowWeeksValue * 7, startIso);
       addToCart({
         id: `rent-${source.listingId}-${Date.now()}`,
         kind: 'book-borrow',
@@ -312,10 +271,10 @@ export default function BooksPage() {
         providerName: source.providerName,
         format: 'Shared / Library Rental',
         weeklyPrice: source.rentPricePerWeek,
-        weeks: borrowWeeksCount,
-        startDate: borrowStartDate,
-        endDate: borrowEndDate,
-        total: borrowTotal,
+        weeks: borrowWeeksValue,
+        startDate: startIso,
+        endDate: endIso,
+        total: Number((borrowWeeksValue * source.rentPricePerWeek).toFixed(2)),
         coverTone: book.coverTone,
         coverAccent: book.coverAccent,
       });
@@ -762,46 +721,50 @@ export default function BooksPage() {
                   <input
                     type="date"
                     value={borrowStartDate}
-                    min={todayDate}
-                    onChange={(e) => handleBorrowStartDateChange(e.target.value)}
+                    min={getTodayIso()}
+                    onChange={(e) => setBorrowStartDate(e.target.value)}
                     className={styles.dateInput}
                   />
                 </label>
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
-                  <span>End Date</span>
+                  <span>
+                    Rental Duration (Weeks at ${borrowTarget.source.rentPricePerWeek}/wk)
+                  </span>
                   <input
-                    type="date"
-                    value={borrowEndDate}
-                    min={borrowStartDate ? offsetIso(1, borrowStartDate) : undefined}
-                    max={borrowStartDate ? offsetIso(56, borrowStartDate) : undefined}
-                    onChange={(e) => setBorrowEndDate(e.target.value)}
+                    type="number"
+                    min={1}
+                    max={4}
+                    step={1}
+                    inputMode="numeric"
+                    value={borrowWeeks}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setBorrowWeeks(raw === '' ? '' : raw);
+                    }}
+                    onBlur={() => {
+                      const n = Math.trunc(Number(borrowWeeks));
+                      setBorrowWeeks(Number.isFinite(n) && n >= 1 ? Math.min(4, n) : 1);
+                    }}
                     className={styles.dateInput}
-                    aria-invalid={Boolean(borrowEndDateError)}
-                    aria-describedby="borrow-end-date-error"
                   />
-                  {borrowEndDateError && (
-                    <span id="borrow-end-date-error" className={styles.fieldError}>
-                      {borrowEndDateError}
-                    </span>
-                  )}
                 </label>
 
                 <p className={styles.modalAuthor}>
-                  {borrowDateRangeValid ? `${borrowDays} days · ${borrowWeeksCount} weeks` : 'Choose a valid rental period.'}
+                  Start_Date: <strong>{borrowStartDate || getTodayIso()}</strong> · End_Date:{' '}
+                  <strong>{offsetIso(borrowWeeksValue * 7, borrowStartDate || getTodayIso())}</strong>
                 </p>
 
                 <div className={styles.totalBox}>
                   <span>Rental Total</span>
                   <strong className={styles.totalAmount}>
-                    ${borrowTotal.toFixed(2)}
+                    ${(borrowWeeksValue * borrowTarget.source.rentPricePerWeek).toFixed(2)}
                   </strong>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleConfirmBorrow}
-                  disabled={!borrowDateRangeValid}
                   className={styles.confirmBtn}
                 >
                   Add Rental to Cart
@@ -813,29 +776,34 @@ export default function BooksPage() {
                   <span>
                     Rental Duration (Weeks at ${borrowTarget.source.rentPricePerWeek}/wk)
                   </span>
-                  <select
+                  <input
+                    type="number"
+                    min={1}
+                    max={4}
+                    step={1}
+                    inputMode="numeric"
                     value={borrowWeeks}
-                    onChange={(e) => setBorrowWeeks(Number(e.target.value))}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setBorrowWeeks(raw === '' ? '' : raw);
+                    }}
+                    onBlur={() => {
+                      const n = Math.trunc(Number(borrowWeeks));
+                      setBorrowWeeks(Number.isFinite(n) && n >= 1 ? Math.min(4, n) : 1);
+                    }}
                     className={styles.dateInput}
-                  >
-                    {[1, 2, 3, 4].map((w) => (
-                      <option key={w} value={w}>
-                        {w} week{w > 1 ? 's' : ''} — $
-                        {(w * borrowTarget.source.rentPricePerWeek).toFixed(2)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
 
                 <p className={styles.modalAuthor}>
                   Start_Date: <strong>{getTodayIso()}</strong> · End_Date:{' '}
-                  <strong>{offsetIso(borrowWeeks * 7, getTodayIso())}</strong>
+                  <strong>{offsetIso(borrowWeeksValue * 7, getTodayIso())}</strong>
                 </p>
 
                 <div className={styles.totalBox}>
                   <span>Rental Total</span>
                   <strong className={styles.totalAmount}>
-                    ${(borrowWeeks * borrowTarget.source.rentPricePerWeek).toFixed(2)}
+                    ${(borrowWeeksValue * borrowTarget.source.rentPricePerWeek).toFixed(2)}
                   </strong>
                 </div>
 

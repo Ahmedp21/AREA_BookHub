@@ -123,9 +123,13 @@ export function toPatchListingStatus(status) {
 }
 
 export function toSellBookRequest(formData) {
+  const bookCategory = String(formData.categoryName || '').trim();
+  if (!bookCategory) {
+    throw new Error('Please select a category.');
+  }
   return {
     bookTitle: String(formData.title || '').trim(),
-    bookCategory: String(formData.categoryName || 'Fiction').trim(),
+    bookCategory,
     authorName: String(formData.author || '').trim(),
     format: String(formData.digitalOrPhysical || 'Physical'),
     description: String(formData.description || '').trim(),

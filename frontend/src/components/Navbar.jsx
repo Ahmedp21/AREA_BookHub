@@ -26,7 +26,7 @@ const NAV_LINKS = [
   { to: '/books', label: 'Books', icon: BookOpen },
   { to: '/reading-spaces', label: 'Reading Spaces', icon: LampDesk },
   { to: '/hobby-hub', label: 'Hobby Hub', icon: Palette },
-  { to: '/sell', label: 'Sell a Book', icon: ShoppingBag },
+  { to: '/sell', label: 'Sell a Book', icon: Tag },
 ];
 
 export default function Navbar() {

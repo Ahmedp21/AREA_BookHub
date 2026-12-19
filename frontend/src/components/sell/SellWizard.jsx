@@ -12,7 +12,6 @@ import { useAuth } from '../../context/AuthContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import {
   LISTED_BOOK_STATUSES,
-  SELL_BOOK_CATEGORIES,
   sellService,
 } from '../../services/sellService';
 import { normalizeListingStatus } from '../../utils/listingStatuses';
@@ -31,7 +30,7 @@ function createInitialBookDetails() {
     bookId: '',
     title: '',
     author: '',
-    categoryName: SELL_BOOK_CATEGORIES[0].categoryName,
+    categoryName: '',
     digitalOrPhysical: 'Physical',
     description: '',
   };
@@ -43,7 +42,7 @@ function createInitialForm(prefill = {}) {
     bookId: prefill.bookId || '',
     title: prefill.title || '',
     author: prefill.author || '',
-    categoryName: prefill.category || SELL_BOOK_CATEGORIES[0].categoryName,
+    categoryName: prefill.category || '',
     url: '',
     price: '15',
     quantity: 1,
@@ -114,7 +113,7 @@ export default function SellWizard({
         categoryName:
           existingListing.categoryName ||
           existingListing.category ||
-          SELL_BOOK_CATEGORIES[0].categoryName,
+          '',
         digitalOrPhysical: initialEditFormat,
         status: (() => {
           const normalized = normalizeListingStatus(existingListing.status);
@@ -149,17 +148,16 @@ export default function SellWizard({
   }, [catalogBooks, catalogCategories]);
   const catalogCategoryOptions = useMemo(
     () =>
-      databaseCategories.length
-        ? databaseCategories.map((categoryName) => ({
-            categoryId: categoryName,
-            categoryName,
-          }))
-        : [...SELL_BOOK_CATEGORIES],
+      databaseCategories.map((categoryName) => ({
+        categoryId: categoryName,
+        categoryName,
+      })),
     [databaseCategories]
   );
   const categoryOptions = useMemo(() => {
     const options = [...catalogCategoryOptions];
     if (
+      isEditing &&
       formData.categoryName &&
       !options.some(
         (category) =>
@@ -173,7 +171,7 @@ export default function SellWizard({
       });
     }
     return options;
-  }, [catalogCategoryOptions, formData.categoryName]);
+  }, [catalogCategoryOptions, formData.categoryName, isEditing]);
 
   useEffect(() => {
     let active = true;
@@ -197,6 +195,21 @@ export default function SellWizard({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (isEditing || catalogLoading || catalogError) return;
+    if (!formData.categoryName) return;
+    const match = catalogCategoryOptions.find(
+      (category) =>
+        normalizeCategoryName(category.categoryName) ===
+        normalizeCategoryName(formData.categoryName)
+    );
+    if (!match) {
+      setFormData((prev) => ({ ...prev, categoryName: '' }));
+    } else if (match.categoryName !== formData.categoryName) {
+      setFormData((prev) => ({ ...prev, categoryName: match.categoryName }));
+    }
+  }, [catalogCategoryOptions, catalogError, catalogLoading, formData.categoryName, isEditing]);
 
   useEffect(() => {
     if (
@@ -275,7 +288,7 @@ export default function SellWizard({
         bookId: '',
         title: '',
         author: '',
-        categoryName: categoryOptions[0]?.categoryName || '',
+        categoryName: '',
       });
       return;
     }
@@ -290,8 +303,7 @@ export default function SellWizard({
       bookId: selectedBook.id,
       title: selectedBook.title,
       author: selectedBook.author,
-      categoryName:
-        matchingCategory?.categoryName || categoryOptions[0]?.categoryName || '',
+      categoryName: matchingCategory?.categoryName || '',
     });
   };
 
@@ -301,6 +313,9 @@ export default function SellWizard({
       if (!isEditing) {
         if (!formData.title.trim()) errs.title = 'Enter the book title.';
         if (!formData.author.trim()) errs.author = 'Enter the author name.';
+        if (!String(formData.categoryName || '').trim()) {
+          errs.categoryName = 'Please select a category.';
+        }
         if (!formData.description.trim()) {
           errs.description = 'Enter a short description (and any copy condition notes).';
         }
@@ -596,14 +611,25 @@ export default function SellWizard({
                   value={formData.categoryName}
                   onChange={(e) => updateFields({ categoryName: e.target.value })}
                   disabled={isEditing}
+                  required
                   className={styles.fieldSelect}
                 >
+                  <option
+                    value=""
+                    disabled={Boolean(formData.categoryName)}
+                    hidden={Boolean(formData.categoryName)}
+                  >
+                    Select a category
+                  </option>
                   {categoryOptions.map((cat) => (
                     <option key={cat.categoryId} value={cat.categoryName}>
                       {cat.categoryName}
                     </option>
                   ))}
                 </select>
+                {errors.categoryName && (
+                  <span className={styles.errorText}>{errors.categoryName}</span>
+                )}
               </label>
 
               <label className={styles.fieldLabel}>

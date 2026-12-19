@@ -11,6 +11,7 @@ import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useRouter } from '../../context/RouterContext';
 import { daysBetween } from '../../utils/clock';
+import { clientService } from '../../services/clientService';
 import ConfirmDialog from './ConfirmDialog';
 import StatusBadge from './StatusBadge';
 import styles from './OrderItem.module.css';
@@ -35,12 +36,13 @@ export default function RentCard({ rent, compact = false }) {
   const { navigate } = useRouter();
 
   const [renewOpen, setRenewOpen] = useState(false);
-  const [weeks, setWeeks] = useState(1);
+  const weeks = 1;
   const [paymentMethod, setPaymentMethod] = useState('Card •• 4242');
   const [busy, setBusy] = useState(false);
   const [renewError, setRenewError] = useState('');
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [softCopyBusy, setSoftCopyBusy] = useState(false);
 
   const apiStatus = rent.source === 'api' ? rent.displayStatus || rent.status : '';
   const isCancelled = apiStatus === 'Cancelled' || rent.status === 'Cancelled';
@@ -55,11 +57,13 @@ export default function RentCard({ rent, compact = false }) {
     ? apiStatus === 'Due Soon'
     : !isExpired && daysLeft <= 2 && !isPendingStart;
   const isDigital = rent.digitalOrPhysical !== 'Physical';
+  // Trust the backend flag verbatim for API rentals: it already encodes
+  // hasSoftCopy + not-cancelled + started + not-expired. Local demo rentals
+  // have no backend endpoint, so keep the date-based fallback for them only.
   const canOpenSoftCopy =
-    !isCancelled &&
-    (rent.source === 'api'
+    rent.source === 'api'
       ? Boolean(rent.canOpenSoftCopy)
-      : isDigital && !isExpired && !isPendingStart);
+      : isDigital && !isCancelled && !isExpired && !isPendingStart;
   const canCancelRent =
     rent.source === 'api' ? Boolean(rent.canCancel) && !isCancelled : isPendingStart && !isCancelled;
   const cancelDisabledReason = isCancelled
@@ -117,7 +121,9 @@ export default function RentCard({ rent, compact = false }) {
       notify(
         res.newOrder
           ? `Renewed! New Rent (${res.newRent.startDate} → ${res.newRent.endDate}) & Order ${res.newOrder.orderId} created.`
-          : `Renewed! Rental period extended to ${res.newRent.endDate}.`
+          : `Renewed by ${weeks} week${weeks > 1 ? 's' : ''}! New end date ${res.newRent.endDate} · Total $${Number(
+              res.newRent.totalPrice || 0
+            ).toFixed(2)}.`
       );
     } catch (err) {
       setRenewError(err.message || 'Renewal failed.');
@@ -148,6 +154,26 @@ export default function RentCard({ rent, compact = false }) {
     }
   };
 
+  const handleOpenSoftCopy = async () => {
+    if (!canOpenSoftCopy || softCopyBusy) return;
+    // Local (non-API) rentals have no soft-copy endpoint to verify against.
+    if (rent.source !== 'api') {
+      navigate(`/read/${encodeURIComponent(rent.listingId)}`);
+      return;
+    }
+    // Verify access against the backend first so a rejected request surfaces
+    // the backend's own message instead of silently opening the reader.
+    setSoftCopyBusy(true);
+    try {
+      await clientService.getSoftCopyAccess(rent.rentId);
+      navigate(`/read/${encodeURIComponent(rent.listingId)}`);
+    } catch (err) {
+      notify(err?.message || 'Unable to open this soft copy.', 'error');
+    } finally {
+      setSoftCopyBusy(false);
+    }
+  };
+
   return (
     <>
       <article
@@ -175,9 +201,18 @@ export default function RentCard({ rent, compact = false }) {
                 {rent.title}
                 {rent.isRenewal ? ' (Renewal Period)' : ''}
               </h3>
-              <p className={styles.author}>
-                {rent.author} · {rent.digitalOrPhysical} · {rent.providerName}
-              </p>
+              <div className={styles.metaRow}>
+                <span
+                  className={`${styles.formatTag} ${
+                    isDigital ? styles.formatSoftCopy : ''
+                  }`}
+                >
+                  {isDigital ? 'Soft copy' : 'Physical'}
+                </span>
+                <p className={styles.author}>
+                  {rent.author} · {rent.providerName}
+                </p>
+              </div>
             </div>
             <StatusBadge status={statusText} />
           </div>
@@ -218,14 +253,27 @@ export default function RentCard({ rent, compact = false }) {
         <div className={styles.rightCol}>
           <span className={styles.price}>${Number(rent.totalPrice || 0).toFixed(2)}</span>
           <div className={styles.actions}>
-            {canOpenSoftCopy && !cancelling && (
-              <Link
-                to={`/read/${encodeURIComponent(rent.listingId)}`}
+            {isDigital && !cancelling && (
+              <button
+                type="button"
+                disabled={!canOpenSoftCopy || softCopyBusy}
+                title={
+                  canOpenSoftCopy
+                    ? 'Open your soft copy'
+                    : isCancelled
+                      ? 'This rental is cancelled.'
+                      : isPendingStart
+                        ? 'Soft copy unlocks once the rental starts.'
+                        : isExpired
+                          ? 'Soft-copy access closed — renew to reopen.'
+                          : 'No soft copy is available for this rental.'
+                }
+                onClick={handleOpenSoftCopy}
                 className={styles.secondaryBtn}
               >
                 <BookOpen size={13} aria-hidden="true" />
-                <span>Open soft copy</span>
-              </Link>
+                <span>{softCopyBusy ? 'Opening…' : 'Open soft copy'}</span>
+              </button>
             )}
 
             <button
@@ -315,8 +363,12 @@ export default function RentCard({ rent, compact = false }) {
                 <p className={styles.author}>
                   {eligibility?.extendsExistingRent ? (
                     <>
-                      Extends this rental by <strong>1 week</strong> ({eligibility?.newStartDate} →{' '}
-                      {eligibility?.newEndDate}) through the BookHub backend.
+                      Extends this rental by{' '}
+                      <strong>
+                        {weeks} week{weeks > 1 ? 's' : ''}
+                      </strong>{' '}
+                      ({eligibility?.newStartDate} → {eligibility?.newEndDate}) through the BookHub
+                      backend.
                     </>
                   ) : (
                     <>
@@ -327,26 +379,9 @@ export default function RentCard({ rent, compact = false }) {
                   )}
                 </p>
 
-                {eligibility?.singleWeekOnly ? (
-                  <p className={styles.author}>
-                    1 week — ${Number(eligibility?.totalPrice || 0).toFixed(2)}
-                  </p>
-                ) : (
-                  <label className={styles.fieldLabel}>
-                    <span>Extra Weeks (${Number(rent.weeklyPrice || 0).toFixed(2)}/week)</span>
-                    <select
-                      value={weeks}
-                      onChange={(e) => setWeeks(Number(e.target.value))}
-                    >
-                      {[1, 2, 3, 4].map((w) => (
-                        <option key={w} value={w}>
-                          {w} week{w > 1 ? 's' : ''} — $
-                          {(w * Number(rent.weeklyPrice || 0)).toFixed(2)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <p className={styles.author}>
+                  1 week — ${Number(eligibility?.totalPrice || 0).toFixed(2)}
+                </p>
 
                 <label className={styles.fieldLabel}>
                   <span>Payment Method</span>

@@ -51,9 +51,9 @@
 .stepHeading {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-family: var(--font-display);
-  font-size: 1.32rem;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--area-text-primary);
 }
@@ -325,16 +325,10 @@
 }
 
 .roomInfoCard {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  align-items: start;
-}
-
-@media (min-width: 440px) {
-  .roomInfoCard {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
 }
 
 .roomInfoItem {
@@ -342,6 +336,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.roomInfoItemInline {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .roomInfoValue {
@@ -460,21 +460,10 @@
   top: 96px;
 }
 
-.summaryTitle {
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--area-text-primary);
-}
-
-.summaryList,
 .summaryBox {
   display: flex;
   flex-direction: column;
   gap: 9px;
-}
-
-.summaryBox {
   width: 100%;
   max-width: 480px;
   padding: 16px;
@@ -498,8 +487,7 @@
   text-align: right;
 }
 
-.summaryTotal,
-.summaryTotalBar {
+.summaryTotal {
   padding-top: 10px;
   border-top: 1px solid var(--area-border);
   display: flex;
@@ -510,8 +498,7 @@
   color: var(--area-text-primary);
 }
 
-.summaryTotal strong,
-.summaryTotalBar strong {
+.summaryTotal strong {
   font-family: var(--font-display);
   font-size: 1.45rem;
   color: var(--area-amber-dark);
@@ -555,10 +542,32 @@
   font-weight: 600;
 }
 
-.summaryActions {
+.summaryFooter {
+  padding-top: 12px;
+  border-top: 1px solid var(--area-border);
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.summaryFooterLabel {
+  font-size: 0.72rem;
+  color: var(--area-text-muted);
+}
+
+.summaryFooterPrice {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--area-amber-dark);
+}
+
+.summaryFooterBtns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .primaryBtn,

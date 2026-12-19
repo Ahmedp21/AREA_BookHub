@@ -1512,7 +1512,7 @@ export const accountService = {
       String(apiAccount?.email || '').trim().toLowerCase() === key;
     if (isApiSessionUser && String(rentKey).startsWith('api-rent-')) {
       const rentId = String(rentKey).slice('api-rent-'.length);
-      const updated = await clientService.renewRental(rentId);
+      const updated = await clientService.renewRental(rentId, weeks);
       let dashboard = null;
       try {
         dashboard = await this.getAccountDashboard(email);
