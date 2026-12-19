@@ -6,7 +6,6 @@ import { useRouter } from '../../context/RouterContext';
 import { readingSpacesService } from '../../services/readingSpacesService';
 import { getBookingCancellationMessage } from '../../utils/bookingCancellation';
 import { getTodayIso, offsetIso } from '../../utils/clock';
-import { readingSpacesService } from '../../services/readingSpacesService';
 import modalStyles from '../../pages/AccountHobbyPages.module.css';
 import ConfirmDialog from './ConfirmDialog';
 import StatusBadge from './StatusBadge';
@@ -307,6 +306,8 @@ export default function BookingCard({
   const [datesLoading, setDatesLoading] = useState(false);
   const [datesError, setDatesError] = useState('');
   const [rescheduleHub, setRescheduleHub] = useState(null);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState('');
   const datesRequestRef = useRef(0);
   const [hubHours, setHubHours] = useState(null);
   const [bookedHours, setBookedHours] = useState([]);
@@ -388,6 +389,12 @@ export default function BookingCard({
         setSlotsError(err?.message || 'Unable to load available times.');
         setBookedHours([]);
         setSlotsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rescheduleOpen, rescheduleListingId, form.date]);
+
   // Resolve the hub opening hours so the time pickers only offer bookable hours.
   useEffect(() => {
     if (!rescheduleOpen || !hasListingId) return undefined;
@@ -523,7 +530,6 @@ export default function BookingCard({
     }));
     setSubmitError('');
   };
-  }, [rescheduleOpen, hasListingId, booking.listingId, form.date]);
 
   const openStart = hubHours?.startHour ?? 8;
   const openEnd = hubHours?.endHour ?? 22;
@@ -537,7 +543,7 @@ export default function BookingCard({
     return options;
   }, [hasListingId, openStart, openEnd, bookedHours]);
 
-  const endHourOptions = useMemo(() => {
+  const listingEndHourOptions = useMemo(() => {
     if (!hasListingId) return [];
     const startHourNumber = Number(String(form.startTime).slice(0, 2));
     if (!Number.isInteger(startHourNumber)) return [];
@@ -586,7 +592,7 @@ export default function BookingCard({
     (availabilityLoading ||
       Boolean(availabilityError) ||
       startHourOptions.length === 0 ||
-      endHourOptions.length === 0);
+      listingEndHourOptions.length === 0);
 
   const openRescheduleModal = () => {
     if (onReschedule) {
@@ -873,7 +879,6 @@ export default function BookingCard({
                   placeholder={slotsLoading ? 'Loading times…' : 'No available times'}
                   onChange={handleStartTimeChange}
                 />
-                {!slotsError && validationErrors.startTime && freeStartHours.length > 0 && (
                 {hasListingId ? (
                   <select
                     value={form.startTime}
@@ -932,11 +937,10 @@ export default function BookingCard({
                     setSubmitError('');
                   }}
                 />
-                {!slotsError && validationErrors.endTime && endHourOptions.length > 0 && (
                 {hasListingId ? (
                   <select
                     value={form.endTime}
-                    disabled={rescheduling || availabilityLoading || endHourOptions.length === 0}
+                    disabled={rescheduling || availabilityLoading || listingEndHourOptions.length === 0}
                     onChange={(event) => {
                       setForm((prev) => ({ ...prev, endTime: event.target.value }));
                       setSubmitError('');
@@ -946,11 +950,11 @@ export default function BookingCard({
                     {availabilityLoading && (
                       <option value={form.endTime}>Loading…</option>
                     )}
-                    {!availabilityLoading && endHourOptions.length === 0 && (
+                    {!availabilityLoading && listingEndHourOptions.length === 0 && (
                       <option value={form.endTime}>No slots available</option>
                     )}
                     {!availabilityLoading &&
-                      endHourOptions.map((hour) => (
+                      listingEndHourOptions.map((hour) => (
                         <option key={hour} value={`${pad2(hour)}:00`}>
                           {formatHour(hour)}
                         </option>
@@ -1018,9 +1022,6 @@ export default function BookingCard({
               <button
                 type="submit"
                 className={modalStyles.primaryBtn}
-                disabled={
-                  rescheduling || !isFormValid || datesLoading || rescheduleDates.length === 0
-                }
                 disabled={rescheduling || !isFormValid || availabilityBlocked}
               >
                 {rescheduling ? 'Saving…' : 'Confirm'}
