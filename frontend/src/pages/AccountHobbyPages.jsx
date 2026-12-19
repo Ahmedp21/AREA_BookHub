@@ -13,6 +13,7 @@ import {
 } from '../components/account/AccountSkeleton';
 import ConfirmDialog from '../components/account/ConfirmDialog';
 import EmptyState from '../components/account/EmptyState';
+import StatusBadge from '../components/account/StatusBadge';
 import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
 import { clientService } from '../services/clientService';
@@ -501,9 +502,7 @@ export function HobbyRoomsBookingsTab({
                   >
                     <div className={styles.itemMain}>
                       <div className={styles.badges}>
-                        <span className={styles.catPill}>
-                          {tb.status || 'Confirmed'}
-                        </span>
+                        <StatusBadge status={tb.status || 'Confirmed'} />
                         <span className={styles.refPill}>{tb.bookingId}</span>
                         {tb.listingId && (
                           <span className={styles.refPill}>
@@ -550,31 +549,33 @@ export function HobbyRoomsBookingsTab({
                       <strong className={styles.price}>
                         ${Number(tb.totalPrice || 0).toFixed(2)}
                       </strong>
-                      <button
-                        type="button"
-                        disabled={!canReschedule || isBusy}
-                        title={
-                          canReschedule ? undefined : rescheduleReason || undefined
-                        }
-                        onClick={() => openReschedule(tb)}
-                        className={styles.secondaryBtn}
-                      >
-                        <RefreshCw size={14} aria-hidden="true" />
-                        <span>Reschedule</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!actionState.canModify || isBusy}
-                        title={
-                          actionState.canModify
-                            ? undefined
-                            : actionState.reason || undefined
-                        }
-                        onClick={() => setCancelTarget(tb)}
-                        className={styles.dangerBtn}
-                      >
-                        {cancelling ? 'Cancelling…' : 'Cancel'}
-                      </button>
+                      <div className={styles.itemActionsButtons}>
+                        <button
+                          type="button"
+                          disabled={!canReschedule || isBusy}
+                          title={
+                            canReschedule ? undefined : rescheduleReason || undefined
+                          }
+                          onClick={() => openReschedule(tb)}
+                          className={styles.secondaryBtn}
+                        >
+                          <RefreshCw size={14} aria-hidden="true" />
+                          <span>Reschedule</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!actionState.canModify || isBusy}
+                          title={
+                            actionState.canModify
+                              ? undefined
+                              : actionState.reason || undefined
+                          }
+                          onClick={() => setCancelTarget(tb)}
+                          className={styles.dangerBtn}
+                        >
+                          {cancelling ? 'Cancelling…' : 'Cancel'}
+                        </button>
+                      </div>
                     </div>
                   </article>
                 );

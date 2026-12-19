@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   Plus,
+  RotateCw,
   ShoppingBag,
 } from 'lucide-react';
 import {
@@ -25,6 +26,7 @@ import {
   groupRows,
   summarize,
 } from '../../components/admin/ReportsKit';
+import { PAYMENT_METHOD_OPTIONS } from '../../utils/paymentMethods';
 
 function downloadCsv(filename, headers, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -51,6 +53,7 @@ function createInitialRentForm() {
     borrowerEmail: '',
     startDate: new Date().toISOString().slice(0, 10),
     endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    paymentMethod: PAYMENT_METHOD_OPTIONS[0],
     totalPrice: 4,
   };
 }
@@ -77,10 +80,7 @@ export function BorrowingRentalsSection({
     Pending: [
       { label: 'Approve', nextStatus: 'Active' },
       { label: 'Reject', nextStatus: 'Rejected', danger: true },
-      { label: 'Return', nextStatus: 'Returned' },
     ],
-    Active: [{ label: 'Mark Returned', nextStatus: 'Returned' }],
-    Overdue: [{ label: 'Mark Returned', nextStatus: 'Returned' }],
   };
   const [rentalListings, setRentalListings] = useState(
     Array.isArray(listings) ? listings : []
@@ -154,6 +154,7 @@ export function BorrowingRentalsSection({
 
   const handleOpenDrawer = async () => {
     setFormError('');
+    setForm((prev) => ({ ...prev, paymentMethod: PAYMENT_METHOD_OPTIONS[0] }));
     setDrawerOpen(true);
     setListingsLoading(true);
     setListingsError('');
@@ -279,9 +280,25 @@ export function BorrowingRentalsSection({
           },
         ]}
         renderActions={(r) => {
-          const menuOpen =
-            statusMenu?.rentId === r.rentId;
           const isBusy = updatingRentId === r.rentId;
+
+          // Active / Overdue rentals are already approved — the only action is
+          // to mark them returned, so show a single button instead of a dropdown.
+          if (r.status === 'Active' || r.status === 'Overdue') {
+            return (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => handleUpdateStatus(r, 'Returned')}
+                className={`${styles.btnSecondary} ${styles.btnSm}`}
+              >
+                <RotateCw size={13} aria-hidden="true" />
+                <span>{isBusy ? 'Updating...' : 'Mark as Return'}</span>
+              </button>
+            );
+          }
+
+          const menuOpen = statusMenu?.rentId === r.rentId;
           const actions = actionsByStatus[r.status] || [];
           if (actions.length === 0) {
             return <span style={{ color: 'var(--text-muted)' }}>—</span>;
@@ -471,6 +488,21 @@ export function BorrowingRentalsSection({
             onChange={(e) => setForm({ ...form, endDate: e.target.value })}
             className={styles.fieldControl}
           />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>Payment Method *</span>
+          <select
+            value={form.paymentMethod}
+            onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
+            required
+            className={styles.fieldControl}
+          >
+            {PAYMENT_METHOD_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
         </label>
         {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
       </FormDrawer>

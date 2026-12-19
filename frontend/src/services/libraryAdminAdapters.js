@@ -363,6 +363,7 @@ export function toCreateWalkInRentRequest(rent) {
     borrowerEmail: String(rent.borrowerEmail || '').trim(),
     startDate: apiDate(rent.startDate),
     endDate: apiDate(rent.endDate),
+    paymentMethod: String(rent.paymentMethod || '').trim(),
   };
 }
 

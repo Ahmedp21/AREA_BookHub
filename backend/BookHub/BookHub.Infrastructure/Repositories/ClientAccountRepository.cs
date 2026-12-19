@@ -917,7 +917,7 @@ namespace BookHub.Infrastructure.Repositories
                         var days = item.EndDate.Value.DayNumber - item.StartDate.Value.DayNumber;
                         var weeks = (int)Math.Ceiling(days / 7.0);
 
-                        var weeklyPrice = listedBook.Price;
+                        var weeklyPrice = listedBook.RentPricePerWeek;
                         var rentTotal = weeklyPrice * weeks;
 
                         var rent = new Rent

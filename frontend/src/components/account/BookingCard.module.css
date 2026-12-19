@@ -232,6 +232,93 @@
   font-weight: 500;
 }
 
+.dropdown {
+  position: relative;
+}
+
+.dropdownToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+  color: var(--area-text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dropdownToggle:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.dropdownToggleOpen {
+  border-color: var(--area-border-accent);
+}
+
+.dropdownValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdownChevron {
+  flex-shrink: 0;
+  color: var(--area-text-medium);
+  transition: transform 0.16s ease;
+}
+
+.dropdownToggleOpen .dropdownChevron {
+  transform: rotate(180deg);
+}
+
+.dropdownList {
+  position: fixed;
+  z-index: 130;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 208px;
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  box-shadow: var(--area-shadow-card-hover);
+  animation: formReveal 0.12s ease-out;
+}
+
+.dropdownOption {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--area-text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dropdownOption:hover {
+  background: var(--area-bg-beige);
+}
+
+.dropdownOptionActive {
+  background: var(--area-gradient-amber);
+  color: var(--area-text-inverse);
+}
+
 .modalActions {
   margin-top: 6px;
   display: flex;

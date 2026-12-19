@@ -145,9 +145,25 @@
 
 .itemActions {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.itemActionsButtons {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+.itemActionsButtons .secondaryBtn,
+.itemActionsButtons .dangerBtn {
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.78rem;
 }
 
 .price {
@@ -155,7 +171,6 @@
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--area-amber-dark);
-  margin-right: 4px;
 }
 
 .primaryBtn,
