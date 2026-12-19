@@ -143,14 +143,66 @@ namespace BookHub.Infrastructure.Repositories
             };
         }
 
+
         public async Task<ReadingSpaceSettingsResponseDto> UpdateSettingsAsync(
             Guid readingSpaceAdminId,
             UpdateReadingSpaceSettingsRequestDto dto)
         {
             var hub = await _context.Hubs
                 .Include(h => h.ReadingSpaceHub)
-                .FirstOrDefaultAsync(h => h.HubAdminId == readingSpaceAdminId && h.ReadingSpaceHub != null)
-                ?? throw new KeyNotFoundException("Reading space hub not found for this administrator.");
+                .FirstOrDefaultAsync(h =>
+                    h.HubAdminId == readingSpaceAdminId &&
+                    h.ReadingSpaceHub != null)
+                ?? throw new KeyNotFoundException(
+                    "Reading space hub not found for this administrator.");
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+
+            // Get all confirmed bookings for today and future dates
+            var bookings = await _context.Bookings
+                .Where(b =>
+                    b.Listing.HubId == hub.HubId &&
+                    b.Date >= today &&
+                    b.status == "Confirmed")
+                .Select(b => new
+                {
+                    b.Date,
+                    b.StartTime,
+                    b.EndTime,
+                    b.BookedPlaces
+                })
+                .ToListAsync();
+
+            int maxBookedPlaces = 0;
+
+            // Calculate maximum simultaneous occupancy for each date
+            foreach (var dateGroup in bookings.GroupBy(b => b.Date))
+            {
+                var dailyBookings = dateGroup.ToList();
+
+                foreach (var booking in dailyBookings)
+                {
+                    // At this booking's start time, calculate all
+                    // bookings active at that moment.
+                    int occupiedPlaces = dailyBookings
+                        .Where(b =>
+                            b.StartTime <= booking.StartTime &&
+                            b.EndTime > booking.StartTime)
+                        .Sum(b => b.BookedPlaces);
+
+                    maxBookedPlaces = Math.Max(
+                        maxBookedPlaces,
+                        occupiedPlaces);
+                }
+            }
+
+            // Prevent capacity from being reduced below existing bookings
+            if (dto.Capacity < maxBookedPlaces)
+            {
+                throw new InvalidOperationException(
+                    $"Capacity cannot be less than {maxBookedPlaces}, " +
+                    "because this is the maximum number of simultaneously booked places.");
+            }
 
             hub.ReadingSpaceHub!.PricePerHour = dto.PricePerHour;
             hub.ReadingSpaceHub.Capacity = dto.Capacity;
@@ -164,6 +216,7 @@ namespace BookHub.Infrastructure.Repositories
                 Capacity = hub.ReadingSpaceHub.Capacity
             };
         }
+
 
         // overview 
 
