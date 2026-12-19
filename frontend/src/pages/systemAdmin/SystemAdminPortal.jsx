@@ -511,7 +511,10 @@ export default function SystemAdminPortal() {
         />
       )}
       {activeSection === 'reports' && (
-        <ReportsActivitySection activityLogs={data.oversight.activityLogs} />
+        <ReportsActivitySection
+          activityLogs={data.oversight.activityLogs}
+          dashboardData={dashboardData}
+        />
       )}
       {activeSection === 'notifications' && (
         <NotificationsSection

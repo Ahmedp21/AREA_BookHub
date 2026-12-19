@@ -1,5 +1,4 @@
-import { BookOpen, CreditCard, Trash2 } from 'lucide-react';
-import { useArea } from '../../context/AreaContext';
+import { BookOpen, CreditCard } from 'lucide-react';
 import { Link } from '../../context/RouterContext';
 import StatusBadge from './StatusBadge';
 import styles from './OrderItem.module.css';
@@ -15,19 +14,10 @@ function getInitials(title) {
 
 /**
  * Displays an ERD Order (`Purchase` with Order_Items or `Rent_Payment`), its
- * Transaction receipt, guarded "Open soft copy" link for paid digital items,
- * and deferred-commit Cancel with Undo for unpaid/unshipped orders.
+ * Transaction receipt, and guarded "Open soft copy" link for paid digital items.
  */
-export default function OrderItem({ item, onCancelOrder, compact = false }) {
-  const { scheduleUndoableAction, isPendingRemoval } = useArea();
+export default function OrderItem({ item, compact = false }) {
   const orderId = item.orderId || item.id;
-  const cancelling = isPendingRemoval(`order:${orderId}`);
-
-  const canCancel =
-    typeof item.canCancel === 'boolean'
-      ? item.canCancel
-      : item.kind === 'Purchase' &&
-        (item.status === 'Pending Payment' || item.status === 'Processing');
 
   const digitalItems = (item.items || []).filter(
     (oi) => oi.digitalOrPhysical !== 'Physical' && oi.listingId
@@ -41,7 +31,6 @@ export default function OrderItem({ item, onCancelOrder, compact = false }) {
   return (
     <article
       className={`${styles.item} ${compact ? styles.compact : ''}`}
-      style={cancelling ? { opacity: 0.62, borderStyle: 'dashed' } : undefined}
     >
       <div
         className={styles.cover}
@@ -58,13 +47,27 @@ export default function OrderItem({ item, onCancelOrder, compact = false }) {
       <div className={styles.body}>
         <div className={styles.topLine}>
           <div>
-            <h3 className={styles.title}>{item.title}</h3>
+            <h3 className={styles.title}>
+              {item.title}
+              {(item.items?.length || 0) > 1 ? ` (+${item.items.length - 1} more)` : ''}
+            </h3>
             <p className={styles.author}>
               {item.author} · {item.kind === 'Rent_Payment' ? 'Rent Transaction Receipt' : `${item.itemCount || item.items?.length || 1} Order_Item(s)`}
             </p>
           </div>
-          <StatusBadge status={cancelling ? 'cancelling...' : item.status} />
+          <StatusBadge status={item.status} />
         </div>
+
+        {(item.items?.length || 0) > 1 && (
+          <ul className={styles.itemList}>
+            {item.items.map((oi) => (
+              <li key={oi.orderItemId || `${oi.listingId}-${oi.title}`}>
+                {oi.title || `Listing #${oi.listingId}`} × {oi.quantity}
+                {Number.isFinite(Number(oi.unitPrice)) ? ` ($${Number(oi.unitPrice).toFixed(2)})` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className={styles.dateRow}>
           <span>Order_ID: {orderId}</span>
@@ -101,23 +104,6 @@ export default function OrderItem({ item, onCancelOrder, compact = false }) {
               </Link>
             ))}
 
-          {canCancel && onCancelOrder && (
-            <button
-              type="button"
-              disabled={cancelling}
-              onClick={() =>
-                scheduleUndoableAction({
-                  key: `order:${orderId}`,
-                  label: `Order ${orderId} cancelled`,
-                  commit: () => onCancelOrder(orderId),
-                })
-              }
-              className={styles.trackBtn}
-            >
-              <Trash2 size={13} aria-hidden="true" />
-              <span>{cancelling ? 'Cancelling…' : 'Cancel Order'}</span>
-            </button>
-          )}
         </div>
       </div>
     </article>

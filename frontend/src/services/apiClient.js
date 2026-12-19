@@ -130,33 +130,35 @@ export function updateStoredApiAccount(updates) {
   return account;
 }
 
-function buildErrorMessage(payload, fallback) {
-  if (!payload) return fallback;
-  if (typeof payload === 'string') return payload;
-  if (typeof payload.message === 'string' && payload.message.trim()) {
-    return payload.message;
-  }
-  if (typeof payload.errorMessage === 'string' && payload.errorMessage.trim()) {
-    return payload.errorMessage;
-  }
-  if (typeof payload.ErrorMessage === 'string' && payload.ErrorMessage.trim()) {
-    return payload.ErrorMessage;
-  }
-  if (Array.isArray(payload.errors)) {
-    const joined = payload.errors.filter(Boolean).join(' ');
-    if (joined) return joined;
-  }
-  if (payload.errors && typeof payload.errors === 'object') {
-    const joined = Object.values(payload.errors)
-      .flat()
-      .filter(Boolean)
-      .join(' ');
-    if (joined) return joined;
-  }
-  if (typeof payload.title === 'string' && payload.title.trim()) {
-    return payload.title;
+// Server-side stack traces / database errors must never reach the end user.
+const SERVER_DUMP_PATTERN =
+  /(Microsoft\.|End of stack trace|Error Number:|ClientConnectionId|Exception\b|System\.(Threading|Data|InvalidOperation|NullReference))/;
+
+function firstCleanMessage(candidates, fallback) {
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    // Skip raw exceptions/stack traces — fall back to a friendly message instead.
+    if (SERVER_DUMP_PATTERN.test(trimmed)) continue;
+    return trimmed;
   }
   return fallback;
+}
+
+function buildErrorMessage(payload, fallback) {
+  if (!payload) return fallback;
+  if (typeof payload === 'string') return firstCleanMessage([payload], fallback);
+
+  const candidates = [payload.message, payload.errorMessage, payload.ErrorMessage];
+  if (Array.isArray(payload.errors)) {
+    candidates.push(payload.errors.filter(Boolean).join(' '));
+  } else if (payload.errors && typeof payload.errors === 'object') {
+    candidates.push(Object.values(payload.errors).flat().filter(Boolean).join(' '));
+  }
+  candidates.push(payload.title);
+
+  return firstCleanMessage(candidates, fallback);
 }
 
 /**

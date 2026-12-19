@@ -17,6 +17,14 @@ import {
   StatusBadge,
 } from '../../components/admin/AdminPrimitives';
 import styles from '../../components/admin/AdminTheme.module.css';
+import {
+  DetailedReport,
+  ManagerialReport,
+  formatMoney,
+  formatNumber,
+  groupRows,
+  summarize,
+} from '../../components/admin/ReportsKit';
 import { useArea } from '../../context/AreaContext';
 import { canCancelBooking } from '../../utils/reservationCancellation.js';
 import { getPlacesFreeValidationError } from '../../utils/slotValidation.js';
@@ -1047,12 +1055,96 @@ export function HubReportsSection({ data }) {
   const { hub, bookings } = data;
   const isReadingSpace = hub.hubType === 'Reading Space';
 
+  const report = useMemo(() => {
+    const bookingValue = (b) => Number(b.totalPrice ?? 0);
+    const bookingStats = summarize(bookings.map(bookingValue));
+    const confirmed = bookings.filter((b) => b.status === 'Confirmed');
+    const confirmedStats = summarize(confirmed.map(bookingValue));
+    const rooms = [...new Set(bookings.map((b) => b.roomName).filter(Boolean))];
+
+    const amountRows = (keyFn) =>
+      [...groupRows(bookings, keyFn).entries()].map(([dimension, rows]) => {
+        const v = summarize(rows.map(bookingValue));
+        return { dimension, count: rows.length, revenue: v.sum, avgValue: v.avg };
+      });
+
+    const amountColumns = (dimensionHeader) => [
+      { key: 'dimension', header: dimensionHeader, sortValue: (r) => r.dimension },
+      { key: 'count', header: 'Bookings', align: 'right', sortValue: (r) => r.count },
+      {
+        key: 'revenue',
+        header: 'Revenue',
+        align: 'right',
+        render: (r) => formatMoney(r.revenue),
+        sortValue: (r) => r.revenue,
+      },
+      {
+        key: 'avgValue',
+        header: 'Avg Value',
+        align: 'right',
+        render: (r) => formatMoney(r.avgValue),
+        sortValue: (r) => r.avgValue,
+      },
+    ];
+
+    return {
+      managerial: [
+        {
+          title: 'Bookings Statistics',
+          subtitle: 'Overall booking volume, confirmations and value range for this hub.',
+          items: [
+            { label: 'Total Bookings', value: formatNumber(bookings.length) },
+            { label: 'Confirmed', value: formatNumber(confirmed.length) },
+            { label: 'Total Revenue', value: formatMoney(bookingStats.sum) },
+            { label: 'Avg Booking Value', value: formatMoney(bookingStats.avg) },
+            { label: 'Min Booking Value', value: formatMoney(bookingStats.min) },
+            { label: 'Max Booking Value', value: formatMoney(bookingStats.max) },
+          ],
+        },
+        {
+          title: 'Revenue Statistics',
+          subtitle: 'Confirmed revenue and per-room distribution.',
+          items: [
+            { label: 'Confirmed Revenue', value: formatMoney(confirmedStats.sum) },
+            { label: 'Rooms / Spaces', value: formatNumber(rooms.length) },
+            {
+              label: 'Avg Revenue / Room',
+              value: formatMoney(rooms.length ? confirmedStats.sum / rooms.length : 0),
+            },
+            {
+              label: 'Avg Bookings / Room',
+              value: formatNumber(rooms.length ? bookings.length / rooms.length : 0, 1),
+            },
+            { label: 'Highest Booking', value: formatMoney(bookingStats.max) },
+            { label: 'Lowest Booking', value: formatMoney(bookingStats.min) },
+          ],
+        },
+      ],
+      detailed: [
+        {
+          title: 'Bookings Report',
+          groups: [
+            {
+              id: 'room',
+              label: 'Room / Space',
+              caption: 'Bookings grouped by room or space — choose “Sort by” to order rows.',
+              columns: amountColumns('Room / Space'),
+              rows: amountRows((b) => b.roomName || 'Unassigned'),
+              rowKey: (r) => r.dimension,
+            },
+          ],
+        },
+      ],
+    };
+  }, [hub, bookings]);
+
   return (
     <div className={styles.pageStack}>
       <div>
-        <h1 className={styles.pageTitle}>Hub Reports</h1>
+        <h1 className={styles.pageTitle}>Hub Reports &amp; Statistics</h1>
         <p className={styles.pageSub}>
-          Export booking schedules and revenue summaries for <strong>{hub.hubName}</strong>.
+          Managerial and detailed statistical reports for <strong>{hub.hubName}</strong>,
+          plus booking and revenue CSV exports.
         </p>
       </div>
 
@@ -1126,6 +1218,19 @@ export function HubReportsSection({ data }) {
           </button>
         </article>
       </div>
+
+      {report.managerial.map((m) => (
+        <ManagerialReport
+          key={m.title}
+          title={m.title}
+          subtitle={m.subtitle}
+          items={m.items}
+        />
+      ))}
+
+      {report.detailed.map((d) => (
+        <DetailedReport key={d.title} title={d.title} groups={d.groups} />
+      ))}
     </div>
   );
 }

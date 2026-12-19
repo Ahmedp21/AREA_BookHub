@@ -186,7 +186,7 @@ export function ChartCard({
         y,
         xPct: ((idx + 0.5) / Math.max(1, data.length)) * 100,
         yPct: (y / svgH) * 100,
-        name: item.name,
+        name: item.tooltipLabel || item.name,
         val,
       };
     });
