@@ -19,6 +19,8 @@ namespace BookHub.Core.DTOs.Books
         public bool RentCapability { get; set; }
         public decimal RentPricePerWeek { get; set; }
 
+        public string Phone { get; set; } = null!;
+
         // for library 
         public List<string>? Locations { get; set; }
 

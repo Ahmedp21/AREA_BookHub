@@ -48,7 +48,8 @@ namespace BookHub.Core.Services
                                     .Select(loc => loc.LibraryLocation1)
                                     .ToList()
                                 : null,
-
+                    Phone = l.Provider?.Library?.Phone ?? 
+                    l.Provider?.Client?.ClientNavigation?.PhoneNumber ?? string.Empty,
                     Street = l.Provider?.Library == null ? l.Provider?.Client?.ClientNavigation.Street : null,
                     City = l.Provider?.Library == null ? l.Provider?.Client?.ClientNavigation.City : null
                 })
