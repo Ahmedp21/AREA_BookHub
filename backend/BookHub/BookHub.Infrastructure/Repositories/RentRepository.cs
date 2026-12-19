@@ -165,6 +165,7 @@ namespace BookHub.Infrastructure.Repositories
                 ClientId = client.ClientId,
                 StartDate = dto.StartDate,
                 EndDate = dto.EndDate,
+                WeeklyPrice = listing.RentPricePerWeek,
                 TotalPrice = totalPrice,
                 Status = "Active",
                 PaymentMethod = dto.PaymentMethod

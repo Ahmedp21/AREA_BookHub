@@ -27,6 +27,7 @@ import {
   summarize,
 } from '../../components/admin/ReportsKit';
 import { PAYMENT_METHOD_OPTIONS } from '../../utils/paymentMethods';
+import { getTodayIso, offsetIso } from '../../utils/clock';
 
 function downloadCsv(filename, headers, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -51,11 +52,22 @@ function createInitialRentForm() {
     listingId: '',
     borrowerName: '',
     borrowerEmail: '',
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    startDate: getTodayIso(),
+    weeks: '1',
     paymentMethod: PAYMENT_METHOD_OPTIONS[0],
     totalPrice: 4,
   };
+}
+
+function getDurationValidationError(weeksValue) {
+  const raw = String(weeksValue ?? '').trim();
+  if (!raw) return 'Rental duration is required.';
+  if (!/^\d+$/.test(raw)) return 'Rental duration must be a whole number of weeks.';
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 1) {
+    return 'Rental duration must be at least 1 week.';
+  }
+  return '';
 }
 
 export function BorrowingRentalsSection({
@@ -91,10 +103,20 @@ export function BorrowingRentalsSection({
       listing.listingId && listing.rentCapability && listing.quantity > 0
   );
   const [form, setForm] = useState(createInitialRentForm);
+  const durationError = getDurationValidationError(form.weeks);
+  const computedEndDate =
+    !durationError && form.startDate
+      ? offsetIso(Number(form.weeks) * 7, form.startDate)
+      : '';
 
   const filtered = useMemo(() => {
     return (Array.isArray(rents) ? rents : []).filter((r) => {
-      if (statusFilter !== 'All' && r.status !== statusFilter) return false;
+      if (
+        statusFilter !== 'All' &&
+        String(r.status || '').toLowerCase() !== statusFilter.toLowerCase()
+      ) {
+        return false;
+      }
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         return [r.bookTitle, r.listingId, r.borrowerName, r.borrowerEmail].some(
@@ -131,18 +153,25 @@ export function BorrowingRentalsSection({
       setFormError('Borrower name and email are required.');
       return;
     }
-    if (!form.startDate || !form.endDate) {
-      setFormError('Start_Date and End_Date are required.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.borrowerEmail.trim())) {
+      setFormError('Enter a valid borrower email address.');
       return;
     }
-    if (form.endDate <= form.startDate) {
-      setFormError('End_Date must be after Start_Date.');
+    if (!form.startDate) {
+      setFormError('Start_Date is required.');
+      return;
+    }
+    if (durationError || !computedEndDate) {
+      setFormError(durationError || 'Enter a valid rental duration.');
       return;
     }
     setFormError('');
     setSubmitting(true);
     try {
-      await onCreateRent(form);
+      await onCreateRent({
+        ...form,
+        endDate: computedEndDate,
+      });
       setForm(createInitialRentForm());
       setDrawerOpen(false);
     } catch (err) {
@@ -154,7 +183,11 @@ export function BorrowingRentalsSection({
 
   const handleOpenDrawer = async () => {
     setFormError('');
-    setForm((prev) => ({ ...prev, paymentMethod: PAYMENT_METHOD_OPTIONS[0] }));
+    setForm((prev) => ({
+      ...prev,
+      weeks: '1',
+      paymentMethod: PAYMENT_METHOD_OPTIONS[0],
+    }));
     setDrawerOpen(true);
     setListingsLoading(true);
     setListingsError('');
@@ -232,6 +265,7 @@ export function BorrowingRentalsSection({
               { value: 'Active', label: 'Active' },
               { value: 'Overdue', label: 'Overdue' },
               { value: 'Returned', label: 'Returned' },
+              { value: 'Cancelled', label: 'Cancelled' },
               { value: 'Rejected', label: 'Rejected' },
             ],
           },
@@ -399,7 +433,7 @@ export function BorrowingRentalsSection({
             <button
               type="button"
               onClick={handleCreate}
-              disabled={submitting}
+              disabled={submitting || Boolean(durationError)}
               className={styles.btnPrimary}
             >
               {submitting ? 'Submitting...' : 'Confirm Rent'}
@@ -481,13 +515,27 @@ export function BorrowingRentalsSection({
           />
         </label>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>End_Date</span>
+          <span className={styles.fieldLabel}>Rental Duration (weeks) *</span>
           <input
-            type="date"
-            value={form.endDate}
-            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+            type="number"
+            min={1}
+            step={1}
+            value={form.weeks}
+            onChange={(e) => setForm({ ...form, weeks: e.target.value })}
+            required
             className={styles.fieldControl}
           />
+          {durationError ? (
+            <span className={styles.fieldError} role="alert">
+              {durationError}
+            </span>
+          ) : (
+            computedEndDate && (
+              <small style={{ color: 'var(--text-muted)' }}>
+                Ends on {computedEndDate}
+              </small>
+            )
+          )}
         </label>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Payment Method *</span>
