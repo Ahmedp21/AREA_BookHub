@@ -42,7 +42,15 @@ namespace BookHub.Core.Services
                     Price = l.Price,
                     Quantity = l.Quantity,
                     RentCapability = l.RentCapability,
-                    RentPricePerWeek = l.RentPricePerWeek
+                    RentPricePerWeek = l.RentPricePerWeek,
+                    Locations = l.Provider?.Library != null
+                                ? l.Provider.Library.LibraryLocations
+                                    .Select(loc => loc.LibraryLocation1)
+                                    .ToList()
+                                : null,
+
+                    Street = l.Provider?.Library == null ? l.Provider?.Client?.ClientNavigation.Street : null,
+                    City = l.Provider?.Library == null ? l.Provider?.Client?.ClientNavigation.City : null
                 })
                 .ToList();
 

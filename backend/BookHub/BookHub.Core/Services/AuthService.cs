@@ -83,10 +83,12 @@ namespace BookHub.Core.Services
             {
                 Id = Guid.NewGuid(),
                 UserName = dto.Email,
-                Email = dto.Email,
+                Email = dto.Email,  
                 PhoneNumber = dto.Phone,
                 Fname = fname,
                 Lname = lname,
+                Street = dto.Street,
+                City = dto.City,
                 AccountStatus = "Active",
                 RegistrationDate = DateTime.UtcNow
             };

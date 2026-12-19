@@ -50,10 +50,10 @@ namespace BookHub.Core.Services
                 .Where(b => b.status != "Cancelled")
                 .ToList();
 
-            for (int hour = 8; hour <= 24; hour++)
+            for (int hour = 8; hour < 23; hour++)
             {
                 var slotStart = new TimeOnly(hour, 0);
-                var slotEnd = new TimeOnly(hour + 1, 0);
+                var slotEnd = hour == 23 ? new TimeOnly(23, 59, 59) : new TimeOnly(hour + 1, 0);
 
                 var usedPlaces = activeBookings
                     .Where(b => b.StartTime < slotEnd && b.EndTime > slotStart)

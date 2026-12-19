@@ -28,6 +28,8 @@ namespace BookHub.Core.DTOs.Auth
         [Compare(nameof(Password) , ErrorMessage ="Passwords do not match.")]
         public string ConfirmPassword { get; set; } = null!;
 
+        public string Street { get; set; } = null!;
+        public string City { get; set; } = null!;
         public string? Phone { get; set; } 
         public string? VenueName { get; set; }
         public List<string>? Locations { get; set; } = new(); public string? OpeningHours { get; set; }
