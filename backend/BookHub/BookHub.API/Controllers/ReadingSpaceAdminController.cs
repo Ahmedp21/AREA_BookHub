@@ -174,9 +174,10 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
+
         public async Task<IActionResult> UpdateSettings(
-            [FromBody] UpdateReadingSpaceSettingsRequestDto dto,
-            [FromQuery] Guid? adminId = null)
+        [FromBody] UpdateReadingSpaceSettingsRequestDto dto,
+        [FromQuery] Guid? adminId = null)
         {
             try
             {
@@ -192,7 +193,23 @@ namespace BookHub.API.Controllers
             {
                 return NotFound(new { message = ex.Message });
             }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (Exception)
+            {
+                return StatusCode(500, new
+                {
+                    message = "An unexpected error occurred while updating reading space settings."
+                });
+            }
         }
+
 
         // overview 
 
