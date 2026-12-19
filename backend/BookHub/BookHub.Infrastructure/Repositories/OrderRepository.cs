@@ -91,24 +91,31 @@ namespace BookHub.Infrastructure.Repositories
 
             await _context.SaveChangesAsync();
             return MapToDto(order);
-        }        
+        }
 
         public async Task<List<OrderResponseDto>> GetAllOrdersAsync(Guid libraryAdminId)
         {
             var libraryId = await GetLibraryIdAsync(libraryAdminId);
 
+            var orderIds = await _context.Database
+                .SqlQuery<int>($"EXEC sp_GetLibraryOrders @LibraryId = {libraryId}")
+                .ToListAsync();
+
+            if (orderIds.Count == 0)
+                return new List<OrderResponseDto>();
+
             var orders = await _context.Orders
-                            .AsNoTracking()
-                            .Where(o => o.OrderItems.Any(oi => oi.ListedBook.ProviderId == libraryId))
-                            .Include(o => o.Client)
-                                .ThenInclude(c => c.ClientNavigation)
-                            .Include(o => o.Transaction)
-                            .Include(o => o.OrderItems.Where(oi => oi.ListedBook.ProviderId == libraryId))
-                                .ThenInclude(oi => oi.ListedBook)
-                                    .ThenInclude(lb => lb.Book)
-                            .OrderByDescending(o => o.Transaction != null ? o.Transaction.Datetime : DateTime.MinValue)
-                            .ThenByDescending(o => o.OrderId)
-                            .ToListAsync();
+                .AsNoTracking()
+                .Where(o => orderIds.Contains(o.OrderId))
+                .Include(o => o.Client)
+                    .ThenInclude(c => c.ClientNavigation)
+                .Include(o => o.Transaction)
+                .Include(o => o.OrderItems.Where(oi => oi.ListedBook.ProviderId == libraryId))
+                    .ThenInclude(oi => oi.ListedBook)
+                        .ThenInclude(lb => lb.Book)
+                .OrderByDescending(o => o.Transaction != null ? o.Transaction.Datetime : DateTime.MinValue)
+                .ThenByDescending(o => o.OrderId)
+                .ToListAsync();
 
             return orders.Select(MapToDto).ToList();
         }

@@ -19,9 +19,19 @@ namespace BookHub.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<List<Book>> GetAllBooksAsync(string? search = null, string? category = null, string? tab = null)
+        public async Task<List<Book>> GetAllBooksAsync()
         {
-            var query = _context.Books
+            var bookIds = await _context.Books
+                .FromSqlRaw("EXEC sp_GetAllBooks")
+                .AsNoTracking()
+                .Select(b => b.BookId)
+                .ToListAsync();
+
+            if (bookIds.Count == 0)
+                return new List<Book>();
+
+            return await _context.Books
+                .Where(b => bookIds.Contains(b.BookId))
                 .Include(b => b.Categories)
                 .Include(b => b.ListedBooks)
                     .ThenInclude(l => l.Provider)
@@ -30,45 +40,7 @@ namespace BookHub.Infrastructure.Repositories
                     .ThenInclude(l => l.Provider)
                         .ThenInclude(p => p.Client)
                             .ThenInclude(c => c!.ClientNavigation)
-                .AsQueryable();
-
-            // filters the search by the titles , authors , categories
-
-            if(!String.IsNullOrWhiteSpace(search))
-            {
-                var term = search.Trim().ToLower();
-
-                query = query.Where(b =>
-                    b.Title.ToLower().Contains(term) ||
-                    b.Author.ToLower().Contains(term) ||
-                    b.Categories.Any(c => c.CategoryName.ToLower().Contains(term)));
-            }
-
-            if(!String.IsNullOrWhiteSpace(category) && !(category == "All"))
-            {
-                var cat = category.Trim().ToLower();
-                query = query.Where(b => b.Categories.Any(c => c.CategoryName.ToLower() == cat));
-            }
-
-            if(!String.IsNullOrWhiteSpace(tab))
-            {
-                switch(tab.Trim().ToLower())
-                {
-                    case "read":
-                        query = query.Where(b => !String.IsNullOrEmpty(b.Url) || b.DigitalOrPhysical.ToLower() != "physical");
-                        break;
-
-                    case "buy":
-                        query = query.Where(b => b.ListedBooks.Any(l => l.Quantity > 0 && l.Price > 0));
-                        break;
-
-                    case "borrow":
-                        query = query.Where(b => b.ListedBooks.Any(l => l.Quantity > 0 && l.RentCapability));
-                        break;
-                }
-            }
-
-            return await query.ToListAsync();
+                .ToListAsync();
         }
 
         public async Task<Book?> GetBookByIdAsync(int bookId)

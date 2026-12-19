@@ -166,7 +166,8 @@ namespace BookHub.Infrastructure.Repositories
                 StartDate = dto.StartDate,
                 EndDate = dto.EndDate,
                 TotalPrice = totalPrice,
-                Status = "Active"
+                Status = "Active",
+                PaymentMethod = dto.PaymentMethod
             };
 
             listing.Quantity -= 1;
