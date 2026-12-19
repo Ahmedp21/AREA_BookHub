@@ -831,6 +831,7 @@ namespace BookHub.Infrastructure.Repositories
 
             var listedBookIds = dto.Items.Select(i => i.ListedBookId).Distinct().ToList();
             var listedBooks = await _context.ListedBooks
+                .Include(lb => lb.Book)
                 .Where(lb => listedBookIds.Contains(lb.ListedBookId))
                 .ToDictionaryAsync(lb => lb.ListedBookId);
 
@@ -927,7 +928,7 @@ namespace BookHub.Infrastructure.Repositories
                             EndDate = item.EndDate.Value,
                             WeeklyPrice = weeklyPrice,
                             TotalPrice = rentTotal,
-                            Status = "Pending",
+                            Status = listedBook.Book.DigitalOrPhysical == "Physical" ? "Pending" : "Active",
                             PaymentMethod = dto.PaymentMethod
                         };
 
