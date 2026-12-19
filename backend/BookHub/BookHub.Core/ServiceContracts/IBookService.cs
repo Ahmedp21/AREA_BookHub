@@ -9,9 +9,7 @@ namespace BookHub.Core.ServiceContracts
 {
     public interface IBookService
     {
-        Task<List<BookResponseDto>> GetAllBookAsync(string? search = null,
-            string? category = null,
-            string? tab = null);
+        Task<List<BookResponseDto>> GetAllBookAsync();
 
         Task<BookResponseDto?> GetBookByIdAsync(int bookId);
     }

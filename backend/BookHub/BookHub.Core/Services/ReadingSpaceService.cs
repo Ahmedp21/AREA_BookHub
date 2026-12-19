@@ -50,7 +50,7 @@ namespace BookHub.Core.Services
                 .Where(b => b.status != "Cancelled")
                 .ToList();
 
-            for (int hour = 8; hour <= 22; hour++)
+            for (int hour = 8; hour <= 24; hour++)
             {
                 var slotStart = new TimeOnly(hour, 0);
                 var slotEnd = new TimeOnly(hour + 1, 0);

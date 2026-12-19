@@ -24,12 +24,9 @@ namespace BookHub.API.Controllers
         [ProducesResponseType(typeof(List<BookResponseDto>) , StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetAllBooks(
-            [FromQuery] string? search,
-            [FromQuery] string? category,
-            [FromQuery] string? tab
             )
         {
-            var books = await _bookService.GetAllBookAsync(search, category, tab);
+            var books = await _bookService.GetAllBookAsync();
             if(books == null)
             {
                 return NotFound(new { message = "There are not exist any Books in the store" });

@@ -544,14 +544,12 @@ export default function TableBookingForm({
             <span>Payment Method</span>
             <strong>{confirmedRecord.paymentMethod || paymentMethod}</strong>
           </div>
-          <div className={styles.summaryRow}>
-            <span>Transaction</span>
-            <strong>
-              {confirmedRecord.transactionRecorded
-                ? `Recorded (Order #${confirmedRecord.orderId})`
-                : 'Pending backend Order/Transaction link'}
-            </strong>
-          </div>
+          {confirmedRecord.transactionRecorded && (
+            <div className={styles.summaryRow}>
+              <span>Transaction</span>
+              <strong>{`Recorded (Order #${confirmedRecord.orderId})`}</strong>
+            </div>
+          )}
           <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
             <span>Total Price</span>
             <strong>${Number(confirmedRecord.totalPrice).toFixed(2)}</strong>

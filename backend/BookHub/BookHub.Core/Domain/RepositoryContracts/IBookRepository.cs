@@ -12,9 +12,7 @@ namespace BookHub.Core.Domain.RepositoryContracts
         // search for the search engine by (books , authors , category) 
         // category for if the user select specifice category like (fiction , science)
         // mode >>> read online , buy book , borrow & reserve
-        Task<List<Book>> GetAllBooksAsync(string? search = null,
-            string? category = null,
-            string? tab = null);
+        Task<List<Book>> GetAllBooksAsync();
 
         Task<Book?> GetBookByIdAsync(int bookId);
     }

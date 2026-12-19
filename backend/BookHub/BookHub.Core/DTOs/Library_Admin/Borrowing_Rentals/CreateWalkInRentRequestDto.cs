@@ -24,5 +24,8 @@ namespace BookHub.Core.DTOs.Library_Admin.Borrowing_Rentals
 
         [Required(ErrorMessage = "End date is required.")]
         public DateOnly EndDate { get; set; }
+
+        [Required]
+        public string PaymentMethod { get; set; } = null!;
     }
 }

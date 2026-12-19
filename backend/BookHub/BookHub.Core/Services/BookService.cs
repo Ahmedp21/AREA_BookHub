@@ -18,9 +18,9 @@ namespace BookHub.Core.Services
         {
             _bookRepository = bookRepository;
         }
-        public async Task<List<BookResponseDto>> GetAllBookAsync(string? search = null, string? category = null, string? tab = null)
+        public async Task<List<BookResponseDto>> GetAllBookAsync()
         {
-            var books = await _bookRepository.GetAllBooksAsync(search, category, tab);
+            var books = await _bookRepository.GetAllBooksAsync();
             return books.Select(MapToDto).ToList();
         }
         public async Task<BookResponseDto?> GetBookByIdAsync(int bookId)

@@ -83,6 +83,7 @@ function adaptBooking(booking) {
     id: bookingId,
     bookingId,
     referenceId: bookingId,
+    listingId: Number(field(booking, 'listingId') || 0),
     hubName: String(field(booking, 'hubName') || ''),
     roomName: String(field(booking, 'roomName') || ''),
     status: String(field(booking, 'status') || 'Confirmed'),

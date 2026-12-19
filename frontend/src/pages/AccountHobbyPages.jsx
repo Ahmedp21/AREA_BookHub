@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -16,6 +16,7 @@ import EmptyState from '../components/account/EmptyState';
 import StatusBadge from '../components/account/StatusBadge';
 import { useArea } from '../context/AreaContext';
 import { useHobby } from '../context/HobbyContext';
+import { formatHour } from '../data/catalog';
 import { clientService } from '../services/clientService';
 import { hobbyService } from '../services/hobbyService';
 import { getBookingCancellationMessage } from '../utils/bookingCancellation';
@@ -231,6 +232,14 @@ export function HobbyRoomsBookingsTab({
   const [rescheduleDates, setRescheduleDates] = useState([]);
   const [rescheduleDatesLoading, setRescheduleDatesLoading] = useState(false);
   const [rescheduleError, setRescheduleError] = useState('');
+  const [rescheduleListingId, setRescheduleListingId] = useState('');
+  const [rescheduleSlots, setRescheduleSlots] = useState({
+    loading: false,
+    slotHours: [],
+    fullHours: [],
+    isClosed: false,
+    error: '',
+  });
   const rescheduleRequestRef = useRef(0);
 
   const currentBookings = bookingsOverride ?? tableBookings;
@@ -320,6 +329,8 @@ export function HobbyRoomsBookingsTab({
     setRescheduleDates([]);
     setRescheduleDatesLoading(true);
     setRescheduleError('');
+    setRescheduleListingId(details?.listingId ? String(details.listingId) : '');
+    setRescheduleSlots({ loading: false, slotHours: [], fullHours: [], isClosed: false, error: '' });
     setRescheduleForm({
       date: '',
       startTime: toTimeInput(booking.startTime, booking.startHour),
@@ -341,6 +352,128 @@ export function HobbyRoomsBookingsTab({
       setRescheduleDatesLoading(false);
     });
   };
+
+  // Load the reserved hours for the chosen date so the time pickers only offer
+  // free slots (a hobby room is reserved as a whole, so reserved hours are full).
+  useEffect(() => {
+    if (!rescheduleTarget || !rescheduleListingId || !rescheduleForm.date) {
+      return undefined;
+    }
+    let cancelled = false;
+    setRescheduleSlots({
+      loading: true,
+      slotHours: [],
+      fullHours: [],
+      isClosed: false,
+      error: '',
+    });
+    hobbyService
+      .getAvailabilitySnapshot({
+        listingId: rescheduleListingId,
+        date: rescheduleForm.date,
+        startHour: Number(rescheduleTarget.startHour || 0),
+        durationHours: Math.max(1, Number(rescheduleTarget.durationHours) || 1),
+      })
+      .then((snapshot) => {
+        if (cancelled) return;
+        setRescheduleSlots({
+          loading: false,
+          slotHours: Array.isArray(snapshot?.slotHours) ? snapshot.slotHours : [],
+          fullHours: Array.isArray(snapshot?.fullHours) ? snapshot.fullHours : [],
+          isClosed: Boolean(snapshot?.isClosed),
+          error: '',
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRescheduleSlots({
+          loading: false,
+          slotHours: [],
+          fullHours: [],
+          isClosed: false,
+          error: err?.message || 'Unable to load availability for this date.',
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rescheduleTarget, rescheduleListingId, rescheduleForm.date]);
+
+  const hobbyHasAvailability = Boolean(rescheduleListingId);
+  const hobbySlotHours = rescheduleSlots.slotHours;
+  const hobbyFullHours = rescheduleSlots.fullHours;
+  const hobbyOpenEnd = hobbySlotHours.length
+    ? hobbySlotHours[hobbySlotHours.length - 1] + 1
+    : 0;
+
+  const hobbyStartOptions = useMemo(() => {
+    if (!hobbyHasAvailability || rescheduleSlots.loading) return [];
+    return hobbySlotHours.filter((hour) => !hobbyFullHours.includes(hour));
+  }, [hobbyHasAvailability, rescheduleSlots.loading, hobbySlotHours, hobbyFullHours]);
+
+  const hobbyEndOptions = useMemo(() => {
+    if (!hobbyHasAvailability || rescheduleSlots.loading) return [];
+    const startHourNumber = Number(String(rescheduleForm.startTime).slice(0, 2));
+    if (!Number.isInteger(startHourNumber)) return [];
+    const options = [];
+    for (let hour = startHourNumber + 1; hour <= hobbyOpenEnd; hour += 1) {
+      if (!hobbySlotHours.includes(hour - 1) || hobbyFullHours.includes(hour - 1)) break;
+      options.push(hour);
+    }
+    return options;
+  }, [
+    hobbyHasAvailability,
+    rescheduleSlots.loading,
+    hobbySlotHours,
+    hobbyFullHours,
+    hobbyOpenEnd,
+    rescheduleForm.startTime,
+  ]);
+
+  // Keep the selected times inside the available set once availability is known.
+  useEffect(() => {
+    if (!rescheduleTarget || !hobbyHasAvailability) return;
+    if (rescheduleSlots.loading || rescheduleSlots.error) return;
+    if (hobbyStartOptions.length === 0) return;
+    const startHourNumber = Number(String(rescheduleForm.startTime).slice(0, 2));
+    const validStart = hobbyStartOptions.includes(startHourNumber)
+      ? startHourNumber
+      : hobbyStartOptions[0];
+    const endOptions = [];
+    for (let hour = validStart + 1; hour <= hobbyOpenEnd; hour += 1) {
+      if (!hobbySlotHours.includes(hour - 1) || hobbyFullHours.includes(hour - 1)) break;
+      endOptions.push(hour);
+    }
+    const endHourNumber = Number(String(rescheduleForm.endTime).slice(0, 2));
+    const validEnd = endOptions.includes(endHourNumber) ? endHourNumber : endOptions[0];
+    const nextStart = `${pad2(validStart)}:00`;
+    const nextEnd = validEnd != null ? `${pad2(validEnd)}:00` : rescheduleForm.endTime;
+    if (nextStart !== rescheduleForm.startTime || nextEnd !== rescheduleForm.endTime) {
+      setRescheduleForm((prev) => ({
+        ...prev,
+        startTime: nextStart,
+        endTime: nextEnd,
+      }));
+    }
+  }, [
+    rescheduleTarget,
+    hobbyHasAvailability,
+    rescheduleSlots.loading,
+    rescheduleSlots.error,
+    hobbyStartOptions,
+    hobbyOpenEnd,
+    hobbySlotHours,
+    hobbyFullHours,
+    rescheduleForm.startTime,
+    rescheduleForm.endTime,
+  ]);
+
+  const hobbyAvailabilityBlocked =
+    hobbyHasAvailability &&
+    (rescheduleSlots.loading ||
+      Boolean(rescheduleSlots.error) ||
+      hobbyStartOptions.length === 0 ||
+      hobbyEndOptions.length === 0);
 
   const handleRescheduleSubmit = async (event) => {
     event.preventDefault();
@@ -658,31 +791,85 @@ export function HobbyRoomsBookingsTab({
               </label>
               <label className={styles.field}>
                 <span>Start time</span>
-                <input
-                  type="time"
-                  value={rescheduleForm.startTime}
-                  onChange={(event) =>
-                    setRescheduleForm((prev) => ({
-                      ...prev,
-                      startTime: event.target.value,
-                    }))
-                  }
-                  required
-                />
+                {hobbyHasAvailability ? (
+                  <select
+                    value={rescheduleForm.startTime}
+                    disabled={rescheduleSlots.loading || hobbyStartOptions.length === 0}
+                    onChange={(event) =>
+                      setRescheduleForm((prev) => ({
+                        ...prev,
+                        startTime: event.target.value,
+                      }))
+                    }
+                    required
+                  >
+                    {rescheduleSlots.loading && (
+                      <option value={rescheduleForm.startTime}>Loading…</option>
+                    )}
+                    {!rescheduleSlots.loading && hobbyStartOptions.length === 0 && (
+                      <option value={rescheduleForm.startTime}>No slots available</option>
+                    )}
+                    {!rescheduleSlots.loading &&
+                      hobbyStartOptions.map((hour) => (
+                        <option key={hour} value={`${pad2(hour)}:00`}>
+                          {formatHour(hour)}
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <input
+                    type="time"
+                    value={rescheduleForm.startTime}
+                    onChange={(event) =>
+                      setRescheduleForm((prev) => ({
+                        ...prev,
+                        startTime: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                )}
               </label>
               <label className={styles.field}>
                 <span>End time</span>
-                <input
-                  type="time"
-                  value={rescheduleForm.endTime}
-                  onChange={(event) =>
-                    setRescheduleForm((prev) => ({
-                      ...prev,
-                      endTime: event.target.value,
-                    }))
-                  }
-                  required
-                />
+                {hobbyHasAvailability ? (
+                  <select
+                    value={rescheduleForm.endTime}
+                    disabled={rescheduleSlots.loading || hobbyEndOptions.length === 0}
+                    onChange={(event) =>
+                      setRescheduleForm((prev) => ({
+                        ...prev,
+                        endTime: event.target.value,
+                      }))
+                    }
+                    required
+                  >
+                    {rescheduleSlots.loading && (
+                      <option value={rescheduleForm.endTime}>Loading…</option>
+                    )}
+                    {!rescheduleSlots.loading && hobbyEndOptions.length === 0 && (
+                      <option value={rescheduleForm.endTime}>No slots available</option>
+                    )}
+                    {!rescheduleSlots.loading &&
+                      hobbyEndOptions.map((hour) => (
+                        <option key={hour} value={`${pad2(hour)}:00`}>
+                          {formatHour(hour)}
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <input
+                    type="time"
+                    value={rescheduleForm.endTime}
+                    onChange={(event) =>
+                      setRescheduleForm((prev) => ({
+                        ...prev,
+                        endTime: event.target.value,
+                      }))
+                    }
+                    required
+                  />
+                )}
               </label>
             </div>
             {rescheduleDatesLoading && (
@@ -695,6 +882,24 @@ export function HobbyRoomsBookingsTab({
                 No available dates were provided by the backend for this room.
               </p>
             )}
+            {hobbyHasAvailability && rescheduleSlots.loading && (
+              <p className={styles.modalSubtitle} aria-live="polite">
+                Loading available slots…
+              </p>
+            )}
+            {hobbyHasAvailability && !rescheduleSlots.loading && rescheduleSlots.error && (
+              <p className={styles.modalError} role="alert">
+                {rescheduleSlots.error}
+              </p>
+            )}
+            {hobbyHasAvailability &&
+              !rescheduleSlots.loading &&
+              !rescheduleSlots.error &&
+              hobbyStartOptions.length === 0 && (
+                <p className={styles.modalError} role="alert">
+                  No available time slots for the selected date.
+                </p>
+              )}
             {rescheduleError && (
               <p className={styles.modalError} role="alert">
                 {rescheduleError}
@@ -713,7 +918,9 @@ export function HobbyRoomsBookingsTab({
                 type="submit"
                 className={styles.primaryBtn}
                 disabled={
-                  Boolean(busyId) || rescheduleDates.length === 0
+                  Boolean(busyId) ||
+                  rescheduleDates.length === 0 ||
+                  hobbyAvailabilityBlocked
                 }
               >
                 {busyId === rescheduleTarget.bookingId

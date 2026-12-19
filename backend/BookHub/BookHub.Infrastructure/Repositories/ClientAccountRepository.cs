@@ -700,36 +700,29 @@ namespace BookHub.Infrastructure.Repositories
 
         public async Task<bool> CancelBookingAsync(Guid clientId, int bookingId)
         {
-            var booking = await _context.Bookings
-                .Include(b => b.Listing)
-                .FirstOrDefaultAsync(b => b.BookingId == bookingId && b.ClientId == clientId)
-                ?? throw new KeyNotFoundException("Booking not found.");
-
-            if (string.Equals(booking.status, "Cancelled", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Booking is already cancelled.");
-
-            var startDateTime = booking.Date.ToDateTime(booking.StartTime);
-
-            if ((startDateTime - DateTime.Now).TotalHours < 72)
-                throw new InvalidOperationException("Bookings can only be cancelled at least 72 hours before the start time.");
-
-            booking.status = "Cancelled";
-
-            if (booking.Listing != null)
+            try
             {
-                booking.Listing.AvailablePlaces += booking.BookedPlaces;
+                await _context.Database.ExecuteSqlInterpolatedAsync(
+                    $"EXEC sp_CancelReadingSpaceBooking @BookingId = {bookingId}, @ClientId = {clientId}"
+                );
+                return true;
             }
-
-            await _context.SaveChangesAsync();
-            return true;
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50001)
+            {
+                throw new KeyNotFoundException(ex.Message);
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50002 || ex.Number == 50003)
+            {
+                throw new InvalidOperationException(ex.Message);
+            }
         }
 
         // reschedule reading space room
 
         public async Task<RescheduleBookingResponseDto> RescheduleReadingSpaceBookingAsync(
-    Guid clientId,
-    int bookingId,
-    RescheduleBookingRequestDto dto)
+            Guid clientId,
+            int bookingId,
+            RescheduleBookingRequestDto dto)
         {
             var booking = await _context.Bookings
                 .Include(b => b.Listing)
@@ -760,18 +753,11 @@ namespace BookHub.Infrastructure.Repositories
 
             var targetListingId = dto.NewListingId ?? booking.ListingId;
             var newReadersCount = dto.ReadersCount ?? booking.BookedPlaces;
-            var oldListing = booking.Listing;
 
             BookingListed targetListing;
-
-            if (targetListingId == oldListing.ListingId)
+            if (targetListingId == booking.ListingId)
             {
-                var diff = newReadersCount - booking.BookedPlaces;
-                if (diff > 0 && oldListing.AvailablePlaces < diff)
-                    throw new InvalidOperationException("Not enough available places for the updated readers count.");
-
-                oldListing.AvailablePlaces -= diff;
-                targetListing = oldListing;
+                targetListing = booking.Listing;
             }
             else
             {
@@ -783,35 +769,44 @@ namespace BookHub.Infrastructure.Repositories
 
                 if (targetListing.IsClosed)
                     throw new InvalidOperationException("Selected slot is closed.");
-
-                if (targetListing.AvailablePlaces < newReadersCount)
-                    throw new InvalidOperationException("Not enough available places in the selected slot.");
-
-                oldListing.AvailablePlaces += booking.BookedPlaces;
-                targetListing.AvailablePlaces -= newReadersCount;
             }
 
             var pricePerHour = targetListing.Hub.ReadingSpaceHub!.PricePerHour;
+            var newTotalPrice = pricePerHour * dto.DurationHours * newReadersCount;
 
-            booking.ListingId = targetListing.ListingId;
-            booking.Date = dto.NewDate;
-            booking.StartTime = dto.NewStartTime;
-            booking.EndTime = newEndTime;
-            booking.BookedPlaces = newReadersCount;
-            booking.TotalPrice = pricePerHour * dto.DurationHours * newReadersCount;
-
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.Database.ExecuteSqlInterpolatedAsync($@"
+            EXEC sp_RescheduleReadingSpaceBooking
+                @BookingId = {bookingId},
+                @ClientId = {clientId},
+                @NewListingId = {targetListing.ListingId},
+                @NewDate = {dto.NewDate},
+                @NewStartTime = {dto.NewStartTime},
+                @NewEndTime = {newEndTime},
+                @NewReadersCount = {newReadersCount},
+                @NewTotalPrice = {newTotalPrice}");
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50001)
+            {
+                throw new KeyNotFoundException(ex.Message);
+            }
+            catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 50002 || ex.Number == 50003)
+            {
+                throw new InvalidOperationException(ex.Message);
+            }
 
             return new RescheduleBookingResponseDto
             {
                 BookingId = booking.BookingId,
                 HubName = targetListing.Hub.HubName,
-                Date = booking.Date,
-                StartTime = booking.StartTime,
-                EndTime = booking.EndTime,
-                TotalPrice = booking.TotalPrice
+                Date = dto.NewDate,
+                StartTime = dto.NewStartTime,
+                EndTime = newEndTime,
+                TotalPrice = newTotalPrice
             };
         }
+
 
 
         // complete transaction 
@@ -850,19 +845,9 @@ namespace BookHub.Infrastructure.Repositories
                 decimal grandTotalPrice = 0m;
                 int totalItemsCount = 0;
 
-                // Handle Purchase items : Order + OrderItems + Transaction
+                // 1. Handle Purchase items: SP creates Order + Transaction, then EF inserts OrderItems
                 if (purchaseItems.Count > 0)
                 {
-                    var order = new Order
-                    {
-                        ClientId = clientId,
-                        ItemCount = purchaseItems.Sum(i => i.Quantity),
-                        Status = "Completed"
-                    };
-
-                    _context.Orders.Add(order);
-                    await _context.SaveChangesAsync(); // Generate OrderId
-
                     decimal purchaseTotal = 0m;
                     int totalQuantity = 0;
 
@@ -872,37 +857,44 @@ namespace BookHub.Infrastructure.Repositories
                             throw new InvalidOperationException($"Quantity for listed book {item.ListedBookId} must be at least 1.");
 
                         var listedBook = listedBooks[item.ListedBookId];
-
-                        var orderItem = new OrderItem
-                        {
-                            OrderId = order.OrderId,
-                            ListedBookId = listedBook.ListedBookId,
-                            Quantity = item.Quantity
-                        };
-
-                        _context.OrderItems.Add(orderItem);
-
                         purchaseTotal += listedBook.Price * item.Quantity;
                         totalQuantity += item.Quantity;
                     }
 
-                    var transaction = new Transaction
+                    var orderIdParam = new Microsoft.Data.SqlClient.SqlParameter
                     {
-                        OrderId = order.OrderId,
-                        Datetime = DateTime.Now,
-                        PaymentMethod = dto.PaymentMethod,
-                        TotalQuantity = totalQuantity,
-                        TotalPrice = purchaseTotal
+                        ParameterName = "@NewOrderId",
+                        SqlDbType = System.Data.SqlDbType.Int,
+                        Direction = System.Data.ParameterDirection.Output
                     };
 
-                    _context.Transactions.Add(transaction);
+                    await _context.Database.ExecuteSqlRawAsync(
+                        "EXEC sp_CreatePurchaseOrder @ClientId, @ItemCount, @PaymentMethod, @TotalPrice, @NewOrderId OUTPUT",
+                        new Microsoft.Data.SqlClient.SqlParameter("@ClientId", clientId),
+                        new Microsoft.Data.SqlClient.SqlParameter("@ItemCount", totalQuantity),
+                        new Microsoft.Data.SqlClient.SqlParameter("@PaymentMethod", dto.PaymentMethod),
+                        new Microsoft.Data.SqlClient.SqlParameter("@TotalPrice", purchaseTotal),
+                        orderIdParam
+                    );
 
-                    createdOrderId = order.OrderId;
+                    int newOrderId = (int)orderIdParam.Value;
+
+                    foreach (var item in purchaseItems)
+                    {
+                        _context.OrderItems.Add(new OrderItem
+                        {
+                            OrderId = newOrderId,
+                            ListedBookId = item.ListedBookId,
+                            Quantity = item.Quantity
+                        });
+                    }
+
+                    createdOrderId = newOrderId;
                     grandTotalPrice += purchaseTotal;
                     totalItemsCount += totalQuantity;
                 }
 
-                // Handle Rent items : Rent table only
+                // 2. Handle Rent items: Rent table only
                 if (rentItems.Count > 0)
                 {
                     foreach (var item in rentItems)
@@ -959,5 +951,6 @@ namespace BookHub.Infrastructure.Repositories
                 throw;
             }
         }
+
     }
 }
