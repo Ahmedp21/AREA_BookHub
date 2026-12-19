@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronDown, Clock, MapPin, RefreshCw, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { Calendar, Clock, MapPin, RefreshCw, Users } from 'lucide-react';
 import { READING_SPACES, formatHour } from '../../data/catalog';
 import { useArea } from '../../context/AreaContext';
 import { useRouter } from '../../context/RouterContext';
