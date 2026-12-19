@@ -81,7 +81,7 @@ export function LibraryOverviewSection({ data, onNavigate }) {
         </div>
       </div>
 
-      <div className={styles.statsGrid}>
+      <div className={styles.overviewStatsGrid}>
         <StatCard label="Total Titles" value={overview?.totalTitles ?? books.length} sublabel="Managed catalog" icon={<BookOpen size={16} />} />
         <StatCard label="Physical Copies" value={physicalCopies} sublabel={`${overview?.activeListingsCount ?? listings.length} active listings`} icon={<Package size={16} />} />
         <StatCard label="Digital Books" value={digitalCount} sublabel="Online reader enabled" icon={<Globe size={16} />} />
@@ -1285,11 +1285,9 @@ export function ListingsSection({
   onDeleteListing,
   onBulkAction,
 }) {
-  const [selectedIds, setSelectedIds] = useState([]);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState('');
-  const [actionError, setActionError] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [form, setForm] = useState({
     price: 20,
@@ -1307,12 +1305,6 @@ export function ListingsSection({
       digitalOrPhysical: book?.digitalOrPhysical || 'Physical',
     };
   });
-
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
 
   const openEdit = (row) => {
     setEditing(row);
@@ -1334,59 +1326,8 @@ export function ListingsSection({
             Set sale price, stock quantity, rental capability, and weekly lending rates.
           </p>
         </div>
-
-        {selectedIds.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await onBulkAction(selectedIds, 'activate');
-                  setSelectedIds([]);
-                  setActionError('');
-                } catch (err) {
-                  setActionError(err.message || 'Could not activate the selected listings.');
-                }
-              }}
-              className={`${styles.btnSecondary} ${styles.btnSm}`}
-            >
-              Activate ({selectedIds.length})
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await onBulkAction(selectedIds, 'pause');
-                  setSelectedIds([]);
-                  setActionError('');
-                } catch (err) {
-                  setActionError(err.message || 'Could not pause the selected listings.');
-                }
-              }}
-              className={`${styles.btnSecondary} ${styles.btnSm}`}
-            >
-              Pause ({selectedIds.length})
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await onBulkAction(selectedIds, 'restock');
-                  setSelectedIds([]);
-                  setActionError('');
-                } catch (err) {
-                  setActionError(err.message || 'Could not restock the selected listings.');
-                }
-              }}
-              className={`${styles.btnPrimary} ${styles.btnSm}`}
-            >
-              +3 Restock ({selectedIds.length})
-            </button>
-          </div>
-        )}
       </div>
 
-      {actionError && <p className={styles.fieldError} role="alert">{actionError}</p>}
       {deleteError && <p className={styles.fieldError} role="alert">{deleteError}</p>}
 
       <DataTable
@@ -1395,18 +1336,6 @@ export function ListingsSection({
         emptyTitle="No books found"
         emptyDescription="There are no library listings to show."
         columns={[
-          {
-            key: 'select',
-            header: 'Pick',
-            render: (r) => (
-              <input
-                type="checkbox"
-                aria-label={`Select ${r.listingId}`}
-                checked={selectedIds.includes(r.listingId)}
-                onChange={() => toggleSelect(r.listingId)}
-              />
-            ),
-          },
           {
             key: 'listingId',
             header: 'Listing_ID',

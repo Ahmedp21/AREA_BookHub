@@ -175,10 +175,11 @@ export const clientService = {
     return adaptClientRentalsResponse(response);
   },
 
-  async renewRental(rentId) {
+  async renewRental(rentId, weeks = 1) {
     const id = encodeURIComponent(rentId);
+    const normalizedWeeks = Math.max(1, Math.trunc(Number(weeks) || 1));
     const response = await clientRequest(
-      `/api/client/lendings/rentals/${id}/renew`,
+      `/api/client/lendings/rentals/${id}/renew?weeks=${normalizedWeeks}`,
       { method: 'PUT' }
     );
     return adaptClientRental(response);

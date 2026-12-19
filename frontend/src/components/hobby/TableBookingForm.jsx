@@ -20,7 +20,6 @@ import { useArea } from '../../context/AreaContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHobby } from '../../context/HobbyContext';
 import { Link, useRouter } from '../../context/RouterContext';
-import { formatHour } from '../../data/catalog';
 import {
   downloadCalendarEvent,
   formatHourRange,
@@ -748,15 +747,15 @@ export default function TableBookingForm({
           )}
         </section>
 
-        {/* Step 3 & Step 4 only appear after selecting a Place and Room */}
+        {/* Only appear after selecting a Place and Room */}
         {hub && listing && (
           <>
-            {/* Step 3: Date & Availability */}
+            {/* Step 1: Select Date */}
             <section className={styles.panel}>
               <div className={styles.panelHeaderRow}>
                 <h2 className={styles.stepHeading}>
                   <CalendarDays size={17} aria-hidden="true" />
-                  <span>3. Date, Start &amp; End Time</span>
+                  <span>1. Select Date</span>
                 </h2>
             <input
               type="date"
@@ -840,6 +839,14 @@ export default function TableBookingForm({
               </div>
             </>
           )}
+        </section>
+
+        {/* Step 2: Available Time Slots */}
+        <section className={styles.panel}>
+          <h2 className={styles.stepHeading}>
+            <Clock size={17} aria-hidden="true" />
+            <span>2. Available Time Slots</span>
+          </h2>
 
           <AvailabilityGrid
             allHours={allHours}
@@ -900,7 +907,7 @@ export default function TableBookingForm({
                   {room?.capacity ?? listing?.roomCapacity ?? listing?.availablePlaces ?? 0} places
                 </p>
               </div>
-              <div className={styles.roomInfoItem}>
+              <div className={`${styles.roomInfoItem} ${styles.roomInfoItemInline}`}>
                 <p className={styles.stepperLabel}>Price per Hour</p>
                 <p className={styles.roomInfoValue}>${roomHourlyPrice}/hr</p>
               </div>
@@ -921,11 +928,11 @@ export default function TableBookingForm({
           )}
         </section>
 
-            {/* Step 4: Available_Equipment with Booked_Quantity */}
+            {/* Step 3: Available_Equipment with Booked_Quantity */}
             <section className={styles.panel}>
               <h2 className={styles.stepHeading}>
                 <Wrench size={17} aria-hidden="true" />
-                <span>4. Available Equipment (Booked Quantity)</span>
+                <span>3. Available Equipment (Booked Quantity)</span>
               </h2>
 
               {snapshot.equipment.length === 0 ? (
@@ -988,50 +995,6 @@ export default function TableBookingForm({
       {/* Summary sidebar */}
       <aside className={styles.summaryCol} aria-label="Booking summary">
         <div className={styles.summaryCard}>
-          <h2 className={styles.summaryTitle}>Hobby Room Booking Summary</h2>
-          <div className={styles.summaryList}>
-            <div className={styles.summaryRow}>
-              <span>Place (Hobby Hub)</span>
-              <strong>{hub ? hub.hubName : 'Select a place first'}</strong>
-            </div>
-            <div className={styles.summaryRow}>
-              <span>Available Room</span>
-              <strong>{listing ? `${room?.name} (${listing.type})` : 'Select a room'}</strong>
-            </div>
-            {hub && listing && (
-              <>
-                <div className={styles.summaryRow}>
-                  <span>Date</span>
-                  <strong>{readableDate}</strong>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span>Time</span>
-                  <strong>
-                    {startHour === null
-                      ? 'Select start slot'
-                      : `${formatHour(startHour)} – ${formatHour(startHour + duration)} (${duration}h)`}
-                  </strong>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span>
-                    Room ({duration}h × ${roomHourlyPrice}/hr)
-                  </span>
-                  <span>${roomSubtotal.toFixed(2)}</span>
-                </div>
-                {selectedEquipmentItems.map((eq) => (
-                  <div key={eq.availableEquipmentId} className={styles.summaryRow}>
-                    <span>
-                      {eq.name} (×{eq.bookedQuantity} × {duration}h)
-                    </span>
-                    <span>
-                      ${(eq.pricePerHour * eq.bookedQuantity * duration).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-
           {hub && listing ? (
             <>
               <label className={styles.paymentField}>
@@ -1051,38 +1014,41 @@ export default function TableBookingForm({
                 </select>
               </label>
 
-              <div className={styles.summaryTotalBar}>
-                <span>Total ({paymentMethod})</span>
-                <strong>${totalPrice.toFixed(2)}</strong>
-              </div>
-
               {error && (
                 <p className={styles.errorAlert} role="alert">
                   {error}
                 </p>
               )}
 
-              <div className={styles.summaryActions}>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleConfirm}
-                  className={styles.primaryBtn}
-                >
-                  {submitting
-                    ? 'Confirming…'
-                    : isAuthenticated
-                      ? 'Confirm Hobby Booking'
-                      : 'Sign in to Confirm'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  className={styles.secondaryBtn}
-                >
-                  <ShoppingBag size={15} aria-hidden="true" />
-                  <span>Add to Cart</span>
-                </button>
+              <div className={styles.summaryFooter}>
+                <div>
+                  <p className={styles.summaryFooterLabel}>Total · {paymentMethod}</p>
+                  <p className={styles.summaryFooterPrice}>
+                    ${totalPrice.toFixed(2)}
+                  </p>
+                </div>
+                <div className={styles.summaryFooterBtns}>
+                  <button
+                    type="button"
+                    onClick={handleAddToCart}
+                    className={styles.secondaryBtn}
+                  >
+                    <ShoppingBag size={15} aria-hidden="true" />
+                    <span>Add to Cart</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleConfirm}
+                    className={styles.primaryBtn}
+                  >
+                    {submitting
+                      ? 'Confirming…'
+                      : isAuthenticated
+                        ? 'Confirm Hobby Booking'
+                        : 'Sign in to Confirm'}
+                  </button>
+                </div>
               </div>
             </>
           ) : (

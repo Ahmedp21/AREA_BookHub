@@ -392,14 +392,14 @@ export function AuthProvider({ children }) {
         const endDate = String(apiRent.endDate || '').slice(0, 10);
         const baseDate = endDate && endDate >= todayIso ? endDate : todayIso;
         const weeklyPrice = Number(apiRent.weeklyPrice || 0);
+        const normalizedWeeks = Math.max(1, Math.trunc(Number(weeks) || 1));
         return {
           eligible: true,
           rent: apiRent,
           newStartDate: baseDate,
-          newEndDate: offsetIso(7, baseDate),
+          newEndDate: offsetIso(normalizedWeeks * 7, baseDate),
           weeklyPrice,
-          totalPrice: Number(weeklyPrice.toFixed(2)),
-          singleWeekOnly: true,
+          totalPrice: Number((weeklyPrice * normalizedWeeks).toFixed(2)),
           extendsExistingRent: true,
         };
       }

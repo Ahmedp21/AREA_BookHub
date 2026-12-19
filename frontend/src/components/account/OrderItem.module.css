@@ -79,6 +79,39 @@
   color: var(--area-text-medium);
 }
 
+.metaRow {
+  margin-top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.metaRow .author {
+  margin-top: 0;
+}
+
+.formatTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid var(--area-border-dark);
+  background: var(--area-bg-white);
+  color: var(--area-text-medium);
+  white-space: nowrap;
+}
+
+.formatSoftCopy {
+  border-color: var(--area-status-info-border);
+  background: var(--area-status-info-bg);
+  color: var(--area-status-info-text);
+}
+
 .dateRow {
   margin-top: 8px;
   display: flex;
@@ -338,4 +371,14 @@
   border: 1px solid var(--area-border-dark);
   background: var(--area-bg-soft);
   color: var(--area-text-primary);
+}
+
+.spinner {
+  animation: rentCardSpin 0.7s linear infinite;
+}
+
+@keyframes rentCardSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
