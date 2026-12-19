@@ -292,15 +292,15 @@ export default function BookingModal({ location, onClose }) {
     setConfirming(true);
     try {
       const record = await readingSpacesService.confirmBooking({
-      listingId: selectedSpot.id,
-      date: dateStr,
-      startHour,
-      durationHours: duration,
-      readersCount: readers,
-      locationName: location.name,
-      spotName: selectedSpot.name,
-      paymentMethod,
-      total: totalPrice,
+        listingId: selectedSpot.id,
+        date: dateStr,
+        startHour,
+        durationHours: duration,
+        readersCount: readers,
+        locationName: location.name,
+        spotName: selectedSpot.name,
+        paymentMethod,
+        total: totalPrice,
       });
       await loadAvailability();
       setConfirmedRecord(record);
@@ -418,346 +418,345 @@ export default function BookingModal({ location, onClose }) {
                   <span>Total</span>
                   <strong>${confirmedRecord.total.toFixed(2)}</strong>
                 </div>
-              <div className={styles.summaryRow}>
-                <span>Payment Method</span>
-                <strong>{confirmedRecord.paymentMethod}</strong>
-              </div>
-              {confirmedRecord.transactionRecorded && (
                 <div className={styles.summaryRow}>
-                  <span>Transaction</span>
-                  <strong>{`Recorded (Order #${confirmedRecord.orderId})`}</strong>
+                  <span>Payment Method</span>
+                  <strong>{confirmedRecord.paymentMethod}</strong>
                 </div>
-              )}
-              <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-                <span>Total</span>
-                <strong>${confirmedRecord.total.toFixed(2)}</strong>
+                {confirmedRecord.transactionRecorded && (
+                  <div className={styles.summaryRow}>
+                    <span>Transaction</span>
+                    <strong>{`Recorded (Order #${confirmedRecord.orderId})`}</strong>
+                  </div>
+                )}
+                <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
+                  <span>Total</span>
+                  <strong>${confirmedRecord.total.toFixed(2)}</strong>
+                </div>
               </div>
 
               <div className={styles.confirmActions}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    downloadCalendarEvent({
-                      title: `${confirmedRecord.spotName} at ${confirmedRecord.locationName}`,
-                      dateISO: dateStr,
-                      startHour: confirmedRecord.startHour,
-                      durationHours: confirmedRecord.duration,
-                      location: confirmedRecord.locationName,
-                      description: `Booking_ID: ${confirmedRecord.id}`,
-                    });
-                    notify('Calendar invite (.ics) downloaded');
-                  }}
-                  className={styles.secondaryBtn}
-                >
-                  <CalendarPlus size={15} aria-hidden="true" />
-                  <span>Add to calendar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    navigate('/account/bookings');
-                  }}
-                  className={styles.primaryBtn}
-                >
-                  View in Bookings
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    navigate('/reading-spaces');
-                  }}
-                  className={styles.secondaryBtn}
-                >
-                  Book another space
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadCalendarEvent({
+                        title: `${confirmedRecord.spotName} at ${confirmedRecord.locationName}`,
+                        dateISO: dateStr,
+                        startHour: confirmedRecord.startHour,
+                        durationHours: confirmedRecord.duration,
+                        location: confirmedRecord.locationName,
+                        description: `Booking_ID: ${confirmedRecord.id}`,
+                      });
+                      notify('Calendar invite (.ics) downloaded');
+                    }}
+                    className={styles.secondaryBtn}
+                  >
+                    <CalendarPlus size={15} aria-hidden="true" />
+                    <span>Add to calendar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/account/bookings');
+                    }}
+                    className={styles.primaryBtn}
+                  >
+                    View in Bookings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/reading-spaces');
+                    }}
+                    className={styles.secondaryBtn}
+                  >
+                    Book another space
+                  </button>
+                </div>
+                <div className={styles.confirmActions}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      navigate('/account/bookings');
+                    }}
+                    className={styles.primaryBtn}
+                  >
+                    View in Bookings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className={styles.secondaryBtn}
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
-            <div className={styles.confirmActions}>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  navigate('/account/bookings');
-                }}
-                className={styles.primaryBtn}
-              >
-                View in Bookings
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className={styles.secondaryBtn}
-              >
-                Done
-              </button>
+            </div>
+          ) : (
+              <>
+                <div className={styles.drawerBody}>
+                  {/* 1. Date */}
+                  <section className={styles.section}>
+                    <div className={styles.sectionHeaderRow}>
+                      <h3 className={styles.sectionTitle}>
+                        <CalendarDays size={16} />
+                        <span>1. Select Date</span>
+                      </h3>
+                      <input
+                        type="date"
+                        min={todayStr}
+                        value={dateStr}
+                        onChange={handleDateInputChange}
+                        aria-label="Choose custom booking date"
+                        className={styles.dateInput}
+                      />
+                    </div>
+
+                    <div className={styles.dateStrip}>
+                      {upcomingDays.map((d) => {
+                        const ds = toDateStr(d);
+                        const closed = isDateClosed(d, ds);
+                        const selected = !closed && ds === dateStr;
+                        return (
+                          <button
+                            key={ds}
+                            type="button"
+                            disabled={closed}
+                            onClick={() => {
+                              setSelectedDate(d);
+                              setStartHour(null);
+                              setError('');
+                              if (selected && availabilityError) loadAvailability();
+                            }}
+                            className={`${styles.dateChip} ${selected ? styles.dateChipSelected : ''
+                              } ${closed ? styles.dateChipClosed : ''}`}
+                          >
+                            <span className={styles.chipDay}>
+                              {d.toLocaleDateString('en-US', { weekday: 'short' })}
+                            </span>
+                            <span className={styles.chipNum}>{d.getDate()}</span>
+                            <span className={styles.chipMonth}>
+                              {closed
+                                ? 'Closed'
+                                : d.toLocaleDateString('en-US', { month: 'short' })}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* 2. Time Slots */}
+                  <section className={styles.section}>
+                    <h3 className={styles.sectionTitle}>
+                      <Clock size={16} />
+                      <span>2. Available Time Slots</span>
+                    </h3>
+                    <p className={styles.helperText}>
+                      {availabilityLoading
+                        ? 'Loading booked slots…'
+                        : availabilityError
+                          ? 'Availability is unavailable. Select the date or seating type to retry.'
+                          : isClosedDay
+                            ? 'This reading space is closed on the selected date. Please pick an open date.'
+                            : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
+                    </p>
+
+                    <div className={styles.slotsGrid}>
+                      {allHours.map((hour) => {
+                        const isBooked = bookedHours.includes(hour) || isClosedDay;
+                        const isSelected =
+                          startHour !== null &&
+                          hour >= startHour &&
+                          hour < startHour + duration;
+
+                        return (
+                          <button
+                            key={hour}
+                            type="button"
+                            disabled={availabilityLoading || Boolean(availabilityError) || isBooked}
+                            onClick={() => handleSelectHour(hour)}
+                            className={`${styles.slotBtn} ${isBooked ? styles.slotBooked : ''
+                              } ${isSelected ? styles.slotSelected : ''}`}
+                          >
+                            <span>{formatHour(hour)}</span>
+                            {isBooked && (
+                              <span className={styles.slotTag}>Booked</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className={styles.stepperCard}>
+                      <div>
+                        <p className={styles.stepperLabel}>Duration</p>
+                        <p className={styles.stepperSub}>
+                          {startHour === null
+                            ? 'Select a start time first'
+                            : `${formatHour(startHour)} – ${formatHour(
+                              startHour + duration
+                            )}`}
+                        </p>
+                      </div>
+                      <div className={styles.stepperControls}>
+                        <button
+                          type="button"
+                          aria-label="Decrease duration"
+                          disabled={startHour === null || duration <= 1}
+                          onClick={() => setDuration((d) => Math.max(1, d - 1))}
+                          className={styles.stepBtn}
+                        >
+                          <Minus size={15} />
+                        </button>
+                        <span className={styles.stepVal}>{duration}h</span>
+                        <button
+                          type="button"
+                          aria-label="Increase duration"
+                          disabled={startHour === null || duration >= maxDuration}
+                          onClick={() =>
+                            setDuration((d) => Math.min(maxDuration, d + 1))
+                          }
+                          className={styles.stepBtn}
+                        >
+                          <Plus size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* 3. Seating Type & Readers */}
+                  <section className={styles.section}>
+                    <h3 className={styles.sectionTitle}>
+                      <Users size={16} />
+                      <span>3. Seating Type &amp; Readers</span>
+                    </h3>
+
+                    <div className={styles.spotsList}>
+                      {location.spots.map((spot) => {
+                        const active = selectedSpot?.id === spot.id;
+                        return (
+                          <button
+                            key={spot.id}
+                            type="button"
+                            onClick={() => {
+                              const retryAvailability = active && availabilityError;
+                              setSpotId(spot.id);
+                              setStartHour(null);
+                              setReaders((r) =>
+                                Math.min(r, Math.min(location.capacity, spot.maxSeats))
+                              );
+                              setError('');
+                              if (retryAvailability) loadAvailability();
+                            }}
+                            className={`${styles.spotCard} ${active ? styles.spotCardActive : ''
+                              }`}
+                          >
+                            <div>
+                              <p className={styles.spotName}>{spot.name}</p>
+                              <p className={styles.spotDesc}>{spot.description}</p>
+                            </div>
+                            <div className={styles.spotRate}>
+                              <strong>${spot.hourlyPrice}/hr</strong>
+                              <span>Up to {spot.maxSeats}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className={styles.stepperCard}>
+                      <div>
+                        <p className={styles.stepperLabel}>Number of readers</p>
+                        <p className={styles.stepperSub}>
+                          Max {maxReaders} for {selectedSpot?.name}
+                        </p>
+                      </div>
+                      <div className={styles.stepperControls}>
+                        <button
+                          type="button"
+                          aria-label="Decrease readers"
+                          disabled={readers <= 1}
+                          onClick={() => setReaders((r) => Math.max(1, r - 1))}
+                          className={styles.stepBtn}
+                        >
+                          <Minus size={15} />
+                        </button>
+                        <span className={styles.stepVal}>{readers}</span>
+                        <button
+                          type="button"
+                          aria-label="Increase readers"
+                          disabled={readers >= maxReaders}
+                          onClick={() =>
+                            setReaders((r) => Math.min(maxReaders, r + 1))
+                          }
+                          className={styles.stepBtn}
+                        >
+                          <Plus size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+
+                  {(availabilityError || error) && (
+                    <p role="alert" className={styles.errorBox}>
+                      {availabilityError
+                        ? `${availabilityError} Select the date or seating type to retry.`
+                        : error}
+                    </p>
+                  )}
+
+                  <div className={styles.footerBox}>
+                    <label htmlFor="reading-payment-method" className={styles.paymentField}>
+                      <span>
+                        <CreditCard size={14} aria-hidden="true" /> Payment Method
+                      </span>
+                      <select
+                        id="reading-payment-method"
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value)}
+                        className={styles.paymentSelect}
+                      >
+                        {PAYMENT_METHOD_OPTIONS.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div className={styles.footerRow}>
+                      <div>
+                        <p className={styles.footerLabel}>Total · {paymentMethod}</p>
+                        <p className={styles.footerPrice}>${totalPrice.toFixed(2)}</p>
+                      </div>
+                      <div className={styles.footerBtns}>
+                        <button
+                          type="button"
+                          onClick={handleAddToCart}
+                          className={styles.secondaryBtn}
+                        >
+                          <ShoppingBag size={15} />
+                          <span>Add to Cart</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleConfirmNow}
+                          disabled={confirming || availabilityLoading || Boolean(availabilityError)}
+                          className={styles.primaryBtn}
+                        >
+                          Confirm Booking
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+        )}
             </div>
           </div>
-        ) : (
-          <>
-            <div className={styles.drawerBody}>
-              {/* 1. Date */}
-              <section className={styles.section}>
-                <div className={styles.sectionHeaderRow}>
-                  <h3 className={styles.sectionTitle}>
-                    <CalendarDays size={16} />
-                    <span>1. Select Date</span>
-                  </h3>
-                  <input
-                    type="date"
-                    min={todayStr}
-                    value={dateStr}
-                    onChange={handleDateInputChange}
-                    aria-label="Choose custom booking date"
-                    className={styles.dateInput}
-                  />
-                </div>
-
-                <div className={styles.dateStrip}>
-                  {upcomingDays.map((d) => {
-                    const ds = toDateStr(d);
-                    const closed = isDateClosed(d, ds);
-                    const selected = !closed && ds === dateStr;
-                    return (
-                      <button
-                        key={ds}
-                        type="button"
-                        disabled={closed}
-                        onClick={() => {
-                          setSelectedDate(d);
-                          setStartHour(null);
-                          setError('');
-                          if (selected && availabilityError) loadAvailability();
-                        }}
-                        className={`${styles.dateChip} ${
-                          selected ? styles.dateChipSelected : ''
-                        } ${closed ? styles.dateChipClosed : ''}`}
-                      >
-                        <span className={styles.chipDay}>
-                          {d.toLocaleDateString('en-US', { weekday: 'short' })}
-                        </span>
-                        <span className={styles.chipNum}>{d.getDate()}</span>
-                        <span className={styles.chipMonth}>
-                          {closed
-                            ? 'Closed'
-                            : d.toLocaleDateString('en-US', { month: 'short' })}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* 2. Time Slots */}
-              <section className={styles.section}>
-                <h3 className={styles.sectionTitle}>
-                  <Clock size={16} />
-                  <span>2. Available Time Slots</span>
-                </h3>
-                <p className={styles.helperText}>
-                  {availabilityLoading
-                    ? 'Loading booked slots…'
-                    : availabilityError
-                      ? 'Availability is unavailable. Select the date or seating type to retry.'
-                      : isClosedDay
-                        ? 'This reading space is closed on the selected date. Please pick an open date.'
-                        : 'Tap a start time, then tap an end slot or adjust duration below. Booked slots are unavailable.'}
-                </p>
-
-                <div className={styles.slotsGrid}>
-                  {allHours.map((hour) => {
-                    const isBooked = bookedHours.includes(hour) || isClosedDay;
-                    const isSelected =
-                      startHour !== null &&
-                      hour >= startHour &&
-                      hour < startHour + duration;
-
-                    return (
-                      <button
-                        key={hour}
-                        type="button"
-                        disabled={availabilityLoading || Boolean(availabilityError) || isBooked}
-                        onClick={() => handleSelectHour(hour)}
-                        className={`${styles.slotBtn} ${
-                          isBooked ? styles.slotBooked : ''
-                        } ${isSelected ? styles.slotSelected : ''}`}
-                      >
-                        <span>{formatHour(hour)}</span>
-                        {isBooked && (
-                          <span className={styles.slotTag}>Booked</span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className={styles.stepperCard}>
-                  <div>
-                    <p className={styles.stepperLabel}>Duration</p>
-                    <p className={styles.stepperSub}>
-                      {startHour === null
-                        ? 'Select a start time first'
-                        : `${formatHour(startHour)} – ${formatHour(
-                            startHour + duration
-                          )}`}
-                    </p>
-                  </div>
-                  <div className={styles.stepperControls}>
-                    <button
-                      type="button"
-                      aria-label="Decrease duration"
-                      disabled={startHour === null || duration <= 1}
-                      onClick={() => setDuration((d) => Math.max(1, d - 1))}
-                      className={styles.stepBtn}
-                    >
-                      <Minus size={15} />
-                    </button>
-                    <span className={styles.stepVal}>{duration}h</span>
-                    <button
-                      type="button"
-                      aria-label="Increase duration"
-                      disabled={startHour === null || duration >= maxDuration}
-                      onClick={() =>
-                        setDuration((d) => Math.min(maxDuration, d + 1))
-                      }
-                      className={styles.stepBtn}
-                    >
-                      <Plus size={15} />
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              {/* 3. Seating Type & Readers */}
-              <section className={styles.section}>
-                <h3 className={styles.sectionTitle}>
-                  <Users size={16} />
-                  <span>3. Seating Type &amp; Readers</span>
-                </h3>
-
-                <div className={styles.spotsList}>
-                  {location.spots.map((spot) => {
-                    const active = selectedSpot?.id === spot.id;
-                    return (
-                      <button
-                        key={spot.id}
-                        type="button"
-                        onClick={() => {
-                          const retryAvailability = active && availabilityError;
-                          setSpotId(spot.id);
-                          setStartHour(null);
-                          setReaders((r) =>
-                            Math.min(r, Math.min(location.capacity, spot.maxSeats))
-                          );
-                          setError('');
-                          if (retryAvailability) loadAvailability();
-                        }}
-                        className={`${styles.spotCard} ${
-                          active ? styles.spotCardActive : ''
-                        }`}
-                      >
-                        <div>
-                          <p className={styles.spotName}>{spot.name}</p>
-                          <p className={styles.spotDesc}>{spot.description}</p>
-                        </div>
-                        <div className={styles.spotRate}>
-                          <strong>${spot.hourlyPrice}/hr</strong>
-                          <span>Up to {spot.maxSeats}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className={styles.stepperCard}>
-                  <div>
-                    <p className={styles.stepperLabel}>Number of readers</p>
-                    <p className={styles.stepperSub}>
-                      Max {maxReaders} for {selectedSpot?.name}
-                    </p>
-                  </div>
-                  <div className={styles.stepperControls}>
-                    <button
-                      type="button"
-                      aria-label="Decrease readers"
-                      disabled={readers <= 1}
-                      onClick={() => setReaders((r) => Math.max(1, r - 1))}
-                      className={styles.stepBtn}
-                    >
-                      <Minus size={15} />
-                    </button>
-                    <span className={styles.stepVal}>{readers}</span>
-                    <button
-                      type="button"
-                      aria-label="Increase readers"
-                      disabled={readers >= maxReaders}
-                      onClick={() =>
-                        setReaders((r) => Math.min(maxReaders, r + 1))
-                      }
-                      className={styles.stepBtn}
-                    >
-                      <Plus size={15} />
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              {(availabilityError || error) && (
-                <p role="alert" className={styles.errorBox}>
-                  {availabilityError
-                    ? `${availabilityError} Select the date or seating type to retry.`
-                    : error}
-                </p>
-              )}
-
-              <div className={styles.footerBox}>
-                <label htmlFor="reading-payment-method" className={styles.paymentField}>
-                  <span>
-                    <CreditCard size={14} aria-hidden="true" /> Payment Method
-                  </span>
-                  <select
-                    id="reading-payment-method"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className={styles.paymentSelect}
-                  >
-                    {PAYMENT_METHOD_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <div className={styles.footerRow}>
-                  <div>
-                    <p className={styles.footerLabel}>Total · {paymentMethod}</p>
-                    <p className={styles.footerPrice}>${totalPrice.toFixed(2)}</p>
-                  </div>
-                  <div className={styles.footerBtns}>
-                    <button
-                      type="button"
-                      onClick={handleAddToCart}
-                      className={styles.secondaryBtn}
-                    >
-                      <ShoppingBag size={15} />
-                      <span>Add to Cart</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleConfirmNow}
-                      disabled={confirming || availabilityLoading || Boolean(availabilityError)}
-                      className={styles.primaryBtn}
-                    >
-                      Confirm Booking
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+        );
 }
