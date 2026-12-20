@@ -336,6 +336,8 @@ export function buildRegisterPayload({
   name,
   email,
   phone = '',
+  street,
+  city,
   password,
   confirmPassword = password,
   userType = ROLES.CLIENT,
@@ -360,7 +362,12 @@ export function buildRegisterPayload({
       ? [address.trim()]
       : undefined;
 
+  const trimmedStreet = street !== undefined ? String(street || '').trim() : '';
+  const trimmedCity = city !== undefined ? String(city || '').trim() : '';
+
   if (phone) body.phone = phone;
+  if (trimmedStreet) body.street = trimmedStreet;
+  if (trimmedCity) body.city = trimmedCity;
   if (venueName !== undefined) body.venueName = venueName;
   if (resolvedLocations !== undefined) body.locations = resolvedLocations;
   if (openingHours !== undefined) body.openingHours = openingHours;
@@ -375,6 +382,8 @@ export async function tryBackendRegister(
     name,
     email,
     phone = '',
+    street,
+    city,
     password,
     confirmPassword = password,
     userType = ROLES.CLIENT,
@@ -392,6 +401,8 @@ export async function tryBackendRegister(
     name,
     email,
     phone,
+    street,
+    city,
     password,
     confirmPassword,
     userType,
@@ -405,6 +416,10 @@ export async function tryBackendRegister(
 
   const auth = await postAuth('/api/Auth/register', body, signal);
   return storeAuthSession(auth, { phone, hubAdminType });
+}
+
+export async function registerAdminFromVerification(registerPayload, { signal } = {}) {
+  return postAuth('/api/Auth/register', registerPayload, signal);
 }
 
 export async function viewAsAdmin(
