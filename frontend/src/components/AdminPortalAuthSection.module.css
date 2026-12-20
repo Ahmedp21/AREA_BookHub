@@ -120,6 +120,18 @@
   }
 }
 
+.addressRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 440px) {
+  .addressRow {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;

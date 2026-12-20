@@ -51,7 +51,7 @@ namespace BookHub.Infrastructure.Repositories
             {
                 RentId = r.RentId,
                 ListingId = r.ListedBookId,
-                BookTitle = r.ListedBook.Book.Title,
+                BookTitle = r.ListedBook?.Book.Title ?? string.Empty,
                 BorrowerId = r.ClientId,
                 BorrowerName = $"{r.Client.ClientNavigation.Fname} {r.Client.ClientNavigation.Lname}".Trim(),
                 BorrowerEmail = r.Client.ClientNavigation.Email ?? string.Empty,

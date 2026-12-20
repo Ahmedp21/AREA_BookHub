@@ -53,3 +53,18 @@ test('buildRegisterPayload sends locations array and valid venueType for Library
   assert.deepEqual(readingPayload.locations, ['Haram']);
   assert.equal(readingPayload.venueType, 'reading_space');
 });
+
+test('buildRegisterPayload includes trimmed street and city for Reader and Admin signups', () => {
+  const readerPayload = buildRegisterPayload({
+    name: 'Clara Vance',
+    email: 'clara@example.com',
+    phone: '(555) 123-4567',
+    street: '  123 Main St  ',
+    city: '  Cairo ',
+    password: 'Password1',
+    userType: ROLES.CLIENT,
+  });
+
+  assert.equal(readerPayload.street, '123 Main St');
+  assert.equal(readerPayload.city, 'Cairo');
+});

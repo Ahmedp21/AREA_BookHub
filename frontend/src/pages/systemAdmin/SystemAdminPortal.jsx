@@ -22,6 +22,12 @@ import { systemAdminService } from '../../services/systemAdminService';
 import { systemAdminDirectoryService } from '../../services/systemAdminDirectoryService.js';
 import { systemAdminDashboardService } from '../../services/systemAdminDashboardService.js';
 import { systemAdminProfileService } from '../../services/systemAdminProfileService.js';
+import { registerAdminFromVerification } from '../../services/apiClient.js';
+import {
+  getVerificationRequests,
+  markVerificationApproved,
+  markVerificationRejected,
+} from '../../services/verificationRequestsStore.js';
 import {
   DashboardOverviewSection,
   DirectorySection,
@@ -87,6 +93,7 @@ export default function SystemAdminPortal() {
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState('');
   const dashboardRequestId = useRef(0);
+  const [decidingVerificationId, setDecidingVerificationId] = useState(null);
 
   useEffect(() => {
     if (
@@ -248,7 +255,44 @@ export default function SystemAdminPortal() {
     );
   }
 
-  const pendingVerificationsCount = data.oversight.verifications.filter(
+  const storedVerificationItems = getVerificationRequests().map((req) => {
+    const rawVenueName = req.registerPayload?.venueName;
+    const safeVenueName =
+      typeof rawVenueName === 'string' && rawVenueName.trim()
+        ? rawVenueName.trim()
+        : req.registerPayload?.fullName || '';
+    const safeLocations = Array.isArray(req.registerPayload?.locations)
+      ? req.registerPayload.locations
+          .filter((loc) => typeof loc === 'string' && loc.trim())
+          .map((loc) => loc.trim())
+      : [];
+    return {
+      id: req.id,
+      type: req.type,
+      name: safeVenueName,
+      applicant: req.registerPayload?.fullName || '',
+      applicantEmail: req.registerPayload?.email || '',
+      street: req.registerPayload?.street || '',
+      city: req.registerPayload?.city || '',
+      phone: req.registerPayload?.phone || '',
+      locations: safeLocations,
+      openingHours: req.registerPayload?.openingHours || '',
+      notes: req.registerPayload?.verificationNotes || '',
+      status: req.status || 'Pending',
+      decisionNote: req.decisionNote || '',
+      submittedAt: req.submittedAt,
+      decidedAt: req.decidedAt,
+      isStoredRequest: true,
+      registerPayload: req.registerPayload,
+    };
+  });
+
+  const verificationItems =
+    storedVerificationItems.length > 0
+      ? storedVerificationItems
+      : data.oversight.verifications;
+
+  const pendingVerificationsCount = verificationItems.filter(
     (v) => v.status === 'Pending'
   ).length;
   const openComplaintsCount = data.oversight.complaints.filter(
@@ -388,11 +432,38 @@ export default function SystemAdminPortal() {
     }
   };
 
-  const handleVerificationDecision = (id, status, reason) => {
+  const handleVerificationDecision = async (id, status, reason) => {
+    if (decidingVerificationId) return;
     if (status === 'Rejected' && !String(reason || '').trim()) {
       notify('Please add a short rejection reason.', 'error');
       return;
     }
+
+    const storedTarget = getVerificationRequests().find((r) => r.id === id);
+    if (storedTarget) {
+      if (storedTarget.status !== 'Pending') return;
+      setDecidingVerificationId(id);
+      try {
+        if (status === 'Approved') {
+          await registerAdminFromVerification(storedTarget.registerPayload);
+          markVerificationApproved(id, reason);
+          notify('Admin approved & account created! Their console is now active.');
+        } else {
+          markVerificationRejected(id, reason);
+          notify('Verification marked Rejected.');
+        }
+        loadAll();
+      } catch (err) {
+        notify(
+          err?.message || 'Could not complete verification decision.',
+          'error'
+        );
+      } finally {
+        setDecidingVerificationId(null);
+      }
+      return;
+    }
+
     const nextOversight = systemAdminService.updateVerification(
       user.email,
       user.name,
@@ -500,8 +571,9 @@ export default function SystemAdminPortal() {
       )}
       {activeSection === 'verifications' && (
         <VerificationCenterSection
-          verifications={data.oversight.verifications}
+          verifications={verificationItems}
           onDecision={handleVerificationDecision}
+          busyId={decidingVerificationId}
         />
       )}
       {activeSection === 'complaints' && (

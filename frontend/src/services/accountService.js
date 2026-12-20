@@ -26,6 +26,7 @@ import {
   tryBackendRegister,
   viewAsAdmin as apiViewAsAdmin,
 } from './apiClient.js';
+import { getVerificationRequestByEmail } from './verificationRequestsStore.js';
 import { clientService } from './clientService.js';
 
 export function makeRentCompositeKey(clientEmail, listingId, startDate) {
@@ -706,6 +707,16 @@ export const accountService = {
 
   async signIn({ email, password }) {
     const key = email.trim().toLowerCase();
+    const verificationRequest = getVerificationRequestByEmail(email);
+    if (verificationRequest?.status === 'Pending') {
+      throw new Error('Your request is pending approval.');
+    }
+    if (verificationRequest?.status === 'Rejected') {
+      const note = String(verificationRequest.decisionNote || '').trim();
+      throw new Error(
+        note ? `Your request was rejected: ${note}` : 'Your request was rejected.'
+      );
+    }
     const useLocalDemo =
       import.meta.env?.DEV === true && key === MOCK_READING_SPACE_ADMIN.email;
 
@@ -829,6 +840,8 @@ export const accountService = {
     name,
     email,
     phone = '',
+    street = '',
+    city = '',
     password,
     role,
     venueMode = 'new',
@@ -876,6 +889,8 @@ export const accountService = {
           name,
           email,
           phone,
+          street,
+          city,
           password,
           confirmPassword: password,
           userType: canonicalRole,
@@ -1076,6 +1091,8 @@ export const accountService = {
     name,
     email,
     phone = '',
+    street = '',
+    city = '',
     password,
     confirmPassword = password,
     userType = ROLES.CLIENT,
@@ -1103,6 +1120,8 @@ export const accountService = {
           name,
           email,
           phone,
+          street,
+          city,
           password,
           confirmPassword,
           userType: safeRole,

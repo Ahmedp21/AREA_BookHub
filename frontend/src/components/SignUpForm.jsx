@@ -21,6 +21,8 @@ export default function SignUpForm({
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [street, setStreet] = useState('');
+  const [city, setCity] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState({});
@@ -42,6 +44,14 @@ export default function SignUpForm({
 
     if (!phone.trim()) {
       nextErrors.phone = 'Please enter a contact phone number.';
+    }
+
+    if (!street.trim()) {
+      nextErrors.street = 'Street is required.';
+    }
+
+    if (!city.trim()) {
+      nextErrors.city = 'City is required.';
     }
 
     if (!password) {
@@ -72,9 +82,13 @@ export default function SignUpForm({
         name: fullName.trim(),
         email: email.trim(),
         phone: phone.trim(),
+        street: street.trim(),
+        city: city.trim(),
         password,
         userType: ROLES.CLIENT,
       });
+      setStreet('');
+      setCity('');
       notify(`Welcome to AREA, ${account.name}!`);
       const rawRedirect = searchParams.get('redirect');
       const target =
@@ -156,6 +170,50 @@ export default function SignUpForm({
         />
         {errors.phone && <p className={styles.fieldErrorText}>{errors.phone}</p>}
       </label>
+
+      <div className={styles.addressRow}>
+        <label className={styles.fieldGroup}>
+          <span className={styles.label}>Street *</span>
+          <input
+            type="text"
+            name="street"
+            autoComplete="street-address"
+            placeholder="123 Main St"
+            value={street}
+            onChange={(e) => {
+              setStreet(e.target.value);
+              if (errors.street) setErrors((prev) => ({ ...prev, street: '' }));
+              setStatusMessage('');
+            }}
+            className={`${styles.input} ${errors.street ? styles.inputError : ''}`}
+            aria-invalid={Boolean(errors.street)}
+            aria-required="true"
+            required
+          />
+          {errors.street && <p className={styles.fieldErrorText}>{errors.street}</p>}
+        </label>
+
+        <label className={styles.fieldGroup}>
+          <span className={styles.label}>City *</span>
+          <input
+            type="text"
+            name="city"
+            autoComplete="address-level2"
+            placeholder="Cairo"
+            value={city}
+            onChange={(e) => {
+              setCity(e.target.value);
+              if (errors.city) setErrors((prev) => ({ ...prev, city: '' }));
+              setStatusMessage('');
+            }}
+            className={`${styles.input} ${errors.city ? styles.inputError : ''}`}
+            aria-invalid={Boolean(errors.city)}
+            aria-required="true"
+            required
+          />
+          {errors.city && <p className={styles.fieldErrorText}>{errors.city}</p>}
+        </label>
+      </div>
 
       <label className={styles.fieldGroup}>
         <span className={styles.label}>Password</span>

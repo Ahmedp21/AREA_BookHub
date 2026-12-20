@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -1288,7 +1288,14 @@ export function ListingsSection({
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState('');
+  const formErrorRef = useRef(null);
   const [deleteError, setDeleteError] = useState('');
+
+  useEffect(() => {
+    if (formError) {
+      formErrorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [formError]);
   const [form, setForm] = useState({
     price: 20,
     quantity: 1,
@@ -1307,6 +1314,7 @@ export function ListingsSection({
   });
 
   const openEdit = (row) => {
+    setFormError('');
     setEditing(row);
     setForm({
       price: row.price,
@@ -1396,17 +1404,6 @@ export function ListingsSection({
               <Pencil size={13} aria-hidden="true" />
               <span>Edit Listing</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteError('');
-                setDeleteTarget(r);
-              }}
-              className={`${styles.btnDanger} ${styles.btnSm}`}
-            >
-              <Trash2 size={13} aria-hidden="true" />
-              <span>Delete</span>
-            </button>
           </>
         )}
       />
@@ -1423,6 +1420,12 @@ export function ListingsSection({
             <button
               type="button"
               onClick={async () => {
+                if (form.status === 'Out of Stock' && Number(form.quantity) > 0) {
+                  setFormError(
+                    "Status can't be 'Out of Stock' while quantity is greater than 0. Set quantity to 0 or choose another status."
+                  );
+                  return;
+                }
                 try {
                   await onUpdateListing(editing.listingId, {
                     price: Number(form.price),
@@ -1444,7 +1447,6 @@ export function ListingsSection({
           </>
         }
       >
-        {formError && <p className={styles.fieldError} role="alert">{formError}</p>}
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Price ($)</span>
           <input
@@ -1462,7 +1464,10 @@ export function ListingsSection({
             type="number"
             min="0"
             value={form.quantity}
-            onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+            onChange={(e) => {
+              setForm({ ...form, quantity: e.target.value });
+              if (formError) setFormError('');
+            }}
             className={styles.fieldControl}
           />
         </label>
@@ -1470,7 +1475,10 @@ export function ListingsSection({
           <span className={styles.fieldLabel}>Status</span>
           <select
             value={form.status}
-            onChange={(e) => setForm({ ...form, status: e.target.value })}
+            onChange={(e) => {
+              setForm({ ...form, status: e.target.value });
+              if (formError) setFormError('');
+            }}
             className={styles.fieldControl}
           >
             {LISTING_STATUSES.map((status) => (
@@ -1500,6 +1508,11 @@ export function ListingsSection({
               className={styles.fieldControl}
             />
           </label>
+        )}
+        {formError && (
+          <p ref={formErrorRef} className={styles.fieldError} role="alert">
+            {formError}
+          </p>
         )}
       </FormDrawer>
 

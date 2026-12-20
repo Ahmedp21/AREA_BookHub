@@ -913,19 +913,6 @@ export default function TableBookingForm({
               </div>
             </div>
           </div>
-          {hasReservationSelection && (
-            <div className={styles.freshReservationActions}>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleStartFreshReservation}
-                className={styles.secondaryBtn}
-              >
-                <RotateCcw size={15} aria-hidden="true" />
-                <span>Start Fresh Reservation</span>
-              </button>
-            </div>
-          )}
         </section>
 
             {/* Step 3: Available_Equipment with Booked_Quantity */}
