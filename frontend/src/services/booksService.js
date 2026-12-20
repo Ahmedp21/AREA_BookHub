@@ -1,4 +1,4 @@
-import { BOOKS, BOOK_CATEGORIES } from '../data/catalog.js';
+import { BOOKS } from '../data/catalog.js';
 import { apiRequest } from './apiClient.js';
 import {
   getCatalogBooks as getLocalCatalogBooks,
@@ -301,7 +301,7 @@ export const booksService = {
       options.push(name);
     };
 
-    BOOK_CATEGORIES.forEach(push);
+    push('All');
     books.forEach((book) => {
       const categories =
         Array.isArray(book.categories) && book.categories.length
