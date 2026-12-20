@@ -406,28 +406,6 @@ export default function BookingModal({ location, onClose }) {
                   <span>Payment Method</span>
                   <strong>{confirmedRecord.paymentMethod}</strong>
                 </div>
-                <div className={styles.summaryRow}>
-                  <span>Transaction</span>
-                  <strong>
-                    {confirmedRecord.transactionRecorded
-                      ? `Recorded (Order #${confirmedRecord.orderId})`
-                      : 'Pending backend Order/Transaction link'}
-                  </strong>
-                </div>
-                <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-                  <span>Total</span>
-                  <strong>${confirmedRecord.total.toFixed(2)}</strong>
-                </div>
-                <div className={styles.summaryRow}>
-                  <span>Payment Method</span>
-                  <strong>{confirmedRecord.paymentMethod}</strong>
-                </div>
-                {confirmedRecord.transactionRecorded && (
-                  <div className={styles.summaryRow}>
-                    <span>Transaction</span>
-                    <strong>{`Recorded (Order #${confirmedRecord.orderId})`}</strong>
-                  </div>
-                )}
                 <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
                   <span>Total</span>
                   <strong>${confirmedRecord.total.toFixed(2)}</strong>
@@ -472,25 +450,6 @@ export default function BookingModal({ location, onClose }) {
                     className={styles.secondaryBtn}
                   >
                     Book another space
-                  </button>
-                </div>
-                <div className={styles.confirmActions}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      navigate('/account/bookings');
-                    }}
-                    className={styles.primaryBtn}
-                  >
-                    View in Bookings
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className={styles.secondaryBtn}
-                  >
-                    Done
                   </button>
                 </div>
               </div>
