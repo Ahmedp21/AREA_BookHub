@@ -163,6 +163,13 @@ export default function BooksPage() {
     [catalogBooks]
   );
 
+  useEffect(() => {
+    if (catalogLoading) return;
+    if (!categoryOptions.includes(category)) {
+      setCategory('All');
+    }
+  }, [catalogLoading, categoryOptions, category]);
+
   const filteredBooks = useMemo(() => {
     return catalogBooks.filter((book) => {
       if (!book || typeof book !== 'object') return false;

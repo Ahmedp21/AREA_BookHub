@@ -24,6 +24,9 @@ import {
 } from '../utils/paymentMethods';
 import styles from './BookingModal.module.css';
 
+const NO_BOOKABLE_DATES_MESSAGE =
+  'No bookable dates are configured for this space yet. Please check back later.';
+
 function toDateStr(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -167,7 +170,6 @@ export default function BookingModal({ location, onClose }) {
   }, [scheduledDateStrings]);
 
   if (!location) return null;
-  if (!location.spots?.length) return null;
 
   const isDateClosed = (d, ds = toDateStr(d)) =>
     hasExplicitSchedule
@@ -253,6 +255,10 @@ export default function BookingModal({ location, onClose }) {
   };
 
   const validateBooking = () => {
+    if (!selectedSpot) {
+      setError(NO_BOOKABLE_DATES_MESSAGE);
+      return false;
+    }
     if (availabilityLoading) {
       setError('Please wait for the selected seating availability to load.');
       return false;
@@ -277,6 +283,10 @@ export default function BookingModal({ location, onClose }) {
   };
 
   const handleConfirmNow = async () => {
+    if (!selectedSpot) {
+      setError(NO_BOOKABLE_DATES_MESSAGE);
+      return false;
+    }
     if (!isAuthenticated) {
       notify('Sign in first', 'info');
       return;
@@ -320,6 +330,10 @@ export default function BookingModal({ location, onClose }) {
   };
 
   const handleAddToCart = () => {
+    if (!selectedSpot) {
+      setError(NO_BOOKABLE_DATES_MESSAGE);
+      return false;
+    }
     if (!validateBooking()) return;
     if (!isAuthenticated) {
       notify('Sign in first', 'info');
@@ -372,7 +386,34 @@ export default function BookingModal({ location, onClose }) {
           </button>
         </div>
 
-        {confirmedRecord ? (
+        {!location.spots?.length ? (
+          <div
+            className={styles.drawerBody}
+            style={{
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+            }}
+          >
+            <p
+              role="status"
+              style={{
+                margin: 0,
+                fontSize: '0.9rem',
+                color: 'var(--area-text-muted)',
+              }}
+            >
+              {NO_BOOKABLE_DATES_MESSAGE}
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className={styles.secondaryBtn}
+            >
+              Close
+            </button>
+          </div>
+        ) : confirmedRecord ? (
           <div className={styles.confirmationBody}>
             <div className={styles.confirmCard}>
               <div className={styles.confirmBadge}>
