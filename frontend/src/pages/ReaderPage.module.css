@@ -144,6 +144,39 @@
   font-size: 1.2rem;
 }
 
+.softCopyBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--area-border);
+  background: var(--area-bg-soft);
+}
+
+.softCopyLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--area-amber-dark);
+}
+
+.softCopyUrl {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--area-amber-dark);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.softCopyUrl:hover {
+  color: var(--area-amber);
+}
+
 .readerFooter {
   margin-top: 12px;
   padding-top: 16px;

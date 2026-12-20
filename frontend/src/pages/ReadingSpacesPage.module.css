@@ -155,13 +155,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
-}
-
-.seatingSummary {
-  font-size: 0.78rem;
-  color: var(--area-text-muted);
 }
 
 .bookBtn {

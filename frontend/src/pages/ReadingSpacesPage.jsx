@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Clock, LampDesk, MapPin, Users } from 'lucide-react';
+import { Clock, LampDesk, MapPin, Phone, Users } from 'lucide-react';
 import BookingModal from '../components/BookingModal';
 import { AccountErrorState, AccountSkeleton } from '../components/account/AccountSkeleton';
 import { getReadingSpaces } from '../data/catalog';
@@ -93,12 +93,15 @@ export default function ReadingSpacesPage() {
                   <Clock size={16} className={styles.metaIcon} />
                   <span>{space.openingHours}</span>
                 </p>
+                {space.phone && (
+                  <p className={styles.metaItem}>
+                    <Phone size={16} className={styles.metaIcon} />
+                    <span>{space.phone}</span>
+                  </p>
+                )}
                 <p className={styles.metaItem}>
                   <Users size={16} className={styles.metaIcon} />
-                  <span>
-                    Up to {space.capacity} readers · {space.spots.length} seating
-                    types
-                  </span>
+                  <span>Up to {space.capacity} readers</span>
                 </p>
               </div>
 
@@ -112,9 +115,6 @@ export default function ReadingSpacesPage() {
               </div>
 
               <div className={styles.cardFooter}>
-              <span className={styles.seatingSummary}>
-                {space.spots.map((s) => s.name).join(' · ')}
-              </span>
               <button
                 type="button"
                 onClick={() => setBookingTarget(space)}

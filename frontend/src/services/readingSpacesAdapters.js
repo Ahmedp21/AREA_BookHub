@@ -93,6 +93,7 @@ export function mapReadingSpacesResponse(response, fallbackSpaces = []) {
         address.split(',').pop()?.trim() ||
         'Reading Space',
       address: address || fallback?.address || '',
+      phone: String(field(space, 'phone') || '').trim() || fallback?.phone || '',
       openingHours,
       startHour,
       endHour,

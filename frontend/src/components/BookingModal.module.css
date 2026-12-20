@@ -375,6 +375,14 @@
   color: var(--area-text-muted);
 }
 
+.spacePrice {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--area-amber-dark);
+  flex-shrink: 0;
+}
+
 .paymentSelect {
   width: 100%;
   min-height: 42px;
