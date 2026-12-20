@@ -1,19 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Send,
   ShieldCheck,
 } from 'lucide-react';
-import { HUB_TYPES, ROLES } from '../config/roles';
+import { getBackendVenueType, HUB_TYPES, ROLES } from '../config/roles';
 import { useArea } from '../context/AreaContext';
-import { accountService } from '../services/accountService';
-import { systemAdminService } from '../services/systemAdminService';
+import { buildRegisterPayload } from '../services/apiClient';
+import {
+  addVerificationRequest,
+  hasPendingVerificationRequest,
+} from '../services/verificationRequestsStore';
 import formStyles from './AuthForms.module.css';
 import styles from './AdminPortalAuthSection.module.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const ADMIN_PORTAL_OPTIONS = [
+  { value: 'library', label: 'Library Admin' },
+  { value: 'hobby-hub', label: 'Hobby Hub Admin' },
+  { value: 'reading-space', label: 'Reading Space Admin' },
+];
 
 export default function AdminPortalAuthSection({
   variant = 'vellum',
@@ -26,6 +37,8 @@ export default function AdminPortalAuthSection({
   const [fullName, setFullName] = useState('');
   const [applyEmail, setApplyEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [street, setStreet] = useState('');
+  const [city, setCity] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [venueName, setVenueName] = useState('');
@@ -37,6 +50,33 @@ export default function AdminPortalAuthSection({
   const [applyStatusErr, setApplyStatusErr] = useState('');
   const [applyReceipt, setApplyReceipt] = useState(null);
   const [applyBusy, setApplyBusy] = useState(false);
+  const [portalOpen, setPortalOpen] = useState(false);
+  const portalDropdownRef = useRef(null);
+  const portalTriggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!portalOpen) return undefined;
+    const handleOutsideClick = (event) => {
+      if (
+        portalDropdownRef.current &&
+        !portalDropdownRef.current.contains(event.target)
+      ) {
+        setPortalOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') {
+        setPortalOpen(false);
+        portalTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [portalOpen]);
 
   const validateApply = () => {
     const next = {};
@@ -45,6 +85,8 @@ export default function AdminPortalAuthSection({
       next.applyEmail = 'Please enter a valid work email address.';
     }
     if (!phone.trim()) next.phone = 'Please enter a contact phone number.';
+    if (!street.trim()) next.street = 'Street is required.';
+    if (!city.trim()) next.city = 'City is required.';
     if (!password || password.length < 8) {
       next.password = 'Password must be at least 8 characters.';
     }
@@ -75,30 +117,22 @@ export default function AdminPortalAuthSection({
     setApplyStatusErr('');
     if (!validateApply()) return;
 
+    const trimmedEmail = applyEmail.trim();
+    if (hasPendingVerificationRequest(trimmedEmail)) {
+      setApplyStatusErr('A request for this email is already pending.');
+      return;
+    }
+
     setApplyBusy(true);
     try {
       const locations = venueLocations.map((location) => location.trim()).filter(Boolean);
       const venueOpeningHours = openingHours.trim();
-      const account = await accountService.registerPendingAdmin({
-        name: fullName.trim(),
-        email: applyEmail.trim(),
-        phone: phone.trim(),
-        password,
-        role: adminRole,
-        venueMode: 'new',
-        venueName: venueName.trim(),
-        venueLocation: locations[0],
-        venueLocations: locations,
-        openingHours: venueOpeningHours,
-        capacity: 18,
-        hubType,
-        notes: notes.trim(),
-      });
-
-      const venueId =
+      const requestType =
         adminRole === ROLES.LIBRARY_ADMIN
-          ? account.assignedLibraryId
-          : account.assignedHubIds?.[0] || '';
+          ? 'Library'
+          : hubType === HUB_TYPES.READING_SPACE
+            ? 'Reading Space'
+            : 'Hobby Hub';
       const roleLabel =
         adminRole === ROLES.LIBRARY_ADMIN
           ? 'Library Admin'
@@ -106,46 +140,44 @@ export default function AdminPortalAuthSection({
             ? 'Reading Space Admin'
             : 'Hobby Hub Admin';
 
-      if (account.backendAccount) {
-        setApplyReceipt({
-          id: account.id || '',
-          email: account.email,
-          venueName: venueName.trim(),
-          roleLabel,
-          backendCreated: true,
-        });
-        notify('Administrator account created!');
-      } else {
-        const verification = systemAdminService.submitAdminVerificationRequest({
-          applicantName: account.name,
-          applicantEmail: account.email,
-          phone: account.phone,
-          type:
-            adminRole === ROLES.LIBRARY_ADMIN
-              ? 'Library'
-              : hubType === HUB_TYPES.READING_SPACE
-                ? 'Reading Space'
-                : 'Hobby Hub',
-          venueMode: 'new',
-          venueId,
-          venueName: venueName.trim(),
-          location: locations[0],
-          locations,
-          openingHours: venueOpeningHours,
-          capacity: 18,
-          hubType,
-          notes: notes.trim(),
-        });
+      const registerPayload = buildRegisterPayload({
+        name: fullName.trim(),
+        email: trimmedEmail,
+        phone: phone.trim(),
+        street: street.trim(),
+        city: city.trim(),
+        password,
+        confirmPassword,
+        userType: adminRole,
+        venueName: venueName.trim(),
+        locations,
+        openingHours: venueOpeningHours,
+        venueType: getBackendVenueType(adminRole, hubType),
+        verificationNotes: notes.trim(),
+      });
 
-        setApplyReceipt({
-          id: verification.id,
-          email: account.email,
-          venueName: venueName.trim(),
-          roleLabel,
-          backendCreated: false,
-        });
-        notify('Verification request sent to System Admin!');
-      }
+      const saved = addVerificationRequest({
+        type: requestType,
+        registerPayload,
+      });
+
+      setApplyReceipt({
+        id: saved.id,
+        email: trimmedEmail,
+        venueName: venueName.trim(),
+        roleLabel,
+      });
+      setFullName('');
+      setApplyEmail('');
+      setPhone('');
+      setStreet('');
+      setCity('');
+      setPassword('');
+      setConfirmPassword('');
+      setVenueName('');
+      setVenueLocations(['', '']);
+      setNotes('');
+      notify('Your request was sent to the System Admin. You can sign in after it is approved.');
     } catch (err) {
       setApplyStatusErr(err.message || 'Could not submit verification request.');
     } finally {
@@ -178,26 +210,123 @@ export default function AdminPortalAuthSection({
     }
     setVenueName('');
     setVenueLocations(['', '']);
+    setStreet('');
+    setCity('');
     setApplyErrors({});
     setApplyStatusErr('');
   };
 
   return (
     <div className={`${styles.root} ${isCard ? styles.cardVariant : styles.vellumVariant}`}>
-      <label className={styles.field} style={{ marginBottom: '0.15rem' }}>
+      <div className={styles.field} style={{ marginBottom: '0.15rem' }}>
         <span className={styles.label}>Admin Portal *</span>
-        <select
-          value={adminPortalValue}
-          onChange={(e) => handleAdminPortalChange(e.target.value)}
-          className={styles.input}
-          aria-label="Administrator type"
-          required
+        <div
+          ref={portalDropdownRef}
+          className={formStyles.selectContainer}
+          onKeyDown={(event) => {
+            const currentIdx = ADMIN_PORTAL_OPTIONS.findIndex(
+              (opt) => opt.value === adminPortalValue
+            );
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              if (!portalOpen) {
+                setPortalOpen(true);
+                return;
+              }
+              const nextOpt =
+                ADMIN_PORTAL_OPTIONS[(currentIdx + 1) % ADMIN_PORTAL_OPTIONS.length];
+              handleAdminPortalChange(nextOpt.value);
+            } else if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              if (!portalOpen) {
+                setPortalOpen(true);
+                return;
+              }
+              const prevOpt =
+                ADMIN_PORTAL_OPTIONS[
+                  (currentIdx - 1 + ADMIN_PORTAL_OPTIONS.length) %
+                    ADMIN_PORTAL_OPTIONS.length
+                ];
+              handleAdminPortalChange(prevOpt.value);
+            } else if (event.key === 'Enter' || event.key === ' ') {
+              if (portalOpen && event.target !== portalTriggerRef.current) {
+                event.preventDefault();
+                setPortalOpen(false);
+                portalTriggerRef.current?.focus();
+              }
+            }
+          }}
         >
-          <option value="library">Library Admin</option>
-          <option value="hobby-hub">Hobby Hub Admin</option>
-          <option value="reading-space">Reading Space Admin</option>
-        </select>
-      </label>
+          <button
+            ref={portalTriggerRef}
+            type="button"
+            aria-label="Administrator type"
+            aria-haspopup="listbox"
+            aria-expanded={portalOpen}
+            onClick={() => setPortalOpen((prev) => !prev)}
+            className={`${formStyles.selectTrigger} ${
+              portalOpen ? formStyles.selectTriggerOpen : ''
+            }`}
+          >
+            <span>
+              {ADMIN_PORTAL_OPTIONS.find((opt) => opt.value === adminPortalValue)
+                ?.label || 'Library Admin'}
+            </span>
+            <ChevronDown
+              size={15}
+              aria-hidden="true"
+              className={`${formStyles.selectChevron} ${
+                portalOpen ? formStyles.selectChevronOpen : ''
+              }`}
+            />
+          </button>
+
+          {portalOpen && (
+            <ul
+              role="listbox"
+              aria-label="Administrator type"
+              className={formStyles.selectMenu}
+            >
+              {ADMIN_PORTAL_OPTIONS.map((option) => {
+                const selected = option.value === adminPortalValue;
+                return (
+                  <li
+                    key={option.value}
+                    role="option"
+                    aria-selected={selected}
+                    tabIndex={0}
+                    onClick={() => {
+                      handleAdminPortalChange(option.value);
+                      setPortalOpen(false);
+                      portalTriggerRef.current?.focus();
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        handleAdminPortalChange(option.value);
+                        setPortalOpen(false);
+                        portalTriggerRef.current?.focus();
+                      }
+                    }}
+                    className={`${formStyles.selectOption} ${
+                      selected ? formStyles.selectOptionSelected : ''
+                    }`}
+                  >
+                    <span>{option.label}</span>
+                    {selected && (
+                      <Check
+                        size={14}
+                        aria-hidden="true"
+                        className={formStyles.selectCheck}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
 
       <h2 className={styles.formTitle}>{venueLabel} Admin Application</h2>
       <div className={styles.introBanner}>
@@ -211,36 +340,16 @@ export default function AdminPortalAuthSection({
         <div className={styles.receiptCard} role="status">
           <div className={styles.statusHead}>
             <CheckCircle2 size={18} aria-hidden="true" />
-            <strong>
-              {applyReceipt.backendCreated
-                ? 'Administrator Account Created'
-                : 'Verification Sent to System Admin'}
-            </strong>
+            <strong>Verification Sent to System Admin</strong>
           </div>
-          {applyReceipt.backendCreated ? (
-            <>
-              <p className={styles.statusCopy}>
-                Your <strong>{applyReceipt.roleLabel}</strong> account for{' '}
-                <strong>{applyReceipt.venueName}</strong> is active.
-              </p>
-              <p className={styles.statusCopy}>
-                You can now sign in with <strong>{applyReceipt.email}</strong> to
-                open your console.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className={styles.statusCopy}>
-                Request <strong>#{applyReceipt.id}</strong> for{' '}
-                <strong>{applyReceipt.venueName}</strong> ({applyReceipt.roleLabel}) has been
-                sent to the System Admin Verification Center.
-              </p>
-              <p className={styles.statusCopy}>
-                Once System Admin clicks <strong>Approve</strong>, your notification will be active
-                and you can sign in with <strong>{applyReceipt.email}</strong> to open your console.
-              </p>
-            </>
-          )}
+          <p className={styles.statusCopy}>
+            Your request was sent to the System Admin. You can sign in after it is approved.
+          </p>
+          <p className={styles.statusCopy}>
+            Request <strong>#{applyReceipt.id}</strong> for{' '}
+            <strong>{applyReceipt.venueName}</strong> ({applyReceipt.roleLabel}) —{' '}
+            <strong>{applyReceipt.email}</strong>.
+          </p>
           <div className={styles.receiptActions}>
             {onSwitchToSignIn && (
               <button
@@ -315,6 +424,50 @@ export default function AdminPortalAuthSection({
               <span className={styles.fieldError}>{applyErrors.applyEmail}</span>
             )}
           </label>
+
+          <div className={styles.addressRow}>
+            <label className={styles.field}>
+              <span className={styles.label}>Street *</span>
+              <input
+                type="text"
+                autoComplete="street-address"
+                value={street}
+                onChange={(e) => {
+                  setStreet(e.target.value);
+                  setApplyErrors((p) => ({ ...p, street: '' }));
+                }}
+                placeholder="123 Main St"
+                className={styles.input}
+                aria-invalid={Boolean(applyErrors.street)}
+                aria-required="true"
+                required
+              />
+              {applyErrors.street && (
+                <span className={styles.fieldError}>{applyErrors.street}</span>
+              )}
+            </label>
+
+            <label className={styles.field}>
+              <span className={styles.label}>City *</span>
+              <input
+                type="text"
+                autoComplete="address-level2"
+                value={city}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  setApplyErrors((p) => ({ ...p, city: '' }));
+                }}
+                placeholder="Cairo"
+                className={styles.input}
+                aria-invalid={Boolean(applyErrors.city)}
+                aria-required="true"
+                required
+              />
+              {applyErrors.city && (
+                <span className={styles.fieldError}>{applyErrors.city}</span>
+              )}
+            </label>
+          </div>
 
           <div className={styles.twoCol}>
             <label className={styles.field}>

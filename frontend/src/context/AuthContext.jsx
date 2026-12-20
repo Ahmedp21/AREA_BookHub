@@ -158,11 +158,13 @@ export function AuthProvider({ children }) {
   );
 
   const signUp = useCallback(
-    async ({ name, email, phone, password, userType }) => {
+    async ({ name, email, phone, street, city, password, userType }) => {
       const createdUser = await accountService.signUp({
         name,
         email,
         phone,
+        street,
+        city,
         password,
         userType,
       });

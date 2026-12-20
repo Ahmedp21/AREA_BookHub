@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -15,6 +15,10 @@ import { StatCard, StatusBadge } from '../../components/systemAdmin/DashboardShe
 import { useRouter } from '../../context/RouterContext';
 import { HUB_TYPES, normalizeHubType, normalizeRole, ROLES } from '../../config/roles';
 import { systemAdminService } from '../../services/systemAdminService';
+import {
+  formatRelativeTime,
+  getVerificationRequests,
+} from '../../services/verificationRequestsStore';
 import { buildSmoothSvgPath } from '../../utils/chartGeometry';
 import styles from './SystemAdmin.module.css';
 
@@ -421,6 +425,31 @@ export function BarChartCard({ title, data, dataKey, color, animateBars = false 
   );
 }
 
+function mapStoredPendingVerifications() {
+  return getVerificationRequests()
+    .filter((req) => req?.status === 'Pending')
+    .sort((a, b) => {
+      const ta = Date.parse(a?.submittedAt || '') || 0;
+      const tb = Date.parse(b?.submittedAt || '') || 0;
+      return tb - ta;
+    })
+    .map((req) => {
+      const applicant = String(req?.registerPayload?.fullName || '').trim();
+      const rawName = req?.registerPayload?.venueName;
+      const name =
+        typeof rawName === 'string' && rawName.trim()
+          ? rawName.trim()
+          : applicant || 'Pending Verification';
+      return {
+        id: req.id,
+        name,
+        type: req.type,
+        applicant,
+        status: req.status,
+      };
+    });
+}
+
 export function DashboardOverviewSection({
   data,
   dashboardData,
@@ -432,9 +461,22 @@ export function DashboardOverviewSection({
   const openComplaints = oversight.complaints.filter(
     (c) => c.status === 'Open' || c.status === 'In review'
   ).length;
-  const pendingVerifications = oversight.verifications.filter(
-    (v) => v.status === 'Pending'
+  const [pendingVerifications, setPendingVerifications] = useState(() =>
+    mapStoredPendingVerifications()
   );
+
+  useEffect(() => {
+    const syncPending = () => {
+      setPendingVerifications(mapStoredPendingVerifications());
+    };
+    syncPending();
+    window.addEventListener('storage', syncPending);
+    window.addEventListener('area:verifications-updated', syncPending);
+    return () => {
+      window.removeEventListener('storage', syncPending);
+      window.removeEventListener('area:verifications-updated', syncPending);
+    };
+  }, [data]);
 
   return (
     <div className={styles.stackLg}>
@@ -516,17 +558,21 @@ export function DashboardOverviewSection({
             </button>
           </div>
           <div className={styles.listStack}>
-            {pendingVerifications.slice(0, 4).map((v) => (
-              <div key={v.id} className={styles.listItem}>
-                <div>
-                  <p style={{ fontWeight: 600 }}>{v.name}</p>
-                  <p style={{ color: 'var(--adm-muted-fg)' }}>
-                    {v.type} · {v.applicant}
-                  </p>
+            {pendingVerifications.length === 0 ? (
+              <p className={styles.sectionSub}>No pending verifications</p>
+            ) : (
+              pendingVerifications.slice(0, 5).map((v) => (
+                <div key={v.id} className={styles.listItem}>
+                  <div>
+                    <p style={{ fontWeight: 600 }}>{v.name}</p>
+                    <p style={{ color: 'var(--adm-muted-fg)' }}>
+                      {v.type} · {v.applicant}
+                    </p>
+                  </div>
+                  <StatusBadge label={v.status} />
                 </div>
-                <StatusBadge label={v.status} />
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -1101,7 +1147,7 @@ export function DirectorySection({
   );
 }
 
-export function VerificationCenterSection({ verifications, onDecision }) {
+export function VerificationCenterSection({ verifications, onDecision, busyId = null }) {
   const [tab, setTab] = useState('Library');
   const [reasons, setReasons] = useState({});
   const getVerificationType = (item) =>
@@ -1131,16 +1177,26 @@ export function VerificationCenterSection({ verifications, onDecision }) {
       </div>
 
       <div className={styles.stackMd}>
-        {filtered.map((v) => (
+        {filtered.map((v) => {
+          const isBusy = busyId === v.id;
+          const isDecided = v.status !== 'Pending';
+          const applicantAddress = [v.street, v.city].filter(Boolean).join(', ');
+          return (
           <div key={v.id} className={styles.card}>
             <div className={styles.cardHead}>
               <div>
                 <h3 className={styles.cardTitle}>{v.name}</h3>
                 <p style={{ fontSize: '0.75rem', color: 'var(--adm-muted-fg)' }}>
                   Applicant: {v.applicant}
-                  {v.applicantEmail ? ` (${v.applicantEmail})` : ''} · Submitted {v.submittedAt}
+                  {v.applicantEmail ? ` (${v.applicantEmail})` : ''} · Submitted{' '}
+                  {formatRelativeTime(v.submittedAt)}
                 </p>
-                {(v.location || v.openingHours || v.phone) && (
+                {applicantAddress && (
+                  <p style={{ fontSize: '0.74rem', color: 'var(--adm-muted-fg)', marginTop: '0.15rem' }}>
+                    Address: {applicantAddress}
+                  </p>
+                )}
+                {(v.location || v.locations?.length > 0 || v.openingHours || v.phone) && (
                   <p style={{ fontSize: '0.74rem', color: 'var(--adm-muted-fg)', marginTop: '0.2rem' }}>
                     {[
                       v.locations?.length ? v.locations.join(', ') : v.location,
@@ -1157,42 +1213,53 @@ export function VerificationCenterSection({ verifications, onDecision }) {
             <p style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: 'var(--adm-muted-fg)' }}>
               {v.notes}
             </p>
-            <div
-              style={{
-                marginTop: '0.85rem',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '0.5rem',
-                alignItems: 'center',
-              }}
-            >
-              <input
-                placeholder="Decision note or rejection reason..."
-                value={reasons[v.id] || ''}
-                onChange={(e) =>
-                  setReasons((prev) => ({ ...prev, [v.id]: e.target.value }))
-                }
-                className={styles.input}
-                style={{ flex: '1 1 200px' }}
-              />
-              <button
-                type="button"
-                onClick={() => onDecision(v.id, 'Approved', reasons[v.id])}
-                className={styles.primaryBtn}
+            {v.decisionNote && isDecided && (
+              <p style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: 'var(--adm-muted-fg)' }}>
+                Decision note: {v.decisionNote}
+              </p>
+            )}
+            {!isDecided && (
+              <div
+                style={{
+                  marginTop: '0.85rem',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem',
+                  alignItems: 'center',
+                }}
               >
-                <Check size={13} />
-                <span>Approve</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDecision(v.id, 'Rejected', reasons[v.id])}
-                className={styles.dangerOutlineBtn}
-              >
-                Reject
-              </button>
-            </div>
+                <input
+                  placeholder="Decision note or rejection reason..."
+                  value={reasons[v.id] ?? v.decisionNote ?? ''}
+                  disabled={isBusy}
+                  onChange={(e) =>
+                    setReasons((prev) => ({ ...prev, [v.id]: e.target.value }))
+                  }
+                  className={styles.input}
+                  style={{ flex: '1 1 200px' }}
+                />
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onDecision(v.id, 'Approved', reasons[v.id])}
+                  className={styles.primaryBtn}
+                >
+                  <Check size={13} />
+                  <span>{isBusy ? 'Processing…' : 'Approve'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onDecision(v.id, 'Rejected', reasons[v.id])}
+                  className={styles.dangerOutlineBtn}
+                >
+                  Reject
+                </button>
+              </div>
+            )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
