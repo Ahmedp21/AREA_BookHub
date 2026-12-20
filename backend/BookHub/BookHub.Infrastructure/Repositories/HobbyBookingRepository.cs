@@ -70,6 +70,7 @@ namespace BookHub.Infrastructure.Repositories
             _httpContextAccessor = httpContextAccessor;
         }
 
+
         public async Task<int> ReserveRoomAsync(RoomBookingRequestDTO request)
         {
             // Get the logged-in client's ID
@@ -86,9 +87,7 @@ namespace BookHub.Infrastructure.Repositories
             if (request.EndTime <= request.StartTime)
                 throw new ArgumentException("End time must be after start time.");
 
-            
-
-            //  Find the listing
+            // Find the listing
             var listing = await _context.BookingListeds
                 .FirstOrDefaultAsync(l => l.ListingId == request.ListingId);
 
@@ -96,7 +95,7 @@ namespace BookHub.Infrastructure.Repositories
                 throw new KeyNotFoundException("Room listing not found.");
 
             if (listing.IsClosed)
-                throw new Exception("This listing is closed.");
+                throw new InvalidOperationException("This listing is closed.");
 
             // Find the exact room using HubId + RoomName
             var room = await _context.Rooms
@@ -107,29 +106,23 @@ namespace BookHub.Infrastructure.Repositories
             if (room == null)
                 throw new KeyNotFoundException("Room not found.");
 
-
-            if (request.BookedPlaces <= 0)
-                throw new ArgumentException("You must book at least one place.");
-
-            // Check room availability
+            // Prepare date and time
             var date = DateOnly.FromDateTime(request.Date);
             var startTime = TimeOnly.FromTimeSpan(request.StartTime);
             var endTime = TimeOnly.FromTimeSpan(request.EndTime);
 
-            var alreadyBookedPlaces = await _context.Bookings
-            .Where(b =>
-                b.status == "Confirmed" &&
-                b.ListingId == request.ListingId &&
-                b.Date == date &&
-                b.StartTime < endTime &&
-                b.EndTime > startTime)
-            .SumAsync(b => (int?)b.BookedPlaces) ?? 0;
+            // Check whether the entire room is already booked
+            bool isAlreadyBooked = await _context.Bookings
+                .AnyAsync(b =>
+                    b.status == "Confirmed" &&
+                    b.ListingId == request.ListingId &&
+                    b.Date == date &&
+                    b.StartTime < endTime &&
+                    b.EndTime > startTime);
 
-            if (alreadyBookedPlaces + request.BookedPlaces > room.Capacity)
-                throw new InvalidOperationException("Not enough available places.");
-            if (request.BookedPlaces > room.Capacity)
-                throw new ArgumentException("Requested places exceed room capacity.");
-
+            if (isAlreadyBooked)
+                throw new InvalidOperationException(
+                    "This room is already booked during the selected time.");
 
             // Validate requested equipment
             var equipmentIds = request.Equipments
@@ -137,10 +130,12 @@ namespace BookHub.Infrastructure.Repositories
                 .ToList();
 
             if (equipmentIds.Distinct().Count() != equipmentIds.Count)
-                throw new ArgumentException("Duplicate equipment entries are not allowed.");
+                throw new ArgumentException(
+                    "Duplicate equipment entries are not allowed.");
 
             if (request.Equipments.Any(e => e.Quantity <= 0))
-                throw new ArgumentException("Equipment quantity must be greater than or equal zero.");
+                throw new ArgumentException(
+                    "Equipment quantity must be greater than zero.");
 
             var availableEquipments = await _context.AvailableEquipments
                 .Where(e =>
@@ -149,14 +144,15 @@ namespace BookHub.Infrastructure.Repositories
                 .ToListAsync();
 
             if (availableEquipments.Count != equipmentIds.Count)
-                throw new KeyNotFoundException("Some requested equipment does not exist in this hub.");
+                throw new KeyNotFoundException(
+                    "Some requested equipment does not exist in this hub.");
 
-            // Calculate the duration
+            // Calculate booking duration
             decimal durationHours =
                 (decimal)(request.EndTime - request.StartTime).TotalHours;
 
-            // Calculate room price
-            decimal totalPrice = room.PricePerHour * durationHours * request.BookedPlaces;
+            // Calculate room price (whole room, not per seat)
+            decimal totalPrice = room.PricePerHour * durationHours;
 
             // Check equipment availability and calculate equipment prices
             foreach (var requestedEquipment in request.Equipments)
@@ -198,13 +194,14 @@ namespace BookHub.Infrastructure.Repositories
                     StartTime = startTime,
                     EndTime = endTime,
                     TotalPrice = totalPrice,
-                    BookedPlaces = request.BookedPlaces
+
+                    // 1 means the entire room is booked
+                    BookedPlaces = 1
                 };
 
                 _context.Bookings.Add(booking);
 
                 await _context.SaveChangesAsync();
-
 
                 // Create HobbyBooking
                 var hobbyBooking = new HobbyBooking
@@ -241,7 +238,8 @@ namespace BookHub.Infrastructure.Repositories
             }
         }
 
-        
+
+
         public async Task<List<EquipmentBookingDTO>> GetAvailableEqipmentsAsync(int hub_id)
         {
             var query = await _context.AvailableEquipments
@@ -258,87 +256,31 @@ namespace BookHub.Infrastructure.Repositories
             return query;
         }
 
-        public async Task<AvailableRoomSlotsResponseDTO> GetAvailableRoomSlotsAsync(AvailableRoomSlotsRequestDTO request)
+
+
+        public async Task<AvailableRoomSlotsResponseDTO> GetAvailableRoomSlotsAsync(
+            AvailableRoomSlotsRequestDTO request)
         {
             DayOfWeek day = request.Date.DayOfWeek;
+
+            // Get hub opening hours
             var opening_hours = await _context.Database
-    .SqlQuery<string>($@"
-        select hh.opening_hours as Value
-        from booking_listed bl
-        join hub hh on bl.hub_id = hh.hub_id
-        where bl.listing_id = {request.ListingId}
-          and bl.Date = {request.Date}
-    ")
-    .FirstOrDefaultAsync();
+                .SqlQuery<string>($@"
+            select hh.opening_hours as Value
+            from booking_listed bl
+            join hub hh on bl.hub_id = hh.hub_id
+            where bl.listing_id = {request.ListingId}
+              and bl.Date = {request.Date}
+        ")
+                .FirstOrDefaultAsync();
 
             if (opening_hours == null)
-            {
-                throw new Exception("Listing not found.");
-            }
+                throw new KeyNotFoundException("Listing not found.");
 
+            // Check whether the hub is open on the selected day
             bool open = IsHubOpenAtThatDay(day, opening_hours);
 
-            if(open)
-            {
-                string[] parts = opening_hours.Split(' ');
-
-                TimeOnly start = TimeOnly.Parse(parts[1] + " " + parts[2]);
-                TimeOnly end = TimeOnly.Parse(parts[4] + " " + parts[5]);
-
-                DateOnly date = request.Date;
-
-                var capacity = await _context.Database
-    .SqlQuery<int>($@"
-        select r.capacity as Value
-        from room r
-        join booking_listed bl
-            on r.name = bl.Room_Name
-            and r.hub_id = bl.hub_id
-        where bl.listing_id = {request.ListingId}
-          and bl.Date = {request.Date}
-    ")
-    .FirstOrDefaultAsync();
-
-                if (capacity == 0)
-                {
-                    throw new Exception("Room not found for this listing.");
-                }
-
-                List<AvailableRoomSlotDTO> availableSlots = new List<AvailableRoomSlotDTO>();
-
-                for (TimeOnly current = start; current.AddHours(1) <= end;
-                 current = current.AddHours(1))
-                {
-                    TimeOnly slotStart = current;
-                    TimeOnly slotEnd = current.AddHours(1);
-
-                    var alreadyBookedPlaces = await _context.Bookings
-                     .Where(b =>
-                         b.ListingId == request.ListingId &&
-                         b.Date == date &&
-                         b.status == "Confirmed" &&
-                         b.StartTime < slotEnd &&
-                         b.EndTime > slotStart)
-                     .SumAsync(b => (int?)b.BookedPlaces) ?? 0;
-
-                    int availablePlaces = Math.Max(0, capacity - alreadyBookedPlaces);
-
-                    AvailableRoomSlotDTO slot = new AvailableRoomSlotDTO();
-                    slot.StartTime = slotStart;
-                    slot.EndTime = slotEnd;
-                    slot.AvailablePlaces = availablePlaces;
-
-                    availableSlots.Add(slot);
-
-                }
-                AvailableRoomSlotsResponseDTO respone = new AvailableRoomSlotsResponseDTO();
-                respone.Slots = availableSlots;
-                respone.Date = request.Date;
-                respone.ListingId = request.ListingId;
-
-                return respone;
-            }
-            else
+            if (!open)
             {
                 return new AvailableRoomSlotsResponseDTO
                 {
@@ -348,7 +290,66 @@ namespace BookHub.Infrastructure.Repositories
                 };
             }
 
+            // Extract opening and closing times
+            string[] parts = opening_hours.Split(' ');
 
+            TimeOnly start = TimeOnly.Parse(parts[1] + " " + parts[2]);
+            TimeOnly end = TimeOnly.Parse(parts[4] + " " + parts[5]);
+
+            // Get room capacity
+            var capacity = await _context.Database
+                .SqlQuery<int>($@"
+            select r.capacity as Value
+            from room r
+            join booking_listed bl
+                on r.name = bl.Room_Name
+                and r.hub_id = bl.hub_id
+            where bl.listing_id = {request.ListingId}
+              and bl.Date = {request.Date}
+        ")
+                .FirstOrDefaultAsync();
+
+            if (capacity == 0)
+                throw new KeyNotFoundException(
+                    "Room not found for this listing.");
+
+            // Generate available hourly slots
+            List<AvailableRoomSlotDTO> availableSlots = new();
+
+            for (TimeOnly current = start;
+                 current.AddHours(1) <= end;
+                 current = current.AddHours(1))
+            {
+                TimeOnly slotStart = current;
+                TimeOnly slotEnd = current.AddHours(1);
+
+                // Check if the entire room is already booked
+                bool isBooked = await _context.Bookings
+                    .AnyAsync(b =>
+                        b.ListingId == request.ListingId &&
+                        b.Date == request.Date &&
+                        b.status == "Confirmed" &&
+                        b.StartTime < slotEnd &&
+                        b.EndTime > slotStart);
+
+                availableSlots.Add(new AvailableRoomSlotDTO
+                {
+                    StartTime = slotStart,
+                    EndTime = slotEnd,
+
+                    // Whole room: either fully available or fully reserved
+                    AvailablePlaces = isBooked ? 0 : capacity
+                });
+            }
+
+            return new AvailableRoomSlotsResponseDTO
+            {
+                ListingId = request.ListingId,
+                Date = request.Date,
+                Slots = availableSlots
+            };
         }
+
+
     }
 }
