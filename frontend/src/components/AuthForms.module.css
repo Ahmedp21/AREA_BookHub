@@ -11,6 +11,23 @@
   margin-bottom: 0.72rem;
 }
 
+.addressRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.62rem;
+  margin-bottom: 0.72rem;
+}
+
+.addressRow .fieldGroup {
+  margin-bottom: 0;
+}
+
+@media (min-width: 440px) {
+  .addressRow {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
 .label {
   display: block;
   margin-bottom: 0.28rem;
