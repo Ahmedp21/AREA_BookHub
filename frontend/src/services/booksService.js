@@ -74,6 +74,20 @@ function mapApiListing(rawListing, book) {
   const providerType = normalizeText(rawListing.providerType, 'Library');
   const isClientProvider = providerType.toLowerCase() === 'client';
 
+  const locations = Array.isArray(rawListing.locations)
+    ? rawListing.locations.map((loc) => normalizeText(loc)).filter(Boolean)
+    : [];
+  const clientAddress = [normalizeText(rawListing.street), normalizeText(rawListing.city)]
+    .filter(Boolean)
+    .join(', ');
+  const libraryLocation =
+    locations.join(', ') ||
+    clientAddress ||
+    (isClientProvider ? 'Neighborhood Exchange (Client Provider)' : 'Location not provided');
+  const phone =
+    normalizeText(rawListing.phone) ||
+    (isClientProvider ? 'Direct message on checkout' : 'Not provided');
+
   let disabledReason = '';
   if (!active) disabledReason = `Listing ${status.toLowerCase()}`;
   else if (quantity <= 0) disabledReason = 'Out of stock';
@@ -89,10 +103,8 @@ function mapApiListing(rawListing, book) {
     providerType,
     providerId: String(rawListing.providerId ?? ''),
     providerName: normalizeText(rawListing.providerName, 'Unknown Provider'),
-    libraryLocation: isClientProvider
-      ? 'Neighborhood Exchange (Client Provider)'
-      : 'Location not provided by API',
-    phone: isClientProvider ? 'Direct message on checkout' : 'Not provided by API',
+    libraryLocation,
+    phone,
     distanceKm: 99,
     quantity,
     status,

@@ -64,7 +64,6 @@ export default function BookingModal({ location, onClose }) {
   );
   const [startHour, setStartHour] = useState(null);
   const [duration, setDuration] = useState(2);
-  const [spotId, setSpotId] = useState(location?.spots?.[0]?.id ?? '');
   const [readers, setReaders] = useState(1);
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
@@ -81,7 +80,6 @@ export default function BookingModal({ location, onClose }) {
     setSelectedDate(findFirstOpenDate(location));
     setStartHour(null);
     setDuration(2);
-    setSpotId(location.spots?.[0]?.id ?? '');
     setReaders(1);
     setNotes('');
     setPaymentMethod(DEFAULT_PAYMENT_METHOD);
@@ -90,8 +88,10 @@ export default function BookingModal({ location, onClose }) {
   }, [location]);
 
   const dateStr = toDateStr(selectedDate);
-  const selectedSpot =
-    location?.spots?.find((spot) => spot.id === spotId) ?? location?.spots?.[0];
+  // A reading space has no seating types in the data model; every booking
+  // listed row is just a per-date listing of the same space, so we always use
+  // the first listing for availability and booking.
+  const selectedSpot = location?.spots?.[0];
 
   const loadAvailability = useCallback(async () => {
     if (!location || !selectedSpot) return;
@@ -221,11 +221,11 @@ export default function BookingModal({ location, onClose }) {
     setDuration(1);
   };
 
-  const maxReaders = Math.min(
-    location.capacity,
-    selectedSpot?.maxSeats ?? location.capacity
-  );
-  const totalPrice = (selectedSpot?.hourlyPrice ?? location.hourlyPrice) * duration * readers;
+  // Capacity and price belong to the reading space itself, so read them
+  // straight from the space and they stay in sync when a Hub Admin updates it.
+  const maxReaders = Math.max(1, Number(location.capacity) || 1);
+  const pricePerHour = Number(location.hourlyPrice) || 0;
+  const totalPrice = pricePerHour * duration * readers;
 
   const readableDate = selectedDate.toLocaleDateString('en-US', {
     weekday: 'short',
@@ -309,7 +309,11 @@ export default function BookingModal({ location, onClose }) {
       }
       notify(`Booking confirmed at ${location.name}`);
     } catch (err) {
-      setError(err.message || 'Could not confirm this Reading Space booking.');
+      const message = err.message || 'Could not confirm this Reading Space booking.';
+      setError(message);
+      // The API rejects a booking when the requested readers would push the
+      // slot's reservations past the space capacity — surface it as a notice.
+      notify(message, 'error');
     } finally {
       setConfirming(false);
     }
@@ -334,7 +338,7 @@ export default function BookingModal({ location, onClose }) {
       timeRange: `${formatHour(startHour)} – ${formatHour(startHour + duration)}`,
       hours: duration,
       seats: readers,
-      hourlyPrice: selectedSpot.hourlyPrice,
+      hourlyPrice: pricePerHour,
       paymentMethod,
       notes: notes.trim(),
     });
@@ -587,51 +591,25 @@ export default function BookingModal({ location, onClose }) {
                     </div>
                   </section>
 
-                  {/* 3. Seating Type & Readers */}
+                  {/* 3. Readers */}
                   <section className={styles.section}>
                     <h3 className={styles.sectionTitle}>
                       <Users size={16} />
-                      <span>3. Seating Type &amp; Readers</span>
+                      <span>3. Number of Readers</span>
                     </h3>
 
-                    <div className={styles.spotsList}>
-                      {location.spots.map((spot) => {
-                        const active = selectedSpot?.id === spot.id;
-                        return (
-                          <button
-                            key={spot.id}
-                            type="button"
-                            onClick={() => {
-                              const retryAvailability = active && availabilityError;
-                              setSpotId(spot.id);
-                              setStartHour(null);
-                              setReaders((r) =>
-                                Math.min(r, Math.min(location.capacity, spot.maxSeats))
-                              );
-                              setError('');
-                              if (retryAvailability) loadAvailability();
-                            }}
-                            className={`${styles.spotCard} ${active ? styles.spotCardActive : ''
-                              }`}
-                          >
-                            <div>
-                              <p className={styles.spotName}>{spot.name}</p>
-                              <p className={styles.spotDesc}>{spot.description}</p>
-                            </div>
-                            <div className={styles.spotRate}>
-                              <strong>${spot.hourlyPrice}/hr</strong>
-                              <span>Up to {spot.maxSeats}</span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className={styles.stepperCard}>
+                      <p className={styles.stepperLabel}>
+                        Up to {maxReaders} readers
+                      </p>
+                      <p className={styles.spacePrice}>${pricePerHour}/hr</p>
                     </div>
 
                     <div className={styles.stepperCard}>
                       <div>
                         <p className={styles.stepperLabel}>Number of readers</p>
                         <p className={styles.stepperSub}>
-                          Max {maxReaders} for {selectedSpot?.name}
+                          Maximum {maxReaders} readers
                         </p>
                       </div>
                       <div className={styles.stepperControls}>

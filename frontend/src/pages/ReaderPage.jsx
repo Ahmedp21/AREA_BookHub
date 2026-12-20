@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   BookOpen,
   CalendarClock,
+  ExternalLink,
   Lock,
   RefreshCw,
   ShieldCheck,
@@ -120,6 +121,17 @@ export default function ReaderPage({ listingId }) {
 
   const listingMeta = useMemo(() => getPublicListingById(listingId), [listingId]);
 
+  // The digital text URL shown to the reader. Purchases keep a permanent URL;
+  // active rentals expose one only for the rental window. API-backed rentals
+  // surface the real Book.URL from the verified soft-copy endpoint, so we never
+  // fall back to the placeholder reader link when the API has none.
+  const softCopyUrl = useMemo(() => {
+    if (access.accessType === 'rented' && access.activeRent?.source === 'api') {
+      return apiSoftCopy.access?.softCopyUrl || '';
+    }
+    return access.url || '';
+  }, [access, apiSoftCopy]);
+
   const targetRentKey =
     access.activeRent?.rentKey || access.expiredRent?.rentKey || '';
   const renewalCheck = useMemo(() => {
@@ -230,7 +242,7 @@ export default function ReaderPage({ listingId }) {
               to={`/books?tab=borrow&search=${encodeURIComponent(access.book?.title || '')}`}
               className={isExpired ? styles.secondaryBtn : styles.primaryBtn}
             >
-              Borrow Fresh Copy
+              Borrow a Copy
             </Link>
             <Link to="/account/orders" className={styles.secondaryBtn}>
               Orders &amp; Lendings
@@ -404,6 +416,27 @@ export default function ReaderPage({ listingId }) {
             <p key={i}>{para}</p>
           ))}
         </div>
+
+        {softCopyUrl && (
+          <div className={styles.softCopyBox}>
+            <span className={styles.softCopyLabel}>
+              <ExternalLink size={14} aria-hidden="true" />
+              <span>
+                {access.accessType === 'purchased'
+                  ? 'Digital text URL · Permanent access'
+                  : `Digital text URL · Unavailable after ${access.activeRent?.endDate}`}
+              </span>
+            </span>
+            <a
+              href={softCopyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.softCopyUrl}
+            >
+              {softCopyUrl}
+            </a>
+          </div>
+        )}
 
         {access.accessType === 'rented' && (
           <footer className={styles.readerFooter}>
